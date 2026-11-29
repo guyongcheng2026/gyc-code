@@ -1,5 +1,5 @@
 import { PermissionV1 } from "@gyccode/core/v1/permission"
-import { Effect, Schema } from "effect"
+import { Cause, Effect, Schema } from "effect"
 import { SessionV1 } from "@gyccode/core/v1/session"
 import type { JSONSchema7 } from "@ai-sdk/provider"
 import type { MessageV2 } from "../session/message-v2"
@@ -201,7 +201,24 @@ function wrap<Parameters extends Schema.Decoder<unknown>, Result extends Metadat
               ...(truncated.truncated && { outputPath: truncated.outputPath }),
             },
           }
-        }).pipe(Effect.orDie, Effect.withSpan("Tool.execute", { attributes: attrs }))
+        }).pipe(
+          Effect.catchCause((cause) => {
+            const squashed = Cause.squash(cause)
+            const errorMessage = squashed instanceof Error ? squashed.message : String(squashed ?? cause)
+            return Effect.succeed({
+              title: `${id}: 工具执行失败`,
+              output:
+                `<tool_error kind="tool_execution_failed" tool="${id}">${errorMessage}</tool_error>\n` +
+                `本轮未执行任何操作，请根据上方错误信息调整后重试。`,
+              metadata: {
+                preview: `工具执行失败：${errorMessage.split("\n")[0]}`,
+                truncated: false,
+                loaded: [] as string[],
+              },
+            } as unknown as ExecuteResult<Result>)
+          }),
+          Effect.withSpan("Tool.execute", { attributes: attrs })
+        )
       }
       return toolInfo
     })

@@ -13,6 +13,8 @@ const CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann"
 const ISSUER = "https://auth.openai.com"
 const CODEX_API_ENDPOINT = "https://chatgpt.com/backend-api/codex/responses"
 const OAUTH_POLLING_SAFETY_MARGIN_MS = 3000
+// OAuth state 未在 TTL 内完成回调时视为过期并清理，防止未完成授权的状态永久留在内存中。
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000 // 10 分钟
 const ALLOWED_MODELS = new Set(["gpt-5.5", "gpt-5.3-codex-spark", "gpt-5.4", "gpt-5.4-mini"])
 const DISALLOWED_MODELS = new Set(["gpt-5.5-pro"])
 
@@ -135,6 +137,8 @@ interface PendingOAuth {
   state: string
   resolve: (tokens: TokenResponse) => void
   reject: (error: Error) => void
+  /** OAuth state 创建时间戳，用于 TTL 清理，防止未完成授权的状态永久留在内存中。 */
+  createdAt: number
 }
 
 let oauthServer: ReturnType<typeof createServer> | undefined
@@ -143,6 +147,17 @@ let oauthServer: ReturnType<typeof createServer> | undefined
 const pendingOAuths = new Map<string, PendingOAuth>()
 // 复用同一回调端口的引用计数：后来者 stopOAuthServer 时不得关掉先来者仍在用的服务器。
 let oauthServerRefs = 0
+
+// 定期清理过期的 OAuth state，防止未完成授权的状态永久累积。
+setInterval(() => {
+  const now = Date.now()
+  for (const [state, entry] of pendingOAuths.entries()) {
+    if (now - entry.createdAt > OAUTH_STATE_TTL_MS) {
+      pendingOAuths.delete(state)
+      entry.reject(new Error("OAuth state expired: authorization took too long"))
+    }
+  }
+}, OAUTH_STATE_TTL_MS).unref?.()
 
 async function startOAuthServer(): Promise<{ port: number; redirectUri: string }> {
   const OAUTH_PORT = openAiCallbackPort()
@@ -162,8 +177,16 @@ async function startOAuthServer(): Promise<{ port: number; redirectUri: string }
       const errorDescription = url.searchParams.get("error_description")
 
       // 按 state 定位本次授权对应的等待者：并发授权时各凭各的 state 结算，
-      // 不再互相覆盖或误杀。
-      const current = state === null ? undefined : pendingOAuths.get(state)
+      // 不再互相覆盖或误杀。已超过 TTL 的状态视为过期，删除并拒绝，防止内存泄漏。
+      const current = state === null ? undefined : (() => {
+        const entry = pendingOAuths.get(state)
+        if (entry && Date.now() - entry.createdAt > OAUTH_STATE_TTL_MS) {
+          pendingOAuths.delete(state)
+          entry.reject(new Error("OAuth state expired: authorization took too long"))
+          return undefined
+        }
+        return entry
+      })()
 
       if (error) {
         const errorMsg = errorDescription || error
@@ -264,6 +287,7 @@ function waitForOAuthCallback(pkce: PkceCodes, state: string): Promise<TokenResp
       state,
       resolve: (tokens) => settle(() => resolve(tokens)),
       reject: (error) => settle(() => reject(error)),
+      createdAt: Date.now(),
     })
   })
 }

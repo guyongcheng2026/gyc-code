@@ -11,6 +11,8 @@ const OAUTH_CLIENT_ID = "LOCAL_APPLICATION"
 const OAUTH_CALLBACK_HOST = "127.0.0.1"
 const OAUTH_CALLBACK_PATH = "/"
 const OAUTH_TIMEOUT_MS = 5 * 60 * 1000
+// OAuth state 未在 TTL 内完成回调时视为过期并清理，防止未完成授权的状态永久留在内存中。
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000 // 10 分钟
 const ACCESS_TOKEN_REFRESH_SKEW_MS = 120_000
 
 interface PkceCodes {
@@ -31,11 +33,21 @@ interface PendingOAuth {
   pkce: PkceCodes
   resolve: (tokens: TokenResponse) => void
   reject: (error: Error) => void
+  /** OAuth state 创建时间戳，用于 TTL 清理，防止未完成授权的状态永久留在内存中。 */
+  createdAt: number
 }
 
 let oauthServer: ReturnType<typeof createServer> | undefined
 let pendingOAuth: PendingOAuth | undefined
 let oauthServerPort: number | undefined
+
+// 定期清理过期的 OAuth state，防止未完成授权的状态永久累积。
+setInterval(() => {
+  if (pendingOAuth && Date.now() - pendingOAuth.createdAt > OAUTH_STATE_TTL_MS) {
+    pendingOAuth.reject(new Error("OAuth state expired: authorization took too long"))
+    pendingOAuth = undefined
+  }
+}, OAUTH_STATE_TTL_MS).unref?.()
 
 function normalizeAccount(input: string) {
   return input
@@ -165,6 +177,14 @@ async function startOAuthServer() {
       res.end(OauthCallbackPage.error(message, { provider: "Snowflake" }))
       return
     }
+    // 已超过 TTL 的状态视为过期，删除并拒绝，防止内存泄漏。
+    if (Date.now() - pendingOAuth.createdAt > OAUTH_STATE_TTL_MS) {
+      pendingOAuth = undefined
+      const message = "OAuth state expired: authorization took too long"
+      res.writeHead(400, { "Content-Type": "text/html" })
+      res.end(OauthCallbackPage.error(message, { provider: "Snowflake" }))
+      return
+    }
 
     const current = pendingOAuth
     pendingOAuth = undefined
@@ -243,6 +263,7 @@ function waitForOAuthCallback(account: string, pkce: PkceCodes, state: string): 
       pkce,
       resolve: (tokens) => settle(() => resolve(tokens)),
       reject: (error) => settle(() => reject(error)),
+      createdAt: Date.now(),
     }
   })
 }

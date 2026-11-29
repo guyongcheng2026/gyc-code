@@ -16,6 +16,8 @@ const OAUTH_PORT = digitalOceanCallbackPort()
 const OAUTH_REDIRECT_PATH = "/auth/callback"
 const OAUTH_TOKEN_PATH = "/auth/token"
 const ROUTER_REFRESH_INTERVAL_MS = 5 * 60 * 1000
+// OAuth state 未在 TTL 内完成回调时视为过期并清理，防止未完成授权的状态永久留在内存中。
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000 // 10 分钟
 const OAUTH_SCOPES = "genai:read inference:query"
 
 interface ImplicitTokenPayload {
@@ -28,6 +30,8 @@ interface PendingOAuth {
   state: string
   resolve: (tokens: ImplicitTokenPayload) => void
   reject: (error: Error) => void
+  /** OAuth state 创建时间戳，用于 TTL 清理，防止未完成授权的状态永久留在内存中。 */
+  createdAt: number
 }
 
 interface RouterEntry {
@@ -40,6 +44,16 @@ let oauthServer: ReturnType<typeof createServer> | undefined
 // 按 state 键控而非单一全局槽位：并发授权时后者会覆盖前者，
 // 导致首个等待者的 Promise 永久悬挂。
 const pendingOAuths = new Map<string, PendingOAuth>()
+// 定期清理过期的 OAuth state，防止未完成授权的状态永久累积。
+setInterval(() => {
+  const now = Date.now()
+  for (const [state, entry] of pendingOAuths.entries()) {
+    if (now - entry.createdAt > OAUTH_STATE_TTL_MS) {
+      pendingOAuths.delete(state)
+      entry.reject(new Error("OAuth state expired: authorization took too long"))
+    }
+  }
+}, OAUTH_STATE_TTL_MS).unref?.()
 
 function generateState(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32))
@@ -86,6 +100,11 @@ async function startOAuthServer(): Promise<void> {
           body = {}
         }
         const current = body.state ? pendingOAuths.get(body.state) : undefined
+        // 已超过 TTL 的状态视为过期，删除并拒绝，防止内存泄漏。
+        if (current && Date.now() - current.createdAt > OAUTH_STATE_TTL_MS) {
+          pendingOAuths.delete(body.state!)
+          current.reject(new Error("OAuth state expired: authorization took too long"))
+        }
         if (current === undefined) {
           res.writeHead(409, { "Content-Type": "application/json" })
           res.end(JSON.stringify({ error: "no_pending_oauth" }))
@@ -154,6 +173,7 @@ function waitForOAuthCallback(state: string): Promise<ImplicitTokenPayload> {
       state,
       resolve: (tokens) => settle(() => resolve(tokens)),
       reject: (error) => settle(() => reject(error)),
+      createdAt: Date.now(),
     })
   })
 }
