@@ -18,8 +18,9 @@ describe("defect-patterns 审查模式匹配", () => {
   test("命中读-改-写并发丢失模式", () => {
     const matches = matchDefectPatterns("两个 set 并发时后写者覆盖前者，读-改-写无锁导致丢失更新")
     expect(matches.length).toBeGreaterThan(0)
-    expect(matches[0].pattern.id).toBe("P1-RMW-UNSAFE")
-    expect(matches[0].hits.length).toBeGreaterThan(0)
+    const first = matches[0]
+    expect(first?.pattern.id).toBe("P1-RMW-UNSAFE")
+    expect(first?.hits.length ?? 0).toBeGreaterThan(0)
   })
 
   test("命中跨会话越权模式", () => {
@@ -49,7 +50,7 @@ describe("defect-patterns 审查模式匹配", () => {
     const matches = matchDefectPatterns("模块级全局可变状态且读-改-写无锁，覆盖竞态丢失更新")
     expect(matches.length).toBeGreaterThanOrEqual(2)
     for (let i = 1; i < matches.length; i++) {
-      expect(matches[i - 1].hits.length).toBeGreaterThanOrEqual(matches[i].hits.length)
+      expect(matches[i - 1]?.hits.length ?? 0).toBeGreaterThanOrEqual(matches[i]?.hits.length ?? 0)
     }
   })
 })

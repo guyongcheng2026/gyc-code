@@ -115,11 +115,19 @@ if (!userCols.includes("password_hash")) db.exec("ALTER TABLE users ADD COLUMN p
 if (!userCols.includes("role")) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
 
 // 种子数据：默认账号（admin） + 本地组织
-// 密码：GYCCODE_ADMIN_PASSWORD 覆盖，默认 admin123 仅限本地开发（生产必须 env 注入）
-const adminPassword = process.env.GYCCODE_ADMIN_PASSWORD ?? "admin123"
-if (!process.env.GYCCODE_ADMIN_PASSWORD) {
-  console.warn("[警告] 未设置 GYCCODE_ADMIN_PASSWORD，种子管理员使用默认密码（仅限本地开发）")
-}
+// 等保三级：禁止可预测口令。未显式配置时随机生成并一次性打印，强制运维接管，
+// 避免默认 admin123 被远程爆破（配合全网卡监听时风险尤其高）。
+const adminPassword = (() => {
+  const raw = process.env.GYCCODE_ADMIN_PASSWORD
+  if (raw && raw.length >= 12) return raw
+  if (raw) throw new Error("GYCCODE_ADMIN_PASSWORD 太短（至少 12 位），拒绝启动")
+  const generated = randomBytes(18).toString("hex")
+  console.error(
+    `[account] 未设置 GYCCODE_ADMIN_PASSWORD，已生成一次性管理员口令：${generated}\n` +
+      `[account] 请立即用该口令登录并修改，或改用环境变量重启。`,
+  )
+  return generated
+})()
 const seedUser = { id: "u_local", email: "admin@gyccode.local", name: "本地管理员" }
 const seedOrg = { id: "org_local", name: "gyc-local" }
 const seedPasswordHash = await Bun.password.hash(adminPassword, { algorithm: "argon2id" })
@@ -165,7 +173,9 @@ ensureCreditAccount(seedUser.id)
 const rand = (bytes: number) => randomBytes(bytes).toString("hex")
 const userCode = () => {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-  return Array.from({ length: 8 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join("")
+  // CSPRNG + 无偏采样：字母表 32 整除 256，单字节 % 32 无偏，拒绝 Math.random 的可预测性。
+  const bytes = randomBytes(8)
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join("")
 }
 
 function json(res: Response, status: number, body: unknown): Response {
@@ -201,8 +211,38 @@ function orgId(req: Request): string | undefined {
 
 // ---------- 审计日志（等保三级：安全审计） ----------
 
+// 连接来源解析：仅在显式信任反代时才采信 XFF，否则用真实连接地址，
+// 避免攻击者伪造 X-Forwarded-For 绕过登录限流、污染审计 IP。
+let activeServer: ReturnType<typeof Bun.serve> | undefined
+function ipOf(req: Request): string {
+  if (process.env.GYCCODE_TRUST_PROXY === "1") {
+    const xff = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+    if (xff) return xff
+  }
+  return activeServer?.requestIP(req)?.address ?? ""
+}
+
+// 登录失败限流（等保三级：登录失败处理）。滑动窗口计数，超阈值拒绝。
+const FAILURE_WINDOW_MS = 60_000
+const MAX_FAILURES = 5
+const failures = new Map<string, number[]>()
+function throttled(key: string): boolean {
+  const cutoff = Date.now() - FAILURE_WINDOW_MS
+  const hits = (failures.get(key) ?? []).filter((t) => t > cutoff)
+  failures.set(key, hits)
+  return hits.length >= MAX_FAILURES
+}
+function recordFailure(key: string) {
+  const hits = failures.get(key) ?? []
+  hits.push(Date.now())
+  failures.set(key, hits)
+}
+function clearFailures(key: string) {
+  failures.delete(key)
+}
+
 function audit(userId: string | null, action: string, detail: string, req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? ""
+  const ip = ipOf(req)
   db.prepare("INSERT INTO audit_logs (user_id, action, detail, ip, created_at) VALUES (?, ?, ?, ?, ?)").run(
     userId, action, detail, ip, Date.now(),
   )
@@ -218,6 +258,7 @@ function esc(value: unknown): string {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;")
 }
 
 // ---------- 设备码 OAuth ----------
@@ -345,11 +386,18 @@ async function handleConfirmPost(body: Record<string, unknown>, req: Request): P
   const user = db.prepare("SELECT * FROM users WHERE email = ?").get(email) as
     | { id: string; password_hash: string; role: string }
     | undefined
+  const key = `confirm:${ipOf(req)}`
+  if (throttled(key)) {
+    audit(null, "device.confirm_throttled", email, req)
+    return html(`<meta charset="utf-8"><h1>尝试次数过多，请稍后再试</h1>`)
+  }
   const valid = user && (await Bun.password.verify(password, user.password_hash))
   if (!valid) {
+    recordFailure(key)
     audit(null, "device.confirm_auth_failed", email, req)
     return html(`<meta charset="utf-8"><h1>身份验证失败，请检查邮箱和密码</h1>`)
   }
+  clearFailures(key)
   const orgRow = db.prepare("SELECT org_id FROM org_members WHERE user_id = ? LIMIT 1").get(user.id) as
     | { org_id: string }
     | undefined
@@ -395,15 +443,22 @@ async function handleRegister(body: Record<string, unknown>, req: Request): Prom
 async function handleLogin(body: Record<string, unknown>, req: Request): Promise<Response> {
   const email = String(body.email ?? "").trim().toLowerCase()
   const password = String(body.password ?? "")
+  const key = `${ipOf(req)}|${email}`
+  if (throttled(key)) {
+    audit(null, "user.login_throttled", email, req)
+    return json(new Response(), 429, { error: "too_many_requests", retry_after: FAILURE_WINDOW_MS / 1000 })
+  }
   const row = db.prepare("SELECT * FROM users WHERE email = ?").get(email) as
     | { id: string; password_hash: string; role: string }
     | undefined
 
   const valid = row && (await Bun.password.verify(password, row.password_hash))
   if (!valid) {
+    recordFailure(key)
     audit(null, "user.login_failed", email, req)
     return json(new Response(), 401, { error: "invalid_credentials" })
   }
+  clearFailures(key)
 
   const orgRow = db.prepare("SELECT org_id FROM org_members WHERE user_id = ? LIMIT 1").get(row.id) as
     | { org_id: string }
@@ -466,7 +521,11 @@ function handleOrgs(token: string | undefined): Response {
 function handleConfig(token: string | undefined, orgIdHeader: string | undefined): Response {
   const auth = resolveToken(token)
   if (!auth) return json(new Response(), 401, { error: "unauthorized" })
-  const org = orgIdHeader ?? auth.org_id
+  // 越权防护：org 必须是该用户的成员组织，否则回退到 token 绑定的 org。
+  // 当前 provider 为空，但将来按 org 返回网关配置时此校验是水平越权防线。
+  const requested = orgIdHeader ?? auth.org_id
+  const member = db.prepare("SELECT 1 FROM org_members WHERE org_id = ? AND user_id = ?").get(requested, auth.user_id)
+  const org = member ? requested : auth.org_id
   // 自建服务返回空 provider 配置：模型数据源由客户端 models-dev 提供，用户自行配置模型供应商。
   // 如需统一网关，可在此按 org 返回 provider 映射（见 README）。
   return json(new Response(), 200, { config: { provider: {} } })
@@ -508,20 +567,26 @@ function getCreditAccount(userId: string): CreditAccount {
 
 // 扣减积分：先消耗套餐月度额度，再消耗积分余额（可透支为负，由客户端提示）
 function chargeCredits(userId: string, credits: number, refId: string): { balance: number; monthlyUsed: number } {
-  const acc = getCreditAccount(userId)
+  getCreditAccount(userId)
   const now = Date.now()
-  const remainingQuota = Math.max(0, acc.monthly_quota - acc.monthly_used)
-  const fromQuota = Math.min(remainingQuota, credits)
-  const fromBalance = credits - fromQuota
-  const nextUsed = Math.round((acc.monthly_used + fromQuota) * 100) / 100
-  const nextBalance = Math.round((acc.balance - fromBalance) * 100) / 100
-  db.prepare("UPDATE credit_accounts SET monthly_used = ?, balance = ?, updated_at = ? WHERE user_id = ?").run(
-    nextUsed, nextBalance, now, userId,
-  )
+  // 原子扣减：把配额/余额分配下推到单条 UPDATE，消除 read-modify-write 的跨进程竞态。
+  // SQLite 的 SET 子句统一基于行的旧值求值，monthly_quota/monthly_used/balance 均为旧值。
+  // fromQuota = min(max(quota-used,0), credits)；fromBalance = credits - fromQuota。
+  db.prepare(
+    `UPDATE credit_accounts SET
+       monthly_used = ROUND(monthly_used + MIN(MAX(monthly_quota - monthly_used, 0), ?), 2),
+       balance = ROUND(balance - (? - MIN(MAX(monthly_quota - monthly_used, 0), ?)), 2),
+       updated_at = ?
+     WHERE user_id = ?`,
+  ).run(credits, credits, credits, now, userId)
+  const acc = db.prepare("SELECT balance, monthly_used FROM credit_accounts WHERE user_id = ?").get(userId) as {
+    balance: number
+    monthly_used: number
+  }
   db.prepare(
     "INSERT INTO credit_ledger (user_id, delta, balance_after, reason, ref_id, created_at) VALUES (?, ?, ?, 'usage', ?, ?)",
-  ).run(userId, -credits, nextBalance, refId, now)
-  return { balance: nextBalance, monthlyUsed: nextUsed }
+  ).run(userId, -credits, acc.balance, refId, now)
+  return { balance: acc.balance, monthlyUsed: acc.monthly_used }
 }
 
 // 增加积分（充值 / 套餐发放 / 管理员调整）
@@ -586,26 +651,27 @@ function handleUsageReport(token: string | undefined, body: Record<string, unkno
   const costUsd = num(body.cost_usd)
   const credits = toCredits(costUsd)
 
-  const info = db
-    .prepare(
-      "INSERT OR IGNORE INTO usage_reports (user_id, session_id, step_id, model_id, tokens_input, tokens_output, tokens_cache_read, tokens_cache_write, cost_usd, credits_charged, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    )
-    .run(auth.user_id, sessionId, stepId, modelId, tokensInput, tokensOutput, tokensCacheRead, tokensCacheWrite, costUsd, credits, Date.now())
+  // 入库与扣减必须同一事务：若两步之间进程崩溃，上报已入库（幂等键占用）但积分未扣，
+  // 该笔用量永久漏扣。db.transaction 保证两者原子提交。
+  const outcome = db.transaction(() => {
+    const info = db
+      .prepare(
+        "INSERT OR IGNORE INTO usage_reports (user_id, session_id, step_id, model_id, tokens_input, tokens_output, tokens_cache_read, tokens_cache_write, cost_usd, credits_charged, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      )
+      .run(auth.user_id, sessionId, stepId, modelId, tokensInput, tokensOutput, tokensCacheRead, tokensCacheWrite, costUsd, credits, Date.now())
 
-  // 重复上报：不重复扣减，返回当前账户
-  if (info.changes === 0) {
-    const acc = getCreditAccount(auth.user_id)
-    return json(new Response(), 200, { duplicate: true, balance: acc.balance, monthlyUsed: acc.monthly_used, charged: 0 })
-  }
+    // 重复上报：不重复扣减，返回当前账户
+    if (info.changes === 0) {
+      const acc = getCreditAccount(auth.user_id)
+      return { duplicate: true, balance: acc.balance, monthlyUsed: acc.monthly_used, charged: 0 }
+    }
 
-  const charged = chargeCredits(auth.user_id, credits, `${sessionId}:${stepId}`)
+    const charged = chargeCredits(auth.user_id, credits, `${sessionId}:${stepId}`)
+    return { duplicate: false, balance: charged.balance, monthlyUsed: charged.monthly_used, charged: credits }
+  })()
+
   audit(auth.user_id, "usage.report", `${sessionId}:${stepId}:${modelId}:${credits}`, req)
-  return json(new Response(), 200, {
-    duplicate: false,
-    balance: charged.balance,
-    monthlyUsed: charged.monthlyUsed,
-    charged: credits,
-  })
+  return json(new Response(), 200, outcome)
 }
 
 function handlePlans(): Response {
@@ -703,6 +769,8 @@ function handleAdminLedger(token: string | undefined, url: URL): Response {
 // ---------- 路由 ----------
 
 const server = Bun.serve({
+  // 默认仅绑回环；需要对外服务时必须显式 GYCCODE_ACCOUNT_HOST 声明，避免误暴露公网。
+  hostname: process.env.GYCCODE_ACCOUNT_HOST ?? "127.0.0.1",
   port: PORT,
   async fetch(req) {
     const url = new URL(req.url)
@@ -752,6 +820,7 @@ const server = Bun.serve({
     return json(new Response(), 404, { error: "not_found" })
   },
 })
+activeServer = server
 
 console.log(`[gyc-code 账号服务] 运行于 ${BASE}（GYCCODE_ACCOUNT_URL 指向此地址）`)
 console.log(`  默认账号: ${seedUser.email} / 组织: ${seedOrg.name}`)

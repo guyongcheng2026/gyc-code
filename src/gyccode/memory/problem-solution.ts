@@ -297,7 +297,8 @@ function inferFix(toolName: string, output: string): string {
   const trimmed = output.trim().slice(0, MAX_FIX_LEN)
   if (toolName === "edit" || toolName === "write") {
     const match = trimmed.match(/Successfully edited.*?\n([\s\S]*)/)
-    return match ? `编辑文件修复: ${match[1].slice(0, 200)}` : `通过 ${toolName} 编辑修复`
+    const edited = match?.[1]
+    return edited ? `编辑文件修复: ${edited.slice(0, 200)}` : `通过 ${toolName} 编辑修复`
   }
   if (toolName === "bash") {
     return `执行命令修复: ${trimmed.slice(0, 200)}`

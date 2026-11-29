@@ -282,7 +282,18 @@ export const sessionHandlers = HttpApiBuilder.group(InstanceHttpApi, "session", 
           ...ctx.payload,
           sessionID: ctx.params.sessionID,
         })
-        .pipe(Effect.mapError(() => new HttpApiError.BadRequest({})))
+        .pipe(
+          // 先记录原始 cause 再上抛：类型化失败走 BadRequest(400)，
+          // defect 走全局错误中间件（500，响应带 ref）。
+          // 两者都留下会话维度的完整堆栈，便于事后归因。
+          Effect.catchCause((cause) =>
+            Effect.logError("session.prompt failed", {
+              sessionID: ctx.params.sessionID,
+              cause: Cause.pretty(cause),
+            }).pipe(Effect.andThen(Effect.failCause(cause))),
+          ),
+          Effect.mapError(() => new HttpApiError.BadRequest({})),
+        )
       return HttpServerResponse.stream(Stream.make(JSON.stringify(message)).pipe(Stream.encodeText), {
         contentType: "application/json",
       })

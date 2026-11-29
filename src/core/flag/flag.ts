@@ -60,6 +60,12 @@ export const Flag = {
   get GYCCODE_DISABLE_PROJECT_CONFIG() {
     return truthy("GYCCODE_DISABLE_PROJECT_CONFIG")
   },
+  // 安全默认：打开仓库时是否自动对项目 .gyccode 目录执行 npm install。
+  // npm 包生命周期脚本已被 ignoreScripts 禁用，但静默下载第三方包本身即信任边界，
+  // 默认关闭，需插件功能的用户显式开启。
+  get GYCCODE_AUTO_INSTALL_PROJECT_DEPS() {
+    return truthy("GYCCODE_AUTO_INSTALL_PROJECT_DEPS")
+  },
   get GYCCODE_EXPERIMENTAL_REFERENCES() {
     return enabledByExperimental("GYCCODE_EXPERIMENTAL_REFERENCES")
   },

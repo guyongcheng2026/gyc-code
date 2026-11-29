@@ -293,7 +293,7 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | AppProcess.Service | C
               otherCode: other.code,
               otherStderr: other.stderr,
             })
-            return true
+            return false
           }
 
           const tracked = diff.text.split("\0").filter(Boolean)
@@ -370,11 +370,23 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | AppProcess.Service | C
             Effect.gen(function* () {
               if (!(yield* enabled())) return
               const existed = yield* exists(state.gitdir)
-              yield* fs.ensureDir(state.gitdir).pipe(Effect.orDie)
-              if (!existed) {
-                yield* git(["init"], {
+              const head = path.join(state.gitdir, "HEAD")
+              const isValidRepo = existed && (yield* exists(head))
+              if (!isValidRepo) {
+                // gitdir 不存在或上一次初始化未成功留下空目录（仅含 info/ 等，无 HEAD）：
+                // 必须重新执行 git init，否则后续 write-tree 会 `fatal: not a git repository`。
+                yield* fs.ensureDir(path.dirname(state.gitdir)).pipe(Effect.orDie)
+                yield* fs.ensureDir(state.gitdir).pipe(Effect.orDie)
+                const initResult = yield* git(["init"], {
                   env: { GIT_DIR: state.gitdir, GIT_WORK_TREE: state.worktree },
                 })
+                if (initResult.code !== 0) {
+                  yield* Effect.logError("snapshot init failed", {
+                    gitdir: state.gitdir,
+                    stderr: initResult.stderr,
+                  })
+                  return undefined
+                }
                 yield* git(["--git-dir", state.gitdir, "config", "core.autocrlf", "false"])
                 yield* git(["--git-dir", state.gitdir, "config", "core.longpaths", "true"])
                 yield* git(["--git-dir", state.gitdir, "config", "core.symlinks", "true"])

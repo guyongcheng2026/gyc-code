@@ -40,6 +40,13 @@
 
 `bin/gyc` **只要 `dist/index.js` 存在就优先跑它，不走源码**——只改 `src/` 后直接 `gyc` 会命中旧产物（“改了没生效”九成是这个）。要看源码改动用 `bun run dev`；要让 `gyc` 生效先 `bun run build`。全局 npm `gyc` 是本仓库 Junction，同一份 dist。构建细节见 `docs/AGENTS-REFERENCES.md`。
 
+**启动失败的排查顺序**（报 `Cannot find module 'X'` / `ERR_MODULE_NOT_FOUND` 时先查环境，别急着改代码）：
+
+1. 数 `node_modules` 顶层条目：`(Get-ChildItem node_modules).Count`。正常约 92，为 0 或远小于 92 说明依赖被清空/解包中断。
+2. 单包空壳判定：包目录存在但 `package.json` 缺失、内部 0 文件——此时 `bun pm ls` 仍显示已安装，`bun install --force` 也会跳过重建。
+3. 处理：直接 `bun install`。空壳持续存在时，把该包补进 `package.json` 直接依赖后再装，才会真正重建。
+4. 本机可用内存常年 <200MB（总 3.9GB），install / tsc / build 常被 OOM 打断并留下残缺 `node_modules`（现象：`VirtualAlloc ... errno=1455`、`fatal error: out of memory`）。这类失败是环境问题，不是代码回归。
+
 ## 生成物（勿手改）
 
 - `src/gyccode/skill/compose/bundle.gen.ts` ← `node scripts/gen-compose-bundle.mjs`（build 自动跑）；源在 `src/gyccode/skill/compose/.bundle/`

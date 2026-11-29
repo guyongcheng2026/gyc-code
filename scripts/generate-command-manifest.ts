@@ -62,8 +62,6 @@ function extractTuiCommands(): CommandSpec[] {
     { name: "upgrade", description: "升级引导", category: "system" as const },
     { name: "release-notes", aliases: ["changelog"], description: "更新日志", category: "system" as const },
     { name: "feedback", description: "反馈提交", category: "system" as const },
-    { name: "share", description: "分享会话", category: "session" as const },
-    { name: "unshare", description: "取消分享", category: "session" as const },
     { name: "rename", description: "重命名会话", category: "session" as const },
     { name: "timeline", description: "跳转到消息", category: "session" as const },
     { name: "fork", description: "分叉会话", category: "session" as const },

@@ -453,13 +453,6 @@ export const commandManifest: CommandManifest = {
       "requiresSession": true
     },
     {
-      "name": "share",
-      "description": "分享会话",
-      "category": "session",
-      "tuiOnly": true,
-      "executor": "builtin"
-    },
-    {
       "name": "status",
       "description": "显示版本/模型/会话/目录信息",
       "category": "system",
@@ -537,15 +530,6 @@ export const commandManifest: CommandManifest = {
     {
       "name": "undo",
       "description": "撤回上一轮",
-      "category": "session",
-      "tuiOnly": true,
-      "executor": "builtin",
-      "aliases": [],
-      "requiresSession": true
-    },
-    {
-      "name": "unshare",
-      "description": "取消分享",
       "category": "session",
       "tuiOnly": true,
       "executor": "builtin",
@@ -1031,13 +1015,6 @@ export const commandManifest: CommandManifest = {
       "aliases": [],
       "requiresSession": true
     },
-    "share": {
-      "name": "share",
-      "description": "分享会话",
-      "category": "session",
-      "tuiOnly": true,
-      "executor": "builtin"
-    },
     "status": {
       "name": "status",
       "description": "显示版本/模型/会话/目录信息",
@@ -1116,15 +1093,6 @@ export const commandManifest: CommandManifest = {
     "undo": {
       "name": "undo",
       "description": "撤回上一轮",
-      "category": "session",
-      "tuiOnly": true,
-      "executor": "builtin",
-      "aliases": [],
-      "requiresSession": true
-    },
-    "unshare": {
-      "name": "unshare",
-      "description": "取消分享",
       "category": "session",
       "tuiOnly": true,
       "executor": "builtin",
@@ -1221,10 +1189,8 @@ export const commandManifest: CommandManifest = {
       "redo",
       "rename",
       "rewind",
-      "share",
       "timeline",
-      "undo",
-      "unshare"
+      "undo"
     ],
     "agent": [
       "agents",

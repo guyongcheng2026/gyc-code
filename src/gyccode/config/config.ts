@@ -331,7 +331,12 @@ const layer = Layer.effect(
               if (provider && model) result.model = `${provider}/${model}`
               result["$schema"] = "https://gyccode.ai/config.json"
               result = mergeConfig(result, rest)
-              await fsNode.writeFile(path.join(Global.Path.config, "config.json"), JSON.stringify(result, null, 2))
+              // 原子迁移：先写临时文件再 rename 替换，避免 writeFile 中途崩溃留下半写文件；
+              // rename 成功后才删 legacy，确保新旧文件不会同时残缺。
+              const target = path.join(Global.Path.config, "config.json")
+              const tmp = `${target}.tmp`
+              await fsNode.writeFile(tmp, JSON.stringify(result, null, 2))
+              await fsNode.rename(tmp, target)
               await fsNode.unlink(legacy)
             })
             // legacy 配置迁移失败时保留原文件，下次启动会重试
@@ -590,26 +595,33 @@ const layer = Layer.effect(
 
           yield* ensureGitignore(dir).pipe(Effect.orDie)
 
-          const dep = yield* npmSvc
-            .install(dir, {
-              add: [
-                {
-                  name: "@opencode-ai/plugin",
-                  version: InstallationLocal ? undefined : InstallationVersion,
-                },
-              ],
-            })
-            .pipe(
-              Effect.exit,
-              Effect.tap((exit) =>
-                Exit.isFailure(exit)
-                  ? Effect.logWarning("background dependency install failed", { dir, error: String(exit.cause) })
-                  : Effect.void,
-              ),
-              Effect.asVoid,
-              Effect.forkDetach,
-            )
-          deps.push(dep)
+          // 信任边界：默认不对未信任项目的 .gyccode 目录静默执行 npm install。
+          // 打开陌生仓库时自动下载第三方包即供应链风险，须用户显式开启
+          // GYCCODE_AUTO_INSTALL_PROJECT_DEPS=1（或 GYCCODE_DISABLE_PROJECT_CONFIG 关闭时跳过）。
+          if (!Flag.GYCCODE_DISABLE_PROJECT_CONFIG && Flag.GYCCODE_AUTO_INSTALL_PROJECT_DEPS) {
+            const dep = yield* npmSvc
+              .install(dir, {
+                add: [
+                  {
+                    name: "@opencode-ai/plugin",
+                    version: InstallationLocal ? undefined : InstallationVersion,
+                  },
+                ],
+              })
+              .pipe(
+                Effect.exit,
+                Effect.tap((exit) =>
+                  Exit.isFailure(exit)
+                    ? Effect.logWarning("background dependency install failed", { dir, error: String(exit.cause) })
+                    : Effect.void,
+                ),
+                Effect.asVoid,
+                Effect.forkDetach,
+              )
+            deps.push(dep)
+          } else {
+            yield* Effect.logDebug("skipping auto dependency install (project deps not enabled)", { dir })
+          }
 
           result.command = mergeDeep(result.command ?? {}, yield* Effect.promise(() => ConfigCommand.load(dir)))
           result.agent = mergeDeep(result.agent ?? {}, yield* Effect.promise(() => ConfigAgent.load(dir)))

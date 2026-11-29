@@ -33,7 +33,9 @@ export const errorLayer = HttpRouter.middleware<{ handles: unknown }>()((effect)
         Effect.as(
           HttpServerResponse.jsonUnsafe(
             new NamedError.Unknown({
-              message: "Unexpected server error. Check server logs for details.",
+              // 把 ref 带进 message：toast 一闪即逝，用户报障时能直接引用编号，
+              // 服务端日志里同一编号可查到完整堆栈，不必靠时间戳猜。
+              message: `Unexpected server error. Check server logs for details. (ref: ${ref})`,
               ref,
             }).toObject(),
             { status: 500 },
