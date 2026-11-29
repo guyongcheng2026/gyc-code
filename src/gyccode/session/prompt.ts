@@ -1939,22 +1939,20 @@ const layer = Layer.effect(
             Effect.ensuring(instruction.clear(handle.message.id)),
             Effect.onInterrupt(() => finalizeInterruptedAssistant),
           )
-          // With an active goal, ask the independent judge (asynchronously) whether
-          // the condition is now met. Failures never block the loop.
+          // With an active goal, ask the independent judge whether the condition
+          // is now met. Await the verdict before converging so the loop does not
+          // act on stale/empty state; failures never block the loop.
           if (goal.get(sessionID)) {
-            yield* Effect.promise(() => goal.evaluate({ sessionID })).pipe(
-              Effect.ignore,
-              Effect.forkIn(scope),
-            )
-            // A-1（对标指标 16 · 目标漂移控制）：判官异步评估，其裁决在下一轮生效。
-            // 此前这里只 fork 不看结果，bumpReact 也无人调用，导致 goal 永远停不下来。
+            yield* Effect.promise(() => goal.evaluate({ sessionID }))
             const react = goal.bumpReact(sessionID)
             const action = Goal.decideGoalAction(goal.get(sessionID))
             if (action.kind !== "continue") {
-              yield* Effect.logDebug("goal converged", {
+              const reason = (action as { readonly reason?: string }).reason
+              yield* Effect.logInfo("goal converged", {
                 "session.id": sessionID,
                 kind: action.kind,
                 react,
+                reason,
               })
               break
             }

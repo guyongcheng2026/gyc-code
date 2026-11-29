@@ -154,6 +154,10 @@ export function listen(rpc: Definition) {
         // 可据此中断长耗时操作（LLM 流式、网络请求等）。
         const ctrl = new AbortController()
         if (parsed.id !== undefined) controllers.set(parsed.id, ctrl)
+        // client 已 abort：不再启动 handler，直接抛错回传，避免所有端点悬挂。
+        if (ctrl.signal.aborted) {
+          throw new Error(`RPC call aborted before start: ${parsed.method}`)
+        }
         const result = await handler(parsed.input, { signal: ctrl.signal })
         port.post(JSON.stringify({ type: "rpc.result", result, id: parsed.id }))
       } catch (error) {
