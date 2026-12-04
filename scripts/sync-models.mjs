@@ -51,6 +51,24 @@ for (const key of DENYLIST) delete parsed[key]
 const providers = Object.keys(parsed)
 const models = Object.values(parsed).reduce((sum, p) => sum + Object.keys(p.models ?? {}).length, 0)
 
+// 模型数漂移检测：对比本次解析的模型总数与现有镜像文件（如存在）
+// 差异超过阈值时输出警告，避免上游清单异常变更静默生效
+const DRIFT_THRESHOLD = 0.1
+let existingModels = 0
+try {
+  const existingText = await import("node:fs/promises").then((m) => m.readFile(OUT_FILE, "utf8"))
+  const existingParsed = JSON.parse(existingText)
+  existingModels = Object.values(existingParsed).reduce((sum, p) => sum + Object.keys(p.models ?? {}).length, 0)
+} catch {
+  // 首次同步或文件不可读，跳过检测
+}
+if (existingModels > 0) {
+  const drift = Math.abs(models - existingModels) / existingModels
+  if (drift > DRIFT_THRESHOLD) {
+    console.warn(`[警告] 模型数漂移：现有 ${existingModels} 个 → 本次 ${models} 个（变化率 ${(drift * 100).toFixed(1)}%），超出阈值 ${(DRIFT_THRESHOLD * 100).toFixed(0)}%`)
+  }
+}
+
 mkdirSync(OUT_DIR, { recursive: true })
 // 原子写：8.2MB 直接 writeFileSync 时，Ctrl+C / 磁盘满会留下半截 api.json，
 // 而客户端只挡空对象 —— 截在合法 JSON 边界时会被当成有效清单静默缺 provider。
