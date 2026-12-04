@@ -846,8 +846,8 @@ export const ShellTool = Tool.define(
                 command: input.command,
                 shell: input.shell,
               })
-              yield* handle.kill({ forceKillAfter: "0 seconds" }).pipe(Effect.ignore)
-              yield* handle.exitCode.pipe(Effect.timeout("2 seconds"), Effect.ignore)
+              yield* handle.kill({ forceKillAfter: "0 seconds" }).pipe(Effect.ignore) // 强杀进程失败不影响清理
+              yield* handle.exitCode.pipe(Effect.timeout("2 seconds"), Effect.ignore) // 退出码获取超时忽略
             }
           }
 

@@ -124,7 +124,7 @@ const layer = Layer.effect(
     })
 
     const commit = Effect.fn("Project.commit")(function* (input: { store: AbsolutePath; id: ID }) {
-      yield* fs.writeFileString(path.join(input.store, "gyccode"), input.id).pipe(Effect.ignore)
+      yield* fs.writeFileString(path.join(input.store, "gyccode"), input.id).pipe(Effect.ignore) // 提交记录写入失败不影响主要操作
     })
 
     return Service.of({ directories, resolve, commit })

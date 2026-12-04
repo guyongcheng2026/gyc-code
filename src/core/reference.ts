@@ -8,6 +8,7 @@ import { EventV2 } from "./event"
 import { Repository } from "./repository"
 import { RepositoryCache } from "./repository-cache"
 import { AbsolutePath } from "./schema"
+import { logWarn } from "./observability/log-error"
 import { State } from "./state"
 
 export const LocalSource = Reference.LocalSource
@@ -93,11 +94,11 @@ const layer = Layer.effect(
             )
             yield* cache.ensure({ reference: repository, branch: source.branch, refresh: true }).pipe(
               Effect.catchCause((cause) =>
-                Effect.logWarning("failed to materialize reference", {
+                Effect.sync(() => logWarn("core.reference", "failed to materialize reference", {
                   name,
                   repository: source.repository,
                   cause,
-                }),
+                })),
               ),
               Effect.forkIn(scope),
             )

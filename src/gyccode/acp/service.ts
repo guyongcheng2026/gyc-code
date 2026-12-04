@@ -372,7 +372,7 @@ export function make(input: {
       "session",
     ).pipe(
       Effect.catch((error) =>
-        Effect.logError("failed to abort ACP backing session", { error: error, sessionID: current.id }),
+        Effect.sync(() => logError("gyccode.acp.service", new Error("failed to abort ACP backing session"), { error: error, sessionID: current.id })),
       ),
     )
   })
@@ -699,7 +699,7 @@ function makeUsageService(sdk: GyccodeClient) {
     ).pipe(
       Effect.map((messages) => messages as readonly UsageService.SessionMessage[]),
       Effect.catch((error) =>
-        Effect.logError("failed to fetch messages for usage update", { error: error }).pipe(Effect.as(undefined)),
+        Effect.sync(() => logError("gyccode.acp.service", new Error("failed to fetch messages for usage update"), { error: error })).pipe(Effect.as(undefined)),
       ),
     )
     if (!messages) return
@@ -1013,7 +1013,7 @@ function sendConfigOptionUpdate(
         },
       }),
     catch: () => undefined,
-  }).pipe(Effect.ignore)
+  }).pipe(Effect.ignore) // ACP 服务调用失败不影响上层
 }
 
 function parseSelectedModel(snapshot: Directory.Snapshot, modelId: string) {
@@ -1099,7 +1099,7 @@ function registerMcpServers(
           "mcp",
         ).pipe(
           Effect.tap(() => Effect.sync(() => current.add(mcpRegistrationKey(entry.server.name, entry.config)))),
-          Effect.ignore,
+          Effect.ignore, // MCP 注册失败不影响主流程
         ),
       ),
     { concurrency: "unbounded" },

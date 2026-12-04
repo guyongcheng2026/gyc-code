@@ -1,4 +1,5 @@
 export * from "./ids"
+export * from "./model-family"
 export * from "./options"
 export * from "./messages"
 export * from "./events"

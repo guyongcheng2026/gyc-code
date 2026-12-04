@@ -8,6 +8,7 @@ import { Cause, Context, Effect, Fiber, Layer } from "effect"
 import { ConfigParse } from "@/config/parse"
 import * as ConfigPaths from "@/config/paths"
 import { migrateTuiConfig } from "./tui-migrate"
+import { logWarn } from "@core/observability/log-error"
 import { resolveHostAttentionSoundPaths } from "./tui-host-attention"
 import { Flag } from "@gyccode/core/flag/flag"
 import { isRecord } from "@gyccode/tui/util/record"
@@ -120,12 +121,12 @@ const loadState = Effect.fn("TuiConfig.loadState")(function* (ctx: { directory: 
     }).pipe(
       // catchCause (not tapErrorCause + orElseSucceed) because JSONC parsing and validation
       // can sync-throw — those become defects, which orElseSucceed wouldn't catch.
-      Effect.catchCause((cause) =>
-        Effect.logWarning("skipping invalid tui config", {
-          path: configFilepath,
-          reason: FormatError(Cause.squash(cause)) ?? FormatUnknownError(Cause.squash(cause)),
-        }).pipe(Effect.as({} as Info)),
-      ),
+        Effect.catchCause((cause) =>
+          Effect.sync(() => logWarn("gyccode.config.tui", "skipping invalid tui config", {
+            path: configFilepath,
+            reason: FormatError(Cause.squash(cause)) ?? FormatUnknownError(Cause.squash(cause)),
+          })).pipe(Effect.as({} as Info)),
+        ),
     )
 
   const loadFile = (filepath: string): Effect.Effect<Info> =>
@@ -135,10 +136,10 @@ const loadState = Effect.fn("TuiConfig.loadState")(function* (ctx: { directory: 
       // broken-config path degrades gracefully rather than crashing TUI startup.
       const text = yield* afs.readFileStringSafe(filepath).pipe(
         Effect.catchCause((cause) =>
-          Effect.logWarning("failed to read tui config", {
+          Effect.sync(() => logWarn("gyccode.config.tui", "failed to read tui config", {
             path: filepath,
             reason: FormatError(Cause.squash(cause)) ?? FormatUnknownError(Cause.squash(cause)),
-          }).pipe(Effect.as(undefined)),
+          })).pipe(Effect.as(undefined)),
         ),
       )
       if (!text) return {} as Info
@@ -253,7 +254,7 @@ const layer = Layer.effect(
     const pluginOrigins = Effect.fn("TuiConfig.pluginOrigins")(() => Effect.succeed(data.pluginOrigins))
 
     const waitForDependencies = Effect.fn("TuiConfig.waitForDependencies")(() =>
-      Effect.forEach(deps, Fiber.join, { concurrency: "unbounded" }).pipe(Effect.ignore(), Effect.asVoid),
+      Effect.forEach(deps, Fiber.join, { concurrency: "unbounded" }).pipe(Effect.ignore(), Effect.asVoid), // 依赖等待失败不影响配置获取
     )
     return Service.of({ get, pluginOrigins, waitForDependencies })
   }).pipe(Effect.withSpan("TuiConfig.layer")),

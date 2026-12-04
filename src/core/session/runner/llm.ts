@@ -8,6 +8,7 @@ import {
   isContextOverflowFailure,
   type ProviderErrorEvent,
 } from "@gyccode/llm"
+import { logWarn } from "@core/observability/log-error"
 import { Cause, DateTime, Effect, FiberSet, Layer, Option, Semaphore, Stream } from "effect"
 import { eq, sql } from "drizzle-orm"
 import { AgentV2 } from "../../agent"
@@ -136,12 +137,12 @@ const layer = Layer.effect(
         if (message.type !== "assistant") continue
         for (const tool of message.content) {
           if (tool.type !== "tool" || (tool.state.status !== "pending" && tool.state.status !== "running")) continue
-          yield* Effect.logWarning("settling interrupted tool call", {
+          yield* Effect.sync(() => logWarn("core.session.runner.llm", "settling interrupted tool call", {
             sessionID,
             callID: tool.id,
             tool: tool.name,
             status: tool.state.status,
-          })
+          }))
           yield* events.publish(SessionEvent.Tool.Failed, {
             sessionID,
             timestamp: yield* DateTime.now,

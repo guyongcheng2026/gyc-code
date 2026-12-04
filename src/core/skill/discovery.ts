@@ -8,6 +8,7 @@ import { FSUtil } from "../fs-util"
 import { Global } from "../global"
 import { makeGlobalNode } from "../effect/app-node"
 import { httpClient } from "../effect/app-node-platform"
+import { logError } from "../observability/log-error"
 import { AbsolutePath } from "../schema"
 
 const skillConcurrency = 4
@@ -91,7 +92,7 @@ const layer = Layer.effect(
         Effect.flatMap((body) => fs.writeWithDirs(destination, new Uint8Array(body))),
         Effect.as(true),
         Effect.catch((error) =>
-          Effect.logError("failed to download skill file", { url, error }).pipe(Effect.as(false)),
+          Effect.sync(() => logError("core.skill.discovery", new Error("failed to download skill file"), { url, error })).pipe(Effect.as(false)),
         ),
       )
     })
@@ -106,7 +107,7 @@ const layer = Layer.effect(
           http.execute,
           Effect.flatMap(HttpClientResponse.schemaBodyJson(Index)),
           Effect.catch((error) =>
-            Effect.logError("failed to fetch skill index", { url: index, error }).pipe(Effect.as(undefined)),
+            Effect.sync(() => logError("core.skill.discovery", new Error("failed to fetch skill index"), { url: index, error })).pipe(Effect.as(undefined)),
           ),
         )
         if (!data) return []
@@ -186,17 +187,17 @@ const layer = Layer.effect(
                       yield* fs.rename(staging, root).pipe(
                         Effect.catch((error) =>
                           Effect.gen(function* () {
-                            if (cached) yield* fs.rename(backup, root).pipe(Effect.ignore)
+                            if (cached) yield* fs.rename(backup, root).pipe(Effect.ignore) // 回滚失败后不再抛出，避免掩盖原错误
                             return yield* Effect.fail(error)
                           }),
                         ),
                       )
-                      if (cached) yield* fs.remove(backup, { recursive: true, force: true }).pipe(Effect.ignore)
+                      if (cached) yield* fs.remove(backup, { recursive: true, force: true }).pipe(Effect.ignore) // 备份清理失败不影响主流程
                     }),
                   )
                 }).pipe(
-                  Effect.catch((error) => Effect.logError("failed to refresh skill", { skill: skill.name, error })),
-                  Effect.ensuring(fs.remove(staging, { recursive: true, force: true }).pipe(Effect.ignore)),
+                  Effect.catch((error) => Effect.sync(() => logError("core.skill.discovery", new Error("failed to refresh skill"), { skill: skill.name, error }))),
+                  Effect.ensuring(fs.remove(staging, { recursive: true, force: true }).pipe(Effect.ignore)), // 临时目录清理失败不影响结果
                 )
               }
               const exists =

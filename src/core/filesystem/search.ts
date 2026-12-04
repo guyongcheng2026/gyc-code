@@ -8,6 +8,7 @@ import fuzzysort from "fuzzysort"
 import { Entry, Match } from "@gyccode/schema/filesystem"
 import type { FileSystem } from "../filesystem"
 import { rankMatches, rankPaths } from "./search-relevance"
+import { logWarn } from "../observability/log-error"
 import { FSUtil } from "../fs-util"
 import { Location } from "../location"
 import { Ripgrep } from "../ripgrep"
@@ -152,17 +153,17 @@ export const fffLayer = Layer.effect(
         }),
       catch: (cause) => cause,
     }).pipe(
-      Effect.catch((error) => Effect.logWarning("failed to initialize fff", { error }).pipe(Effect.as(undefined))),
+      Effect.catch((error) => Effect.sync(() => logWarn("core.filesystem.search", "failed to initialize fff", { error })).pipe(Effect.as(undefined))),
     )
     if (!result?.ok) {
-      if (result) yield* Effect.logWarning("failed to initialize fff", { error: result.error })
+      if (result) yield* Effect.sync(() => logWarn("core.filesystem.search", "failed to initialize fff", { error: result.error }))
       return Service.of({
         find: () => Effect.succeed([]),
         glob: () => Effect.succeed([]),
         grep: () => Effect.succeed([]),
       })
     }
-    yield* Effect.addFinalizer(() => Effect.sync(() => result.value.destroy()).pipe(Effect.ignore))
+    yield* Effect.addFinalizer(() => Effect.sync(() => result.value.destroy()).pipe(Effect.ignore)) // 搜索结果销毁失败不影响查询
     return Service.of({
       glob: (input) =>
         Effect.sync(() => {

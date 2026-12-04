@@ -265,7 +265,7 @@ const layer = Layer.effect(
             },
             catch: (e) => (e instanceof Error ? e : new Error(String(e))),
           }),
-        (t, exit) => (Exit.isFailure(exit) ? Effect.tryPromise(() => t.close()).pipe(Effect.ignore) : Effect.void),
+        (t, exit) => (Exit.isFailure(exit) ? Effect.tryPromise(() => t.close()).pipe(Effect.ignore) : Effect.void), // 连接失败时关闭客户端，失败不影响
       )
     })
 
@@ -354,7 +354,7 @@ const layer = Layer.effect(
                     variant: "warning",
                     duration: 8000,
                   })
-                  .pipe(Effect.ignore, Effect.as(undefined))
+                  .pipe(Effect.ignore, Effect.as(undefined)) // 发布 Toast 失败不影响认证流程
               } else {
                 pendingOAuthTransports.set(key, { transport })
                 lastStatus = { status: "needs_auth" as const }
@@ -453,7 +453,7 @@ const layer = Layer.effect(
           } satisfies CreateResult
         }).pipe(
           Effect.catchCause((cause) =>
-            Effect.tryPromise(() => mcpClient.close()).pipe(Effect.ignore, Effect.andThen(Effect.failCause(cause))),
+            Effect.tryPromise(() => mcpClient.close()).pipe(Effect.ignore, Effect.andThen(Effect.failCause(cause))), // 关闭客户端失败不影响错误抛出
           ),
         )
       },
@@ -520,7 +520,7 @@ const layer = Layer.effect(
         bridge.fork(
           Effect.logWarning("MCP connection closed", { server: name }).pipe(
             Effect.andThen(events.publish(ToolsChanged, { server: name })),
-            Effect.ignore,
+            Effect.ignore, // 发布工具变更失败不影响连接关闭日志
           ),
         )
         // P1-5：走到这里说明不是主动关闭（主动关闭时 s.clients[name] 已被清掉），
@@ -541,7 +541,7 @@ const layer = Layer.effect(
         if (s.clients[name] !== client || s.status[name]?.status !== "connected") return
 
         s.defs[name] = listed
-        await bridge.promise(events.publish(ToolsChanged, { server: name }).pipe(Effect.ignore))
+        await bridge.promise(events.publish(ToolsChanged, { server: name }).pipe(Effect.ignore)) // 发布工具变更失败不影响定义缓存
       })
     }
 
@@ -669,7 +669,7 @@ const layer = Layer.effect(
                     // Windows 无 pgrep/SIGTERM 语义，用 taskkill /T /F 强杀整棵进程树
                     yield* Effect.tryPromise(() =>
                       Process.run(["taskkill", "/pid", String(pid), "/T", "/F"], { nothrow: true }),
-                    ).pipe(Effect.ignore)
+                    ).pipe(Effect.ignore) // taskkill 失败不影响进程清理
                   } else if (typeof pid === "number") {
                     const pids = yield* descendants(pid)
                     for (const dpid of pids ?? []) {
@@ -680,7 +680,7 @@ const layer = Layer.effect(
                       }
                     }
                   }
-                  yield* Effect.tryPromise(() => client.close()).pipe(Effect.ignore)
+                  yield* Effect.tryPromise(() => client.close()).pipe(Effect.ignore) // 关闭客户端失败不影响连接清理
                 }),
               { concurrency: "unbounded" },
             )
@@ -698,7 +698,7 @@ const layer = Layer.effect(
       delete s.defs[name]
       delete s.instructions[name]
       if (!client) return Effect.void
-      return Effect.tryPromise(() => client.close()).pipe(Effect.ignore)
+      return Effect.tryPromise(() => client.close()).pipe(Effect.ignore) // 关闭客户端失败不影响存储清理
     }
 
     const storeClient = Effect.fnUntraced(function* (
@@ -719,7 +719,7 @@ const layer = Layer.effect(
       // onUnexpectedClosure 必须传：漏传时 watch 不会登记重连回调，MCP 断连后永不重连。
       // 初始连接与重连成功后的两处都传了，只有这里漏。s.reconnect 由 state 初始化时注入。
       watch(s, name, client, bridge, timeout, () => s.reconnect?.(name, 0))
-      if (previous) yield* Effect.tryPromise(() => previous.close()).pipe(Effect.ignore)
+      if (previous) yield* Effect.tryPromise(() => previous.close()).pipe(Effect.ignore) // 关闭旧客户端失败不影响重连
       return s.status[name]
     })
 
@@ -1036,7 +1036,7 @@ const layer = Layer.effect(
       if (!result.authorizationUrl) {
         const client = "client" in result ? result.client : undefined
         const mcpConfig = yield* requireMcpConfig(mcpName).pipe(
-          Effect.tapError(() => Effect.tryPromise(() => client?.close() ?? Promise.resolve()).pipe(Effect.ignore)),
+          Effect.tapError(() => Effect.tryPromise(() => client?.close() ?? Promise.resolve()).pipe(Effect.ignore)), // 关闭客户端失败不影响错误处理
         )
 
         const listed = client
@@ -1045,7 +1045,7 @@ const layer = Layer.effect(
             : []
           : undefined
         if (!client || !listed) {
-          yield* Effect.tryPromise(() => client?.close() ?? Promise.resolve()).pipe(Effect.ignore)
+          yield* Effect.tryPromise(() => client?.close() ?? Promise.resolve()).pipe(Effect.ignore) // 关闭客户端失败不影响状态返回
           return { status: "failed", error: "Failed to get tools" } satisfies Status
         }
 
@@ -1059,7 +1059,7 @@ const layer = Layer.effect(
 
       yield* browser.open(result.authorizationUrl).pipe(
         Effect.catch(() => {
-          return events.publish(BrowserOpenFailed, { mcpName, url: result.authorizationUrl }).pipe(Effect.ignore)
+          return events.publish(BrowserOpenFailed, { mcpName, url: result.authorizationUrl }).pipe(Effect.ignore) // 发布浏览器打开失败事件失败不影响错误处理
         }),
       )
 

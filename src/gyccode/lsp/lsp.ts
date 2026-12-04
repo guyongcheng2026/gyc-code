@@ -14,6 +14,7 @@ import { containsPath } from "@/project/instance-context"
 import { NonNegativeInt } from "@gyccode/core/schema"
 import { RuntimeFlags } from "@/effect/runtime-flags"
 import { LspEvent } from "@gyccode/schema/lsp-event"
+import { LanguageServerService } from "@gyccode/core/ports/language-server"
 
 export const Event = LspEvent
 
@@ -501,6 +502,15 @@ const layer = Layer.effect(
       incomingCalls,
       outgoingCalls,
     })
+  }),
+)
+
+/** 端口适配器：基于 LSP.Service 提供 core 层 LanguageServerService，用于 file-mutation 端口依赖。 */
+export const languageServerPortLayer = Layer.effect(
+  LanguageServerService,
+  Effect.gen(function* () {
+    const lsp = yield* Service
+    return LanguageServerService.of({ touchFile: lsp.touchFile })
   }),
 )
 

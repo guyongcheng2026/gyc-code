@@ -10,6 +10,7 @@ import {
   type WorkflowRunStep,
   type WorkflowStepDef,
 } from "@gyccode/schema/workflow"
+import { logError } from "../observability/log-error"
 import { DefinitionError, parseDefinition, transitionAfterStep } from "./state"
 import { Database } from "../database/database"
 import { SessionV2, type SessionSchema } from "../session"
@@ -226,12 +227,12 @@ const layer = Layer.effect(
             inactiveCount++
             // 死机检测：prompt 已投递但 session 始终没跑起来
             if (inactiveCount >= INACTIVE_WARN_THRESHOLD) {
-              yield* Effect.logError("Workflow session never became active, marking step as failed", {
+              yield* Effect.sync(() => logError("core.workflow", new Error("Workflow session never became active, marking step as failed"), {
                 runID: run.id,
                 step: step.name,
                 inactiveCount,
                 threshold: INACTIVE_WARN_THRESHOLD,
-              })
+              }))
               return {
                 ok: false as const,
                 error: `步骤 ${step.name} 失败：session 失活超过 ${INACTIVE_WARN_THRESHOLD} 次轮询未检测到失败事件`,

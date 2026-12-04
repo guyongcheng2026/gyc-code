@@ -1,6 +1,7 @@
 import { LayerNode } from "@gyccode/core/effect/layer-node"
 import { Effect, Layer, Context, Schema } from "effect"
 import { serviceUse } from "@gyccode/core/effect/service-use"
+import { FileFormatterService } from "@gyccode/core/ports/file-formatter"
 import { ChildProcess } from "effect/unstable/process"
 import { AppProcess } from "@gyccode/core/process"
 import { InstanceState } from "@/effect/instance-state"
@@ -191,6 +192,15 @@ const layer = Layer.effect(
     })
 
     return Service.of({ init, status, file })
+  }),
+)
+
+/** 端口适配器：基于 Format.Service 提供 core 层 FileFormatterService，用于 file-mutation 端口依赖。 */
+export const fileFormatterPortLayer = Layer.effect(
+  FileFormatterService,
+  Effect.gen(function* () {
+    const format = yield* Service
+    return FileFormatterService.of({ file: format.file })
   }),
 )
 

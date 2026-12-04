@@ -1,5 +1,6 @@
 import { LayerNode } from "@gyccode/core/effect/layer-node"
 import { Context, Effect, Layer } from "effect"
+import { isClaude } from "../../llm/schema/model-family"
 
 import { InstanceState } from "@/effect/instance-state"
 
@@ -43,7 +44,7 @@ export function provider(model: Provider.Model) {
     return [composeVariant(PROMPT_GPT)]
   }
   if (model.api.id.includes("gemini-")) return [composeVariant(PROMPT_GEMINI)]
-  if (model.api.id.includes("claude")) return [composeVariant(PROMPT_ANTHROPIC)]
+  if (isClaude(model.api.id)) return [composeVariant(PROMPT_ANTHROPIC)]
   if (model.api.id.toLowerCase().includes("trinity")) return [composeVariant(PROMPT_TRINITY)]
   if (model.api.id.toLowerCase().includes("kimi")) return [composeVariant(PROMPT_KIMI)]
   return [composeVariant(PROMPT_DEFAULT)]

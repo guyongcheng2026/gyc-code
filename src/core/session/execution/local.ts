@@ -6,6 +6,7 @@ import { SessionRunner } from "../runner"
 import { SessionSchema } from "../schema"
 import { SessionStore } from "../store"
 import { SessionExecution } from "../execution"
+import { logError } from "@core/observability/log-error"
 
 /** Current-process routing for implicit-local Locations. Future remote placement belongs here. */
 const layer = Layer.effect(
@@ -22,7 +23,7 @@ const layer = Layer.effect(
           Effect.tapCause((cause) =>
             Cause.hasInterruptsOnly(cause)
               ? Effect.void
-              : Effect.logError("Failed to drain Session", cause).pipe(Effect.annotateLogs({ sessionID })),
+              : Effect.sync(() => logError("core.session.execution.local", new Error("Failed to drain Session"), { cause })).pipe(Effect.annotateLogs({ sessionID })),
           ),
         )
       }),

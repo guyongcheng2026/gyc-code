@@ -111,7 +111,7 @@ export namespace EffectFlock {
           Effect.orDie,
         )
 
-      const forceRemove = (target: string) => fs.remove(target, { recursive: true }).pipe(Effect.ignore)
+      const forceRemove = (target: string) => fs.remove(target, { recursive: true }).pipe(Effect.ignore) // 强制删除锁目录，失败不影响锁释放
 
       /** Atomic mkdir — returns true if created, false if already exists, dies on other errors. */
       const atomicMkdir = (dir: string) =>
@@ -262,7 +262,7 @@ export namespace EffectFlock {
         // Heartbeat fiber — scoped, so it's interrupted before release runs
         yield* fs
           .utimes(handle.heartbeatPath, new Date(), new Date())
-          .pipe(Effect.ignore, Effect.repeat(Schedule.spaced(HEARTBEAT_MS)), Effect.forkScoped)
+          .pipe(Effect.ignore, Effect.repeat(Schedule.spaced(HEARTBEAT_MS)), Effect.forkScoped) // 心跳失败不应中断主流程
       })
 
       const withLock: Interface["withLock"] = Function.dual(

@@ -6,6 +6,7 @@ import { Global } from "@gyccode/core/global"
 import { FSUtil } from "@gyccode/core/fs-util"
 import { Credential } from "@gyccode/core/credential"
 import { Integration } from "@gyccode/schema/integration"
+import { logWarn } from "@core/observability/log-error"
 
 export const OAUTH_DUMMY_KEY = "gyccode-oauth-dummy-key"
 
@@ -63,14 +64,14 @@ const layer = Layer.effect(
       // 记录告警后再按空表降级（首次运行文件不存在属正常路径），
       // 否则上层 set/remove 会以「空数据 + 单条新条目」覆写整文件，其它供应商凭据被无提示清除。
       const data = (yield* fsys.readJson(file).pipe(
-        Effect.tapError((error) => Effect.logWarning("Failed to read auth data", error)),
+        Effect.tapError((error) => Effect.sync(() => logWarn("gyccode.auth", "Failed to read auth data", { error }))),
         Effect.orElseSucceed(() => ({})),
       )) as Record<string, unknown>
       const result = Record.filterMap(data, (value) => Result.fromOption(decode(value), () => undefined))
       // 解码失败的条目会被丢掉，而 set/remove 会按这份结果整文件覆写：
       // 先把被丢弃的 key 报出来，避免其它供应商凭据被无声清除。
       const dropped = Object.keys(data).filter((key) => !(key in result))
-      if (dropped.length > 0) yield* Effect.logWarning("Dropped undecodable auth entries", { keys: dropped })
+      if (dropped.length > 0) yield* Effect.sync(() => logWarn("gyccode.auth", "Dropped undecodable auth entries", { keys: dropped }))
       return result
     })
 

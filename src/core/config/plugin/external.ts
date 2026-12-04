@@ -84,7 +84,7 @@ export const Plugin = define({
             id: plugin.id,
             effect: (host) => plugin.effect({ ...host, options: ref.options ?? {} }),
           })
-        }).pipe(Effect.ignoreCause)
+        }).pipe(Effect.ignoreCause) // 外部插件加载失败不阻塞主流程
       }
     }).pipe(Effect.forkScoped({ startImmediately: true }))
   }),

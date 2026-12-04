@@ -8,6 +8,7 @@ import { Database } from "./database/database"
 import { EventSequenceTable, EventTable } from "./event/sql"
 import { Location } from "./location"
 import { makeGlobalNode } from "./effect/app-node"
+import { logError } from "./observability/log-error"
 import { isDeepStrictEqual } from "node:util"
 import { Durable } from "@gyccode/schema/durable-event-manifest"
 
@@ -422,7 +423,7 @@ export const layerWith = (options?: LayerOptions) =>
         Effect.suspend(() => observer(event)).pipe(
           Effect.catchCauseIf(
             (cause) => !Cause.hasInterrupts(cause),
-            (cause) => Effect.logError("Event listener failed", { eventID: event.id, eventType: event.type, cause }),
+            (cause) => Effect.sync(() => logError("core.event", new Error("Event listener failed"), { eventID: event.id, eventType: event.type, cause })),
           ),
         )
 

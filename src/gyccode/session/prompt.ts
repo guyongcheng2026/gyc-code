@@ -1494,7 +1494,7 @@ const layer = Layer.effect(
               modelID: lastUser.model.modelID,
               providerID: lastUser.model.providerID,
               history: msgs,
-            }).pipe(Effect.ignore, Effect.forkIn(scope))
+            }).pipe(Effect.ignore, Effect.forkIn(scope)) // 标题生成异步执行，失败不影响主流程
 
           // Cross-session memory extraction: every N turns, asynchronously ask a
           // cheap model to distill durable facts/decisions/learnings from the
@@ -1767,7 +1767,7 @@ const layer = Layer.effect(
             }
 
             if (step === 1)
-              yield* summary.summarize({ sessionID, messageID: lastUser.id }).pipe(Effect.ignore, Effect.forkIn(scope))
+              yield* summary.summarize({ sessionID, messageID: lastUser.id }).pipe(Effect.ignore, Effect.forkIn(scope)) // 摘要生成异步执行，失败不影响主流程
 
             yield* plugin.trigger("experimental.chat.messages.transform", {}, { messages: msgs })
 
@@ -1961,10 +1961,10 @@ const layer = Layer.effect(
           continue
         }
 
-        yield* compaction.prune({ sessionID }).pipe(Effect.ignore, Effect.forkIn(scope))
+        yield* compaction.prune({ sessionID }).pipe(Effect.ignore, Effect.forkIn(scope)) // 压缩异步执行，失败不影响主流程
         // 任务结束自动快照：在影子仓库生成一个不碰 HEAD 的可回滚 commit。
         // 失败或无变更时 commitTaskEnd 返回 undefined，忽略即可，绝不影响任务收尾。
-        yield* snapshot.commitTaskEnd("任务结束自动快照").pipe(Effect.ignore)
+        yield* snapshot.commitTaskEnd("任务结束自动快照").pipe(Effect.ignore) // 失败或无变更时 commitTaskEnd 返回 undefined，忽略即可，绝不影响任务收尾
         return yield* lastAssistant(sessionID)
       },
     )
@@ -2147,7 +2147,7 @@ const layer = Layer.effect(
         yield* Effect.gen(function* () {
           // CronTask.sessionID 持久化为普通 string，此处按会话层契约打品牌。
           const sessionID = SessionID.make(task.sessionID)
-          const info = yield* sessions.get(sessionID).pipe(Effect.ignore)
+          const info = yield* sessions.get(sessionID).pipe(Effect.ignore) // 会话获取失败返回 undefined，由下游处理
           if (info === undefined) {
             // R1-4 修复：remove 失败（并发场景下正常）vs 会话不存在（异常情况）
             // 分开两个日志级别，避免误诊 remove 的并发失败为 bug
@@ -2199,7 +2199,7 @@ const layer = Layer.effect(
             ),
           )
           yield* fireEffect.pipe(Effect.forkScoped)
-        }).pipe(Effect.ignore)
+        }).pipe(Effect.ignore) // fireEffect 执行失败不影响 cron 任务
       }
     })
     yield* cronTick
@@ -2209,7 +2209,7 @@ const layer = Layer.effect(
         Effect.forever,
         Effect.forkScoped,
       )
-      .pipe(Effect.ignore)
+      .pipe(Effect.ignore) // cron 定时任务执行失败不影响主流程
 
     return Service.of({
       cancel,

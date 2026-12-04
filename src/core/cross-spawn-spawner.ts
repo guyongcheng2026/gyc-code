@@ -459,7 +459,7 @@ export const make = Effect.gen(function* () {
               if (done) {
                 const [code] = yield* Deferred.await(signal)
                 if (process.platform === "win32") return yield* Effect.void
-                if (code !== 0 && Predicate.isNotNull(code)) return yield* Effect.ignore(kill(killGroup))
+                if (code !== 0 && Predicate.isNotNull(code)) return yield* Effect.ignore(kill(killGroup)) // 进程已结束，杀进程失败不影响
                 return yield* Effect.void
               }
               const send = (s: NodeJS.Signals) =>
@@ -472,7 +472,7 @@ export const make = Effect.gen(function* () {
                     orElse: () => send("SIGKILL").pipe(Effect.andThen(Deferred.await(signal)), Effect.asVoid),
                   })
                 : attempt
-              return yield* Effect.ignore(escalated)
+              return yield* Effect.ignore(escalated) // 升级杀进程失败不影响主流程
             }),
           )
 

@@ -10,8 +10,8 @@ import { readFile } from "node:fs/promises"
 import { KeyedMutex } from "./effect/keyed-mutex"
 import { FSUtil } from "./fs-util"
 import { detectTextEncoding, encodeForWrite } from "./util/text-encoding"
-import { Format } from "../gyccode/format"
-import { LSP } from "../gyccode/lsp/lsp"
+import { FileFormatterService } from "./ports/file-formatter"
+import { LanguageServerService } from "./ports/language-server"
 import { EventV2 } from "./event"
 import { Snapshot } from "./snapshot"
 import { FileSystemWatcher } from "@gyccode/schema/filesystem-watcher"
@@ -100,10 +100,10 @@ const layer = Layer.effect(
   Effect.gen(function* () {
     const fs = yield* FSUtil.Service
     const locks = KeyedMutex.makeUnsafe<string>()
-    const formatter = Option.getOrUndefined(yield* Effect.serviceOption(Format.Service))
+    const formatter = Option.getOrUndefined(yield* Effect.serviceOption(FileFormatterService))
     const events = Option.getOrUndefined(yield* Effect.serviceOption(EventV2.Service))
     const snapshot = Option.getOrUndefined(yield* Effect.serviceOption(Snapshot.Service)) as Snapshot.Interface | undefined
-    const lsp = Option.getOrUndefined(yield* Effect.serviceOption(LSP.Service))
+    const lsp = Option.getOrUndefined(yield* Effect.serviceOption(LanguageServerService))
     const withTargetLock =
       (target: Target) =>
       <A, E, R>(effect: Effect.Effect<A, E, R>) =>

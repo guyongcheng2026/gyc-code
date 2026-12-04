@@ -8,6 +8,7 @@ import { Git } from "../git"
 import { makeLocationNode } from "../effect/app-node"
 import { Project } from "../project"
 import { ProjectDirectories } from "./directories"
+import { logWarn } from "../observability/log-error"
 import { makeGitWorktreeStrategy } from "./copy-strategies"
 import { Slug } from "../util/slug"
 import { EventV2 } from "../event"
@@ -119,7 +120,7 @@ export const refreshAfterBoot = Effect.gen(function* () {
       removed: result.removed,
     })
   }).pipe(
-    Effect.catchCause((cause) => Effect.logWarning("project copy refresh failed", { cause })),
+    Effect.catchCause((cause) => Effect.sync(() => logWarn("core.project.copy", "project copy refresh failed", { cause }))),
     Effect.forkScoped,
     Effect.asVoid,
   )

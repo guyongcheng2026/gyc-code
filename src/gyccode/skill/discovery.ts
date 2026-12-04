@@ -147,17 +147,17 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | Path.Path | HttpClient
                     yield* fs.rename(staging, root).pipe(
                       Effect.catch((error) =>
                         Effect.gen(function* () {
-                          if (cached) yield* fs.rename(backup, root).pipe(Effect.ignore)
+                          if (cached) yield* fs.rename(backup, root).pipe(Effect.ignore) // 回滚失败不再抛出，避免掩盖原错误
                           return yield* Effect.fail(error)
                         }),
                       ),
                     )
-                    if (cached) yield* fs.remove(backup, { recursive: true, force: true }).pipe(Effect.ignore)
+                    if (cached) yield* fs.remove(backup, { recursive: true, force: true }).pipe(Effect.ignore) // 备份清理失败不影响主流程
                   }),
                 )
               }).pipe(
                 Effect.catch((error) => Effect.logError("failed to refresh skill", { skill: skill.name, error })),
-                Effect.ensuring(fs.remove(staging, { recursive: true, force: true }).pipe(Effect.ignore)),
+                Effect.ensuring(fs.remove(staging, { recursive: true, force: true }).pipe(Effect.ignore)), // 临时目录清理失败不影响结果
               )
             }
             return (yield* fs.exists(path.join(root, "SKILL.md")).pipe(Effect.orDie)) ? root : null

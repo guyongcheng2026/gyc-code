@@ -8,6 +8,7 @@ import { Database } from "./database/database"
 import { makeGlobalNode } from "./effect/app-node"
 import { CredentialTable } from "./credential/sql"
 import { protectSecret, unprotectSecret } from "./util/dpapi"
+import { logWarn } from "./observability/log-error"
 
 export const ID = Credential.ID
 export type ID = Credential.ID
@@ -89,7 +90,7 @@ const layer = Layer.effect(
       const ids = decodeFailures
       decodeFailures = []
       return ids.length
-        ? Effect.logWarning("credential decrypt failed; dropping (re-login to restore)", { ids })
+        ? Effect.sync(() => logWarn("core.credential", "credential decrypt failed; dropping (re-login to restore)", { ids }))
         : Effect.void
     }
 

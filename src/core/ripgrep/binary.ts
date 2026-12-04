@@ -117,7 +117,7 @@ export namespace RipgrepBinary {
 
             yield* fs.writeWithDirs(archive, new Uint8Array(bytes))
             yield* extract(archive, config, target)
-            yield* fs.remove(archive, { force: true }).pipe(Effect.ignore)
+            yield* fs.remove(archive, { force: true }).pipe(Effect.ignore) // 下载归档清理失败不影响提取结果
             return target
           }),
         ),

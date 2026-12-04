@@ -12,6 +12,7 @@ import { ProviderV2 } from "../../provider"
 import { ConfigProviderV1 } from "../../v1/config/provider"
 import { ConfigProviderOptionsV1 } from "../../v1/config/provider-options"
 import { ConfigV1 } from "../../v1/config/config"
+import { logWarn } from "../../observability/log-error"
 
 // 账号服务端点：优先自建（GYCCODE_ACCOUNT_URL，见 services/account），默认本地自建服务
 const defaultServer = process.env.GYCCODE_ACCOUNT_URL ?? "http://localhost:8787"
@@ -101,9 +102,9 @@ export const GyccodePlugin = define<HttpClient.HttpClient | EventV2.Service | Sc
       connected = connection !== undefined
       providers = credential
         ? yield* fetchProviders(http, credential).pipe(
-            Effect.catch((cause) =>
-              Effect.logWarning("failed to load GycCode provider config", { cause }).pipe(Effect.as(undefined)),
-            ),
+              Effect.catch((cause) =>
+                Effect.sync(() => logWarn("core.plugin.gyccode", "failed to load GycCode provider config", { cause })).pipe(Effect.as(undefined)),
+              ),
           )
         : undefined
     })

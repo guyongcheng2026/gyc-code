@@ -8,6 +8,7 @@ import { promptCacheStats, type CacheRowLike } from "@gyccode/core/session/cache
 import { Project } from "@/project/project"
 import { InstanceRef } from "@/effect/instance-ref"
 import { Provider } from "@/provider/provider"
+import { logWarn } from "@core/observability/log-error"
 import { ProviderV2 } from "@gyccode/core/provider"
 import { ModelV2 } from "@gyccode/core/model"
 import { listAll, registered } from "@/billing/provider-billing"
@@ -211,7 +212,7 @@ const reconcileLocal = Effect.fnUntraced(function* (stats: SessionStats, days: n
           // C-04：账单源不可用（缺凭据 / provider 侧报错）不能让 stats 整体失败——
           // 对账是观测手段，取不到就退化成「本地侧单边报表」。
           Effect.catch((error) =>
-            Effect.logWarning("provider 账单拉取失败，对账退化为本地侧", { error }).pipe(
+            Effect.sync(() => logWarn("cli.stats", "provider 账单拉取失败，对账退化为本地侧", { error })).pipe(
               Effect.as([] as readonly BillingEntry[]),
             ),
           ),

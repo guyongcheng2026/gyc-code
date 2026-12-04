@@ -1,4 +1,6 @@
 import path from "path"
+import { safeJsonParse } from "./util/safe-json"
+import { logError } from "./observability/log-error"
 import { Context, Duration, Effect, Layer, Option, Schedule, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/unstable/http"
 import { ModelsDev } from "@gyccode/schema/models-dev"
@@ -205,7 +207,7 @@ const layer = Layer.effect(
           error._tag === "FileSystemError" &&
           error.method === "readJson"
         ) {
-          return fs.remove(readPath, { force: true }).pipe(Effect.ignore, Effect.as(undefined))
+          return fs.remove(readPath, { force: true }).pipe(Effect.ignore, Effect.as(undefined)) // 清理半截缓存文件，失败不阻塞
         }
         return Effect.succeed(undefined)
       }),
@@ -247,7 +249,7 @@ const layer = Layer.effect(
         Effect.andThen(fs.rename(tempfile, writePath)),
         Effect.catch((error) =>
           Effect.gen(function* () {
-            yield* fs.remove(tempfile, { force: true }).pipe(Effect.ignore)
+            yield* fs.remove(tempfile, { force: true }).pipe(Effect.ignore) // 临时文件已由 rename 迁移或主流程已失败，清理失败不影响结果
             return yield* Effect.fail(error)
           }),
         ),
@@ -272,13 +274,13 @@ const layer = Layer.effect(
         // 此前只有 refresh 写标记，导致这条路径每次调用都空转 10s 超时 + 2 次重试。
         Effect.tapCause((cause) =>
           Effect.gen(function* () {
-            yield* Effect.logError("Failed to populate models.dev cache", { cause: cause })
-            yield* fs.writeFileString(failureMarker, String(Date.now())).pipe(Effect.ignore)
+            yield* Effect.sync(() => logError("core.models-dev", new Error("Failed to populate models.dev cache"), { cause: cause }))
+            yield* fs.writeFileString(failureMarker, String(Date.now())).pipe(Effect.ignore) // 写失败标记是辅助记录，失败不应再抛出覆盖原错误
           }),
         ),
       )
       return (yield* Effect.try({
-        try: () => JSON.parse(text),
+        try: () => safeJsonParse<Record<string, Provider>>(text, "models 数据解析"),
         catch: (cause) => new Error(`models 数据解析失败：${String(cause)}`),
       })) as Record<string, Provider>
     }).pipe(Effect.withSpan("ModelsDev.populate"), Effect.orDie)
@@ -288,9 +290,10 @@ const layer = Layer.effect(
     const get = (): Effect.Effect<Record<string, Provider>> => cachedGet
 
     // 失败退避：网络不可达时每次启动都会空转 10s 超时 + 重试。用失败标记文件
-    // 跨进程记录，30 分钟内跳过自动刷新（force=true 的手动刷新不受限）。
+    // 跨进程记录，5 分钟内跳过自动刷新（force=true 的手动刷新不受限）。
+    // 从 30min 缩短：网络恢复后模型目录更快回到最新，退避窗口内磁盘缓存/快照仍在兜底。
     const failureMarker = `${filepath}.failed`
-    const backoffMs = Duration.toMillis(Duration.minutes(30))
+    const backoffMs = Duration.toMillis(Duration.minutes(5))
     const recentlyFailed = Effect.fnUntraced(function* () {
       const stat = yield* fs.stat(failureMarker).pipe(Effect.catch(() => Effect.succeed(undefined)))
       if (!stat) return false
@@ -310,16 +313,16 @@ const layer = Layer.effect(
           yield* fetchAndWrite()
           yield* invalidate
           yield* events.publish(Event.Refreshed, {})
-          yield* fs.remove(failureMarker, { force: true }).pipe(Effect.ignore)
+          yield* fs.remove(failureMarker, { force: true }).pipe(Effect.ignore) // 刷新成功后删除失败标记，删除失败不影响主流程
         }),
       ).pipe(
         Effect.tapCause((cause) =>
           Effect.gen(function* () {
-            yield* Effect.logError("Failed to fetch models.dev", { cause: cause })
-            yield* fs.writeFileString(failureMarker, String(Date.now())).pipe(Effect.ignore)
+            yield* Effect.sync(() => logError("core.models-dev", new Error("Failed to fetch models.dev"), { cause: cause }))
+            yield* fs.writeFileString(failureMarker, String(Date.now())).pipe(Effect.ignore) // 写失败标记是辅助记录，失败不应再抛出覆盖原错误
           }),
         ),
-        Effect.ignore,
+        Effect.ignore, // populate 失败不再抛出，已在 tapCause 中记录日志
       )
     })
 
@@ -331,7 +334,7 @@ const layer = Layer.effect(
       yield* Effect.forkScoped(
         Effect.andThen(Effect.sleep("1 minute"), refresh()).pipe(
           Effect.repeat(Schedule.spaced("10 minutes")),
-          Effect.ignore,
+        Effect.ignore, // 后台定时刷新失败不中断主流程
         ),
       )
     }

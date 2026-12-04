@@ -53,7 +53,7 @@ const layer = Layer.effect(
               Effect.gen(function* () {
                 const existing = active.get(id)
                 active.delete(id)
-                if (existing) yield* Scope.close(existing, Exit.void).pipe(Effect.ignore)
+                if (existing) yield* Scope.close(existing, Exit.void).pipe(Effect.ignore) // 插件卸载时关闭旧作用域，失败不阻塞新插件加载
 
                 const child = yield* Scope.fork(scope)
                 yield* effect(host).pipe(
@@ -91,7 +91,7 @@ const layer = Layer.effect(
             const current = active.get(id)
             active.delete(id)
             failures.delete(id)
-            if (current) yield* Scope.close(current, Exit.void).pipe(Effect.ignore)
+            if (current) yield* Scope.close(current, Exit.void).pipe(Effect.ignore) // 插件卸载时关闭旧作用域，失败不阻塞新插件加载
           }),
         ),
       )

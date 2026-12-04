@@ -190,7 +190,7 @@ export const make = Effect.gen(function* () {
         evictOverflow(new Map(jobs).set(id, next)),
       ]
     })
-    if (result.info && result.done) yield* Deferred.succeed(result.done, result.info).pipe(Effect.ignore)
+    if (result.info && result.done) yield* Deferred.succeed(result.done, result.info).pipe(Effect.ignore) // 已完成的 deferred 不需重复完成
     if (result.scope) {
       yield* Scope.close(result.scope, Exit.void).pipe(Effect.forkIn(state.scope, { startImmediately: true }))
     }
@@ -358,8 +358,8 @@ export const make = Effect.gen(function* () {
         ] as readonly [PromoteResult, Map<string, Active>]
       }),
     )
-    if (result.info && result.promoted) yield* Deferred.succeed(result.promoted, result.info).pipe(Effect.ignore)
-    if (result.onPromote) yield* result.onPromote.pipe(Effect.ignore)
+    if (result.info && result.promoted) yield* Deferred.succeed(result.promoted, result.info).pipe(Effect.ignore) // 已完成的 deferred 不需重复完成
+    if (result.onPromote) yield* result.onPromote.pipe(Effect.ignore) // 可选回调失败不影响主流程
     return result.info
   })
 
@@ -384,7 +384,7 @@ export const make = Effect.gen(function* () {
         evictOverflow(new Map(jobs).set(id, next)),
       ]
     })
-    if (result.info && result.done) yield* Deferred.succeed(result.done, result.info).pipe(Effect.ignore)
+    if (result.info && result.done) yield* Deferred.succeed(result.done, result.info).pipe(Effect.ignore) // 已完成的 deferred 不需重复完成
     if (result.scope) yield* Scope.close(result.scope, Exit.void)
     return result.info
   })

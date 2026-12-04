@@ -8,6 +8,7 @@ import { File } from "./file"
 import { FSUtil } from "./fs-util"
 import { Git } from "./git"
 import { Global } from "./global"
+import { logWarn } from "./observability/log-error"
 import { Location } from "./location"
 import { AbsolutePath, RelativePath } from "./schema"
 import { Hash } from "./util/hash"
@@ -139,7 +140,7 @@ const layer = Layer.effect(
           }),
         )
       }).pipe(
-        Effect.catch((cause) => Effect.logWarning("failed to capture snapshot", { cause }).pipe(Effect.as(undefined))),
+        Effect.catch((cause) => Effect.sync(() => logWarn("core.snapshot", "failed to capture snapshot", { cause })).pipe(Effect.as(undefined))),
       )
     })
 
