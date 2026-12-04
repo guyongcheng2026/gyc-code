@@ -10,21 +10,11 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
+import { WHITELIST } from "./shared-models-providers.mjs"
 
 const ROOT = resolve(import.meta.dirname, "..")
 const MIRROR = join(ROOT, "models-mirror", "api.json")
 const OUT = join(ROOT, "src", "core", "models-dev-snapshot.ts")
-
-// 主流供应商白名单（国内生态 + 国际通用），覆盖 95% 以上实际使用场景
-const WHITELIST = [
-  // 国内
-  "zhipuai", "deepseek", "moonshotai", "moonshotai-cn",
-  "minimax", "minimax-cn", "stepfun", "siliconflow", "modelscope", "qiniu-ai", "xiaomi",
-  // 国际
-  "anthropic", "openai", "google", "meta", "mistral", "cohere", "nvidia", "xai",
-  "groq", "openrouter", "huggingface", "togetherai", "amazon-bedrock", "azure",
-  "cloudflare-ai-gateway", "fireworks-ai", "deepinfra", "cerebras", "perplexity",
-]
 
 const mirror = JSON.parse(await import("node:fs/promises").then((m) => m.readFile(MIRROR, "utf8")))
 const picked = Object.fromEntries(WHITELIST.filter((k) => mirror[k]).map((k) => [k, mirror[k]]))

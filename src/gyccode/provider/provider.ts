@@ -2180,11 +2180,19 @@ const layer = Layer.effect(
       // 零配置场景优先挑免费模型：用户装完应能直接开跑，不必先去 /connect。
       // 清单命中不了时退回原有排序，取到的仍是同一个 sort 结果，不改变既有行为。
       const freeID = pickDefaultFreeModel(provider.models)
-      const model = freeID !== undefined ? provider.models[freeID] : sort(Object.values(provider.models))[0]
-      if (!model) return yield* new NoModelsError({ providerID: provider.id })
+      const freeModel = freeID !== undefined ? provider.models[freeID] : undefined
+      if (!freeModel) {
+        const sorted = sort(Object.values(provider.models))
+        const fallback = sorted[0]
+        if (!fallback) return yield* new NoModelsError({ providerID: provider.id })
+        return {
+          providerID: provider.id,
+          modelID: ModelV2.ID.make(fallback.id),
+        }
+      }
       return {
         providerID: provider.id,
-        modelID: ModelV2.ID.make(model.id),
+        modelID: ModelV2.ID.make(freeModel.id),
       }
     })
 
@@ -2246,6 +2254,8 @@ const layer = Layer.effect(
 const priority = ["gpt-5", "claude-sonnet-4", "big-pickle", "gemini-3-pro"]
 const smallModelFamilyPriority = ["gemini-flash", "gpt-nano", "claude-haiku"]
 export function sort<T extends { id: string }>(models: T[]) {
+  // priority.findIndex 未命中返回 -1，在 "desc" 下会被排到末尾，即“最低优先级”；
+  // 命中的越靠前，值越大，排序越靠前。
   return sortBy(
     models,
     [(model) => priority.findIndex((filter) => model.id.includes(filter)), "desc"],

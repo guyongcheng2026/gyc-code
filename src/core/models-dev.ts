@@ -197,8 +197,11 @@ const layer = Layer.effect(
 
     const loadFromDisk = fs.readJson(readPath).pipe(
       Effect.catch((error) => {
+        // 只有默认缓存路径（非用户自定义的 GYCCODE_MODELS_PATH）在读取失败时才清理半截文件。
+        // 用户自定义清单一律不动，避免静默删除用户配置（与设计注释第 176-180 行保持一致）。
         if (
           Flag.GYCCODE_MODELS_PATH === undefined &&
+          readPath === filepath &&
           error._tag === "FileSystemError" &&
           error.method === "readJson"
         ) {
@@ -220,7 +223,12 @@ const layer = Layer.effect(
       // `gyc --version`). Effect-level laziness preserves the disk → snapshot
       // → fetch fallback chain.
       const mod = yield* Effect.promise(() => import("./models-dev-snapshot"))
-      return mod.MODELS_DEV_SNAPSHOT as Record<string, Provider>
+      const snapshot = mod.MODELS_DEV_SNAPSHOT as unknown
+      const decoded = yield* Effect.try({
+        try: () => Schema.decodeUnknownSync(Schema.Record(Schema.String, Provider))(snapshot),
+        catch: (cause) => new Error(`models-dev-snapshot 解码失败：${String(cause)}`),
+      })
+      return decoded
     })
 
     const fetchAndWrite = Effect.fn("ModelsDev.fetchAndWrite")(function* () {
@@ -269,10 +277,13 @@ const layer = Layer.effect(
           }),
         ),
       )
-      return JSON.parse(text) as Record<string, Provider>
+      return (yield* Effect.try({
+        try: () => JSON.parse(text),
+        catch: (cause) => new Error(`models 数据解析失败：${String(cause)}`),
+      })) as Record<string, Provider>
     }).pipe(Effect.withSpan("ModelsDev.populate"), Effect.orDie)
 
-    const [cachedGet, invalidate] = yield* Effect.cachedInvalidateWithTTL(populate, Duration.infinity)
+    const [cachedGet, invalidate] = yield* Effect.cachedInvalidateWithTTL(populate, ttl)
 
     const get = (): Effect.Effect<Record<string, Provider>> => cachedGet
 

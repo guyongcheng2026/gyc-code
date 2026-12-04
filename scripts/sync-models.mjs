@@ -11,22 +11,13 @@
  */
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
+import { DENYLIST } from "./shared-models-providers.mjs"
 
 const ROOT = resolve(import.meta.dirname, "..")
 const OUT_DIR = join(ROOT, "models-mirror")
 const OUT_FILE = join(OUT_DIR, "api.json")
 
 const SOURCE = process.env.GYCCODE_MODELS_SOURCE ?? "https://models.opencode.ai/api.json"
-
-// 从镜像中排除的提供商（用户要求删除 alibaba 及对应 LLM，避免重新 sync 时回归）。
-const DENYLIST = new Set([
-  "alibaba",
-  "alibaba-cn",
-  "alibaba-token-plan",
-  "alibaba-token-plan-cn",
-  "alibaba-coding-plan",
-  "alibaba-coding-plan-cn",
-])
 
 const res = await fetch(SOURCE, {
   headers: { "user-agent": "gyc-code/models-mirror" },
@@ -55,17 +46,32 @@ const models = Object.values(parsed).reduce((sum, p) => sum + Object.keys(p.mode
 // 差异超过阈值时输出警告，避免上游清单异常变更静默生效
 const DRIFT_THRESHOLD = 0.1
 let existingModels = 0
+let existingProviders = 0
+let existingModelIds = []
 try {
   const existingText = await import("node:fs/promises").then((m) => m.readFile(OUT_FILE, "utf8"))
   const existingParsed = JSON.parse(existingText)
   existingModels = Object.values(existingParsed).reduce((sum, p) => sum + Object.keys(p.models ?? {}).length, 0)
+  existingProviders = Object.keys(existingParsed).length
+  existingModelIds = Object.values(existingParsed).flatMap((p) => Object.keys(p.models ?? {}))
 } catch {
-  // 首次同步或文件不可读，跳过检测
+  // 首次同步、文件不可读或内容损坏，跳过漂移检测
 }
 if (existingModels > 0) {
   const drift = Math.abs(models - existingModels) / existingModels
   if (drift > DRIFT_THRESHOLD) {
     console.warn(`[警告] 模型数漂移：现有 ${existingModels} 个 → 本次 ${models} 个（变化率 ${(drift * 100).toFixed(1)}%），超出阈值 ${(DRIFT_THRESHOLD * 100).toFixed(0)}%`)
+  }
+  // 比对模型 ID 集合差异：检测“替换而非增减”的情况
+  const currentModelIds = Object.values(parsed).flatMap((p) => Object.keys(p.models ?? {}))
+  const removed = existingModelIds.filter((id) => !currentModelIds.includes(id))
+  const added = currentModelIds.filter((id) => !existingModelIds.includes(id))
+  if (removed.length > 0 || added.length > 0) {
+    console.warn(
+      `[警告] 模型集合变动：移除 ${removed.length} 个、新增 ${added.length} 个` +
+        (removed.length > 0 ? `（示例移除：${removed.slice(0, 3).join(", ")}）` : "") +
+        (added.length > 0 ? `（示例新增：${added.slice(0, 3).join(", ")}）` : ""),
+    )
   }
 }
 
