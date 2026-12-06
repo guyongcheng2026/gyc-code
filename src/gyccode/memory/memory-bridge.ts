@@ -173,8 +173,12 @@ export async function writeMemoryFile(
     )
     if (isDuplicate) return
 
+    // Key upsert: 同 key 已存在则替换旧块而非追加。PSM 按 signature 更新
+    // （pending→verified、hitCount 累加）依赖这一语义；普通记忆 key 唯一，不触发。
+    const keyHeader = `${KEY_PREFIX}${entry.key}`
+    let blocks = existingBlocks.filter((block) => block.trim().split("\n")[0]?.trim() !== keyHeader)
+
     // Cap enforcement: FIFO-evict oldest entries when at capacity.
-    let blocks = existingBlocks
     if (blocks.length >= MEMORY_MAX_ENTRIES) {
       blocks = blocks.slice(blocks.length - MEMORY_MAX_ENTRIES + 1)
     }

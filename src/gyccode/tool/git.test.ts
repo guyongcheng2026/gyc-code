@@ -162,7 +162,8 @@ describe("git_commit 安全约定", () => {
       fakeGit({ "rev-parse": { code: 0, out: "/tmp/p" }, diff: { code: 0, out: "" } }, rec),
     )
     const exit = await call.exit({ message: "x" })
-    expect(Exit.isFailure(exit)).toBe(true)
+    expect(Exit.isSuccess(exit)).toBe(true)
+    if (Exit.isSuccess(exit)) expect(exit.value.output).toContain("暂存区为空")
     expect(rec.some((r) => r.args[0] === "commit")).toBe(false)
   })
 
@@ -198,7 +199,8 @@ describe("git_commit 安全约定", () => {
     const rec: Recorded[] = []
     const call = await prepare(GitCommitTool, fakeGit({}, rec))
     const exit = await call.exit({ message: "   " })
-    expect(Exit.isFailure(exit)).toBe(true)
+    expect(Exit.isSuccess(exit)).toBe(true)
+    if (Exit.isSuccess(exit)) expect(exit.value.output).toContain("提交说明不能为空")
     expect(rec).toHaveLength(0)
   })
 })
@@ -210,8 +212,8 @@ describe("git 失败时把 stderr 带回去——模型要靠它自我修正", (
       fakeGit({ status: { code: 128, err: "fatal: not a git repository" } }),
     )
     const exit = await call.exit({})
-    expect(Exit.isFailure(exit)).toBe(true)
-    if (Exit.isFailure(exit)) expect(String(exit.cause)).toContain("not a git repository")
+    expect(Exit.isSuccess(exit)).toBe(true)
+    if (Exit.isSuccess(exit)) expect(exit.value.output).toContain("not a git repository")
   })
 })
 
@@ -223,7 +225,8 @@ describe("git_branch / git_stash 转发", () => {
       fakeGit({ branch: { code: 0, out: "  main" }, "rev-parse": { code: 0, out: "main" } }, rec),
     )
     const exit = await call.exit({ action: "delete", name: "old" })
-    expect(Exit.isFailure(exit)).toBe(true)
+    expect(Exit.isSuccess(exit)).toBe(true)
+    if (Exit.isSuccess(exit)) expect(exit.value.output).toContain("force=true")
     expect(rec.some((r) => r.args.includes("-D"))).toBe(false)
   })
 
@@ -252,7 +255,8 @@ describe("git_branch / git_stash 转发", () => {
     const rec: Recorded[] = []
     const call = await prepare(GitStashTool, fakeGit({ stash: { code: 0, out: "" } }, rec))
     const denied = await call.exit({ action: "pop" })
-    expect(Exit.isFailure(denied)).toBe(true)
+    expect(Exit.isSuccess(denied)).toBe(true)
+    if (Exit.isSuccess(denied)) expect(denied.value.output).toContain("force=true")
     expect(rec.some((r) => r.args[1] === "pop")).toBe(false)
 
     await call.ok({ action: "push", message: "临时" })

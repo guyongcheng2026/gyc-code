@@ -74,7 +74,7 @@ const runGit = (
 
 /** git 失败时把 stderr 原样带回——模型需要看到 git 自己的诊断才能自我修正。 */
 const failWith = (tool: string, code: number, out: string, err: string) =>
-  Effect.die(
+  Effect.fail(
     new Error(
       [`${tool} 失败（退出码 ${code}）`, err || out || "git 未输出诊断信息"].filter(Boolean).join("\n"),
     ),
@@ -149,7 +149,7 @@ const gitCommand = (
   git: Git.Interface,
   tool: string,
   args: string[],
-): Effect.Effect<{ readonly out: string; readonly cwd: string }> =>
+): Effect.Effect<{ readonly out: string; readonly cwd: string }, Error> =>
   Effect.gen(function* () {
     const ctx = yield* InstanceState.context
     const cwd = ctx.project.worktree
@@ -186,7 +186,6 @@ export const GitStatusTool = Tool.define(
             output: out || "(工作区干净)",
             metadata: { vcs: "git" as const },
           })),
-          Effect.orDie,
         ),
     }
   }),
@@ -223,7 +222,6 @@ export const GitDiffTool = Tool.define(
             output: out || "(无差异)",
             metadata: { vcs: "git" as const },
           })),
-          Effect.orDie,
         ),
     }
   }),
@@ -262,7 +260,7 @@ export const GitLogTool = Tool.define(
             output: out || "(没有提交记录)",
             metadata: { vcs: "git" as const },
           }
-        }).pipe(Effect.orDie),
+        }),
     }
   }),
 )
@@ -296,7 +294,7 @@ export const GitCommitTool = Tool.define(
       execute: (params: Schema.Schema.Type<typeof CommitParameters>, _ctx: Tool.Context) =>
         Effect.gen(function* () {
           const message = params.message.trim()
-          if (!message) return yield* Effect.die(new Error("git_commit 失败：提交说明不能为空"))
+          if (!message) return yield* Effect.fail(new Error("git_commit 失败：提交说明不能为空"))
           const { cwd } = yield* gitCommand(git, "git_commit", ["rev-parse", "--show-toplevel"])
 
 if (params.addAll === true) {
@@ -308,7 +306,7 @@ if (params.addAll === true) {
           // 有耗时；但一旦开启就不通过不放行，否则「跑检查」只是走过场。
           if (params.run_checks === true) {
             const report = yield* runPreCommitChecks(appProcess, cwd)
-            if (!report.ok) return yield* Effect.die(new Error(preCommitFailureNotice(report)))
+            if (!report.ok) return yield* Effect.fail(new Error(preCommitFailureNotice(report)))
           }
 
           // 空提交是常见失误：没有 staged 内容时 git 会报错，但错误晦涩，
@@ -316,7 +314,7 @@ if (params.addAll === true) {
           const staged = yield* runGit(git, cwd, ["diff", "--cached", "--name-only"])
           if (staged.code !== 0) return yield* failWith("git_commit（检查暂存区）", staged.code, staged.out, staged.err)
           if (staged.out.trim() === "") {
-            return yield* Effect.die(
+            return yield* Effect.fail(
               new Error("git_commit 失败：暂存区为空，没有可提交的内容。若确实要提交工作区全部改动，请传 addAll=true。"),
             )
           }
@@ -330,7 +328,7 @@ if (params.addAll === true) {
             output: `提交成功\n${head.out}\n\n已提交文件：\n${staged.out}`,
             metadata: { vcs: "git" as const },
           }
-        }).pipe(Effect.orDie),
+        }),
     }
   }),
 )
@@ -360,7 +358,7 @@ export const GitBranchTool = Tool.define(
       execute: (params: Schema.Schema.Type<typeof BranchParameters>, _ctx: Tool.Context) =>
         Effect.gen(function* () {
           const denied = destructiveGuard(params.action, params.name, params.force)
-          if (denied) return yield* Effect.die(new Error(denied))
+          if (denied) return yield* Effect.fail(new Error(denied))
           const { out, cwd } = yield* gitCommand(git, "git_branch", ["branch", "--list"])
           switch (params.action) {
             case "list": {
@@ -389,13 +387,13 @@ export const GitBranchTool = Tool.define(
               }
             }
             case "switch": {
-              if (!params.name) return yield* Effect.die(new Error("git_branch switch 失败：缺少 name 参数"))
+              if (!params.name) return yield* Effect.fail(new Error("git_branch switch 失败：缺少 name 参数"))
               // 必须先确认目标是分支。`git checkout <path>` 对存在的路径同样退出码 0，
               // 于是 name 传成目录/文件时会静默丢弃工作区里对它的未提交改动，
               // 工具却回报「已切换到分支」。这里用 show-ref 精确判定。
               const verify = yield* runGit(git, cwd, ["show-ref", "--verify", "--quiet", `refs/heads/${params.name}`])
               if (verify.code !== 0)
-                return yield* Effect.die(
+                return yield* Effect.fail(
                   new Error(
                     `git_branch switch 失败：${params.name} 不是已存在的分支（可能误传了目录/文件路径）。请先用 action=list 查看可用分支。`,
                   ),
@@ -418,7 +416,7 @@ export const GitBranchTool = Tool.define(
               }
             }
           }
-        }).pipe(Effect.orDie),
+        }),
     }
   }),
 )
@@ -449,7 +447,7 @@ export const GitStashTool = Tool.define(
         Effect.gen(function* () {
           // stash 没有分支名概念，守卫只用 action 与 force
           const denied = destructiveGuard(params.action, undefined, params.force)
-          if (denied) return yield* Effect.die(new Error(denied))
+          if (denied) return yield* Effect.fail(new Error(denied))
           const { out, cwd } = yield* gitCommand(git, "git_stash", ["stash", "list"])
           switch (params.action) {
             case "list":
@@ -471,7 +469,7 @@ export const GitStashTool = Tool.define(
               }
             }
           }
-        }).pipe(Effect.orDie),
+        }),
     }
   }),
 )
@@ -502,14 +500,14 @@ export const GitPushTool = Tool.define(
         Effect.gen(function* () {
           // 与 git_branch / git_stash 同口径先过破坏性守卫（push 分支只拦强制推送）
           const denied = destructiveGuard("push", undefined, undefined)
-          if (denied) return yield* Effect.die(new Error(denied))
+          if (denied) return yield* Effect.fail(new Error(denied))
           // remote / branch 是模型可控的自由文本，以 "-" 开头会被 git 当成选项解析
           // （--mirror、--receive-pack=... 等），与工具描述「只能做普通推送」的承诺相悖，
           // 故一律拒绝，并在这两个位置之后用 -- 结束选项解析。
           if (params.remote?.startsWith("-"))
-            return yield* Effect.die(new Error(`git_push 失败：remote 不能以 "-" 开头（收到 ${params.remote}）。`))
+            return yield* Effect.fail(new Error(`git_push 失败：remote 不能以 "-" 开头（收到 ${params.remote}）。`))
           if (params.branch?.startsWith("-"))
-            return yield* Effect.die(new Error(`git_push 失败：branch 不能以 "-" 开头（收到 ${params.branch}）。`))
+            return yield* Effect.fail(new Error(`git_push 失败：branch 不能以 "-" 开头（收到 ${params.branch}）。`))
           return yield* gitCommand(git, "git_push", [
             "push",
             ...(params.set_upstream ? ["--set-upstream"] : []),
@@ -523,7 +521,6 @@ export const GitPushTool = Tool.define(
             output: out || "推送完成。",
             metadata: { vcs: "git" as const, ...(params.branch ? { branch: params.branch } : {}) },
           })),
-          Effect.orDie,
         ),
     }
   }),
@@ -596,14 +593,14 @@ export const GhPrCreateTool = Tool.define(
             ...(params.head ? ["--head", params.head] : []),
             ...(params.draft ? ["--draft"] : []),
           ])
-          if (result.missing) return yield* Effect.die(new Error(ghMissingNotice("gh_pr_create")))
+          if (result.missing) return yield* Effect.fail(new Error(ghMissingNotice("gh_pr_create")))
           if (result.code !== 0) return yield* failWith("gh_pr_create", result.code, result.out, result.err)
           return {
             title: "已创建 Pull Request",
             output: result.out || "PR 已创建。",
             metadata: { vcs: "git" as const },
           }
-        }).pipe(Effect.orDie),
+        }),
     }
   }),
 )
@@ -631,14 +628,14 @@ export const CiStatusTool = Tool.define(
             "--json",
             "conclusion,status,name,displayTitle,url",
           ])
-          if (result.missing) return yield* Effect.die(new Error(ghMissingNotice("ci_status")))
+          if (result.missing) return yield* Effect.fail(new Error(ghMissingNotice("ci_status")))
           if (result.code !== 0) return yield* failWith("ci_status", result.code, result.out, result.err)
           return {
             title: "CI 运行状态",
             output: result.out || "(最近没有 CI 运行记录)",
             metadata: { vcs: "git" as const },
           }
-        }).pipe(Effect.orDie),
+        }),
     }
   }),
 )
@@ -660,7 +657,7 @@ export const FileRollbackTool = Tool.define(
         Effect.gen(function* () {
           const ok = yield* rollbackFile(params.path)
           if (!ok) {
-            return yield* Effect.die(
+            return yield* Effect.fail(
               new Error(`file_rollback 失败：${params.path} 没有可用备份，或回滚过程出错。文件未被修改。`),
             )
           }
@@ -669,7 +666,7 @@ export const FileRollbackTool = Tool.define(
             output: `${params.path} 已回滚到最近一次写前备份。`,
             metadata: { vcs: "git" as const },
           }
-        }).pipe(Effect.orDie),
+        }),
     }
   }),
 )

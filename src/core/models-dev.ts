@@ -185,7 +185,7 @@ const layer = Layer.effect(
     const fresh = Effect.fnUntraced(function* () {
       const stat = yield* fs.stat(readPath).pipe(Effect.catch(() => Effect.succeed(undefined)))
       if (!stat) return false
-      const mtime = (stat.mtime as Date | undefined)?.getTime() ?? new Date(0).getTime()
+      const mtime = Option.getOrElse(stat.mtime, () => new Date(0)).getTime()
       return Date.now() - mtime < Duration.toMillis(ttl)
     })
 
@@ -312,7 +312,7 @@ const layer = Layer.effect(
     const recentlyFailed = Effect.fnUntraced(function* () {
       const stat = yield* fs.stat(failureMarker).pipe(Effect.catch(() => Effect.succeed(undefined)))
       if (!stat) return false
-      const mtime = (stat.mtime as Date | undefined)?.getTime() ?? new Date(0).getTime()
+      const mtime = Option.getOrElse(stat.mtime, () => new Date(0)).getTime()
       return Date.now() - mtime < backoffMs
     })
 

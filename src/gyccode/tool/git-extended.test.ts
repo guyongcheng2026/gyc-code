@@ -110,7 +110,8 @@ describe("git_push", () => {
       const recorded: Recorded[] = []
       const tool = await prepare(GitPushTool.pipe(Effect.provideService(Git.Service, fakeGit({}, recorded))))
       const exit = await tool.invoke(bad)
-      expect(Exit.isFailure(exit)).toBe(true)
+      expect(Exit.isSuccess(exit)).toBe(true)
+      if (Exit.isSuccess(exit)) expect(exit.value.output).toContain('不能以 "-" 开头')
       expect(recorded).toHaveLength(0)
     }
   })

@@ -4,7 +4,7 @@ import { runCLI, assert } from "./test-harness"
 test("gyc --version prints version", async () => {
   const result = await runCLI(["--version"], 10000)
   assert.exitCode(result, 0)
-  assert.contains(result, "0.0.1")
+  assert.contains(result, "1.0.0")
 }, 15000)
 
 test("gyc --help prints help", async () => {
