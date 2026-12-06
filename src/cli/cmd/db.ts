@@ -85,7 +85,7 @@ const CompactCommand = effectCmd({
     for (;;) {
       const rows = yield* db
         .all<{ id: string; data: string }>(
-          sql.raw(`SELECT id, data FROM part ORDER BY rowid LIMIT ${PART_BATCH} OFFSET ${offset}`),
+          sql`SELECT id, data FROM part ORDER BY rowid LIMIT ${PART_BATCH} OFFSET ${offset}`,
         )
         .pipe(Effect.orDie)
       if (rows.length === 0) break
