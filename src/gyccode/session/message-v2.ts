@@ -362,6 +362,27 @@ function hydrate(db: Database.Interface["db"], rows: (typeof MessageTable.$infer
         const list = partByMessage.get(row.message_id)
         if (list) list.push(next)
         else partByMessage.set(row.message_id, [next])
+        // 对账：将残留的 running part 标记为 error，避免会话恢复时状态污染（U-3）。
+        // 直接检查存储层 row.data，避免对 Part 联合类型做不安全的 state 访问。
+        if ((row.data as { state?: { status?: string } })?.state?.status === "running") {
+          const updated = {
+            ...row.data,
+            state: {
+              ...(row.data as { state?: { time?: { end?: number } } }).state,
+              status: "error",
+              time: {
+                ...(row.data as { state?: { time?: { end?: number } } }).state?.time,
+                end: Date.now(),
+              },
+              error: "会话意外中断，运行中部分已标记为错误",
+            },
+          }
+          yield* db
+            .update(PartTable)
+            .set({ data: updated as typeof PartTable.$inferInsert["data"] })
+            .where(eq(PartTable.id, row.id))
+            .pipe(Effect.orDie)
+        }
       }
     }
 

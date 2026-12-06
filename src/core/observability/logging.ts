@@ -4,7 +4,7 @@ import { appendFile, mkdir, rename, stat } from "fs/promises"
 import { Global } from "../global"
 import { runID } from "./shared"
 import { dispatchErrorAudit, type ErrorAuditRecord } from "./error-audit"
-import { extractSessionID } from "./log-error"
+import { extractSessionID, logWarn } from "./log-error"
 
 // Cap the on-disk log so a long-running (24h+) session cannot grow it without
 // bound. The newest log is always "gyccode.log"; when it exceeds the cap it is
@@ -16,6 +16,8 @@ let writeQueue: Promise<void> = Promise.resolve()
 // Directories already created (or confirmed creatable) this process — avoids a
 // mkdir syscall on every flush. Global 现在惰性建目录，日志写入不能假设目录已存在。
 const ensuredDirs = new Set<string>()
+// 连续日志写入失败计数，连续 5 次失败后通过 logWarn 上报一次，避免完全静默。
+let logWriteFailures = 0
 
 // 轮转检查按文件节流。旁路直写（app.tsx/worker 等直接 appendFile）不经过
 // fileLogger 的写入队列，若只在队列内检查，fileLogger 沉默期间日志会无限
@@ -163,6 +165,10 @@ export function fileLogger(file = path.join(Global.Path.log, "gyccode.log"), id:
         .then(() => appendFile(file, chunk))
         .catch(() => {
           // Never let a logging failure crash the session.
+          logWriteFailures += 1
+          if (logWriteFailures % 5 === 0) {
+            logWarn("core.logging", `日志写入连续失败 ${logWriteFailures} 次，后续日志可能丢失`, { file })
+          }
         })
     // 双参 then：链上任一环 reject 时本次 append 仍会执行。
     // 单参 then 会在前置 reject 后静默吞掉此后所有日志写入。

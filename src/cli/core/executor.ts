@@ -487,10 +487,14 @@ registerBuiltinCommand("editor", async (ctx) => {
       console.log("未检测到编辑器。请设置 EDITOR 环境变量（Windows 示例：`set EDITOR=code --wait`）")
       return "continue"
     }
-    // 按空白切分 EDITOR（如 `code --wait` → 命令 + 参数），逐个 token 校验，
-    // 数组形式传参（无 shell），杜绝 shell 元字符注入。不支持含空格的路径。
-    const editorParts = editor.split(/\s+/).filter(Boolean)
-    if (/[;&|`$()<>!'"\\#~\[\]{}\n\r]/.test(editorParts.join(" "))) {
+    // 解析带引号的 $VISUAL/$EDITOR（支持 "C:\Program Files\...\code.exe" 形式）；
+    // 数组形式传参（无 shell），杜绝 shell 元字符注入，支持含空格的路径。
+    const editorParts = [...editor.matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2])
+    if (editorParts.length === 0) {
+      console.log("EDITOR 无法解析，已拒绝执行")
+      return "continue"
+    }
+    if (/[;&|`$()<>!\\#~\[\]{}\n\r]/.test(editorParts.join(" "))) {
       console.log("EDITOR 含不支持的 shell 元字符，已拒绝执行")
       return "continue"
     }
