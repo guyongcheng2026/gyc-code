@@ -1,0 +1,125 @@
+{
+    "$schema": "https://gyccode.ai/config.json",
+    "model":  "deepseek/deepseek-flash",
+    "provider":  {
+        "deepseek":  {
+                        "name":  "DeepSeek (OpenAI compatible)",
+                        "npm":  "@ai-sdk/openai-compatible",
+                        "env":  [],
+                        "options":  {
+                                        "baseURL":  "https://api.deepseek.com/v1",
+                                        "apiKey":  "{env:DEEPSEEK_API_KEY}"
+                                    },
+                        "models":  {
+                                       "deepseek-flash":  {
+                                                             "name":  "DeepSeek V4.1 Flash",
+                                                             "reasoning":  true,
+                                                             "temperature":  true,
+                                                             "tool_call":  true,
+                                                             "interleaved":  {
+                                                                                         "field":  "reasoning_content"
+                                                                                     },
+                                                             "modalities":  {
+                                                                             "input":  [
+                                                                                                           "text",
+                                                                                                           "image"
+                                                                                                       ],
+                                                                             "output":  [
+                                                                                                              "text"
+                                                                                                           ]
+                                                                                                 },
+                                                             "limit":  {
+                                                                                           "context":  1000000,
+                                                                                           "output":  393216
+                                                                                       },
+                                                             "cost":  {
+                                                                                          "input":  0.15,
+                                                                                          "output":  0.6,
+                                                                                          "cache_read":  0.003
+                                                                                      },
+                                                             "family":  "deepseek-flash"
+                                                             }
+                                                           }
+                    },
+        "openRouter":  {
+                            "name":  "OpenRouter (OpenAI compatible)",
+                            "npm":  "@ai-sdk/openai-compatible",
+                            "env":  [],
+                            "options":  {
+                                        "baseURL":  "https://openrouter.ai/api/v1",
+                                        "apiKey":  "{env:OPENROUTER_API_KEY}"
+                                    },
+                            "models":  {
+                                           "openrouter/free":  {
+                                                                 "name":  "Free Models Router",
+                                                                 "reasoning":  true,
+                                                                 "temperature":  true,
+                                                                 "tool_call":  true,
+                                                                 "modalities":  {
+                                                                                                "input":  [
+                                                                                                                 "text",
+                                                                                                                 "image"
+                                                                                                             ],
+                                                                                                "output":  [
+                                                                                                                    "text"
+                                                                                                              ]
+                                                                                                    },
+                                                                 "limit":  {
+                                                                                            "context":  200000,
+                                                                                            "input":  200000,
+                                                                                            "output":  8000
+                                                                                        },
+                                                                 "cost":  {
+                                                                                            "input":  0,
+                                                                                            "output":  0
+                                                                                        }
+                                                                 }
+                                     }
+                           },
+        "zhipuai":  {
+                        "name":  "Zhipu AI (GLM)",
+                        "npm":  "@ai-sdk/openai-compatible",
+                        "env":  [],
+                        "options":  {
+                                        "baseURL":  "https://open.bigmodel.cn/api/paas/v4",
+                                        "apiKey":  "{env:ZHIPU_API_KEY}"
+                                    },
+                        "models":  {}
+                    },
+        "siliconflow":  {
+                            "name":  "SiliconFlow",
+                            "npm":  "@ai-sdk/openai-compatible",
+                            "env":  [],
+                            "options":  {
+                                        "baseURL":  "https://api.siliconflow.cn/v1",
+                                        "apiKey":  "{env:SILICONFLOW_API_KEY}"
+                                    },
+                            "models":  {}
+                        },
+        "sensenova":  {
+                          "name":  "SenseNova",
+                          "npm":  "@ai-sdk/openai-compatible",
+                          "env":  [],
+                          "options":  {
+                                      "baseURL":  "https://api.sensenova.cn/compatible-mode/v1",
+                                      "apiKey":  "{env:SENSENOVA_API_KEY}"
+                                  },
+                          "models":  {}
+                      },
+        "opencode-zen":  {
+                             "name":  "OpenCode Zen",
+                             "npm":  "@ai-sdk/openai-compatible",
+                             "env":  [],
+                             "options":  {
+                                         "baseURL":  "https://opencode.ai/zen/v1",
+                                         "apiKey":  "{env:OPENCODE_ZEN_API_KEY}"
+                                     },
+                             "models":  {}
+                         }
+    },
+    "disabled_providers":  [],
+    "enabled_providers":  [],
+    "share":  "manual",
+    "autoupdate":  "notify",
+    "snapshot":  true
+}
