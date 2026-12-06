@@ -8,13 +8,18 @@
  *
  * 用法：bun scripts/sync-models.mjs && bun scripts/gen-models-snapshot.mjs
  */
-import { mkdirSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { WHITELIST } from "./shared-models-providers.mjs"
 
 const ROOT = resolve(import.meta.dirname, "..")
 const MIRROR = join(ROOT, "models-mirror", "api.json")
 const OUT = join(ROOT, "src", "core", "models-dev-snapshot.ts")
+
+if (!existsSync(MIRROR)) {
+  console.error(`[失败] 模型镜像不存在：${MIRROR}，请先运行 bun scripts/sync-models.mjs 生成`)
+  process.exit(1)
+}
 
 const mirror = JSON.parse(await import("node:fs/promises").then((m) => m.readFile(MIRROR, "utf8")))
 const picked = Object.fromEntries(WHITELIST.filter((k) => mirror[k]).map((k) => [k, mirror[k]]))

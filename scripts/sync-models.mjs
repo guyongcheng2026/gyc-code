@@ -19,28 +19,38 @@ const OUT_FILE = join(OUT_DIR, "api.json")
 
 const SOURCE = process.env.GYCCODE_MODELS_SOURCE ?? "https://models.opencode.ai/api.json"
 
-const res = await fetch(SOURCE, {
-  headers: { "user-agent": "gyc-code/models-mirror" },
-  signal: AbortSignal.timeout(30_000),
-})
-if (!res.ok) {
-  console.error(`[失败] 拉取 ${SOURCE} 返回 ${res.status}`)
-  process.exit(1)
-}
-
-const text = await res.text()
-let parsed
 try {
-  parsed = JSON.parse(text)
-} catch {
-  console.error("[失败] 响应不是合法 JSON")
-  process.exit(1)
-}
+  const res = await fetch(SOURCE, {
+    headers: { "user-agent": "gyc-code/models-mirror" },
+    signal: AbortSignal.timeout(30_000),
+  })
+  if (!res.ok) {
+    console.error(`[失败] 拉取 ${SOURCE} 返回 ${res.status}`)
+    process.exit(1)
+  }
 
-for (const key of DENYLIST) delete parsed[key]
+  const text = await res.text()
+  let parsed
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    console.error("[失败] 响应不是合法 JSON")
+    process.exit(1)
+  }
 
-const providers = Object.keys(parsed)
-const models = Object.values(parsed).reduce((sum, p) => sum + Object.keys(p.models ?? {}).length, 0)
+  let deniedCount = 0
+  for (const key of DENYLIST) {
+    if (Object.prototype.hasOwnProperty.call(parsed, key)) {
+      delete parsed[key]
+      deniedCount++
+    }
+  }
+  if (deniedCount > 0) {
+    console.warn(`[警告] 上游命中 DENYLIST 并被移除：${deniedCount} 个提供商`)
+  }
+
+  const providers = Object.keys(parsed)
+  const models = Object.values(parsed).reduce((sum, p) => sum + Object.keys(p.models ?? {}).length, 0)
 
 // 模型数漂移检测：对比本次解析的模型总数与现有镜像文件（如存在）
 // 差异超过阈值时输出警告，避免上游清单异常变更静默生效
@@ -91,3 +101,7 @@ try {
 console.log(`[完成] 模型镜像已生成：${OUT_FILE}`)
 console.log(`       供应商 ${providers.length} 个 / 模型 ${models} 个`)
 console.log(`       部署：与插件市场同站托管，客户端设 GYCCODE_MODELS_URL=http://<host>/models 指向本目录`)
+} catch (err) {
+  console.error(`[失败] 同步模型镜像异常：${err}`)
+  process.exit(1)
+}

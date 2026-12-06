@@ -9,6 +9,8 @@ ROOT="$(git rev-parse --show-toplevel)"
 if ! err=$(node "$ROOT/scripts/push-gh-proxy.mjs" 2>&1); then
   # 时间戳取最近提交时间（精简 sh 无 date 命令，git 必可用）
   printf '%s post-commit push failed: %s\n' "$(git log -1 --format='%cI %h')" "$err" >>"$ROOT/.git/worklog-sync.log"
+  # 同时向终端 stderr 输出，避免推送失败与本地/远程 drift 长期不被察觉
+  printf '%s post-commit push failed: %s\n' "$(git log -1 --format='%cI %h')" "$err" >&2
 fi
 node "$ROOT/scripts/worklog-sync.mjs" >/dev/null 2>&1
 # 操作手册同步校验：功能面（命令/工具/快捷键/配置/权限）变更而手册未跟上时提示，fail-soft

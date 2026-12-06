@@ -161,6 +161,7 @@ const layer = Layer.effect(
 
     // 模型目录数据源（公共中立模型清单 JSON，非品牌服务；可 GYCCODE_MODELS_URL 指向自建镜像）
     const source = Flag.GYCCODE_MODELS_URL || "https://models.opencode.ai"
+    if (!source.startsWith("https://")) throw new Error(`GYCCODE_MODELS_URL 必须是 https 地址：${source}`)
     const filepath = path.join(
       Global.Path.cache,
       source === "https://models.opencode.ai" ? "models.json" : `models-${Hash.fast(source)}.json`,
@@ -283,7 +284,7 @@ const layer = Layer.effect(
         try: () => safeJsonParse<Record<string, Provider>>(text, "models 数据解析"),
         catch: (cause) => new Error(`models 数据解析失败：${String(cause)}`),
       })) as Record<string, Provider>
-    }).pipe(Effect.withSpan("ModelsDev.populate"), Effect.orDie)
+    }).pipe(Effect.withSpan("ModelsDev.populate"))
 
     const [cachedGet, invalidate] = yield* Effect.cachedInvalidateWithTTL(populate, ttl)
 
@@ -333,7 +334,7 @@ const layer = Layer.effect(
       // 直接推高「请求 → 首条回复」延时。先静默 1min 再进入 10min 周期。
       yield* Effect.forkScoped(
         Effect.andThen(Effect.sleep("1 minute"), refresh()).pipe(
-          Effect.repeat(Schedule.spaced("10 minutes")),
+          Effect.repeat(Schedule.fixedDelay("10 minutes")),
         Effect.ignore, // 后台定时刷新失败不中断主流程
         ),
       )

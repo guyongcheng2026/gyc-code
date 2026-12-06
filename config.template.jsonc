@@ -1,5 +1,9 @@
 {
-    "$schema": "https://gyccode.ai/config.json",
+    // 新终端克隆后，复制本文件到 ~/.config/gyccode/gyccode.jsonc，
+    // 并填入各 provider 的 {env:XXX_API_KEY} 实际值；
+    // 随后必须运行 `gyc models --refresh` 以从 models.dev 填充模型列表，
+    // 否则各 provider 的 "models" 字段为空，无可用模型。
+    "$schema":  "https://gyccode.ai/config.json",
     "model":  "openRouter/openrouter/free",
     "provider":  {
         "deepseek":  {
