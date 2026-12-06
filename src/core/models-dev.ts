@@ -203,9 +203,13 @@ const layer = Layer.effect(
       const cachedEtag = yield* fs.readFileStringSafe(etagPath)
       let res = yield* doFetch(cachedEtag)
       if (res.status === 304) {
-        // 服务端未修改，复用磁盘缓存，避免 8.2MB 重复拉取
+        // 服务端未修改，优先复用 readPath 缓存；自定义路径（GYCCODE_MODELS_PATH）
+        // 缺失时回退默认缓存 filepath，避免 readPath/writePath 分离导致 304 缓存
+        // 永远命中不上、每次都触发 8.2MB 全量回源。
         const cached = yield* fs.readJson(readPath).pipe(Effect.option)
         if (Option.isSome(cached)) return JSON.stringify(cached.value)
+        const fallback = yield* fs.readJson(filepath).pipe(Effect.option)
+        if (Option.isSome(fallback)) return JSON.stringify(fallback.value)
         // 304 但磁盘缓存缺失/损坏：删掉陈旧 etag，不带条件头重取一次，避免永久卡死在 304
         yield* fs.remove(etagPath, { force: true }).pipe(Effect.ignore)
         res = yield* doFetch(undefined)
