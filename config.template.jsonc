@@ -1,6 +1,6 @@
 {
     "$schema": "https://gyccode.ai/config.json",
-    "model":  "deepseek/deepseek-flash",
+    "model":  "openRouter/openrouter/free",
     "provider":  {
         "deepseek":  {
                         "name":  "DeepSeek (OpenAI compatible)",
