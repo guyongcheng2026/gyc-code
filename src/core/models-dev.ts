@@ -183,7 +183,10 @@ const layer = Layer.effect(
     const writePath = filepath
 
     const fresh = Effect.fnUntraced(function* () {
-      const stat = yield* fs.stat(readPath).pipe(Effect.catch(() => Effect.succeed(undefined)))
+      // 新鲜度必须按实际缓存写入路径（writePath === filepath）判断：
+      // readPath 可被 GYCCODE_MODELS_PATH 指向用户自定义文件，写却固定落 filepath，
+      // 两者分离时 readPath 不会被更新，按其 mtime 判 TTL 会永远失效、每次都回源。
+      const stat = yield* fs.stat(filepath).pipe(Effect.catch(() => Effect.succeed(undefined)))
       if (!stat) return false
       const mtime = Option.getOrElse(stat.mtime, () => new Date(0)).getTime()
       return Date.now() - mtime < Duration.toMillis(ttl)
