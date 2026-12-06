@@ -189,13 +189,27 @@ const layer = Layer.effect(
       return Date.now() - mtime < Duration.toMillis(ttl)
     })
 
+    const etagPath = `${filepath}.etag`
     const fetchApi = Effect.fn("ModelsDev.fetchApi")(function* () {
-      return yield* HttpClientRequest.get(`${source}/api.json`).pipe(
+      const cachedEtag = yield* fs.readFileStringSafe(etagPath)
+      let req = HttpClientRequest.get(`${source}/api.json`).pipe(
         HttpClientRequest.setHeader("User-Agent", USER_AGENT),
-        http.execute,
-        Effect.flatMap((res) => res.text),
-        Effect.timeout("10 seconds"),
       )
+      if (cachedEtag) {
+        req = req.pipe(HttpClientRequest.setHeader("If-None-Match", cachedEtag))
+      }
+      const res = yield* req.pipe(http.execute, Effect.timeout("10 seconds"))
+      if (res.status === 304) {
+        // 服务端未修改，复用磁盘缓存，避免 8.2MB 重复拉取
+        const cached = yield* fs.readJson(readPath)
+        return JSON.stringify(cached)
+      }
+      const text = yield* res.text
+      const etag = res.headers.get("etag")
+      if (etag) {
+        yield* fs.writeFileString(etagPath, etag).pipe(Effect.ignore)
+      }
+      return text
     })
 
     const loadFromDisk = fs.readJson(readPath).pipe(
@@ -334,7 +348,7 @@ const layer = Layer.effect(
       // 直接推高「请求 → 首条回复」延时。先静默 1min 再进入 10min 周期。
       yield* Effect.forkScoped(
         Effect.andThen(Effect.sleep("1 minute"), refresh()).pipe(
-          Effect.repeat(Schedule.fixedDelay("10 minutes")),
+          Effect.repeat(Schedule.spaced("10 minutes")),
         Effect.ignore, // 后台定时刷新失败不中断主流程
         ),
       )

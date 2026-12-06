@@ -17,6 +17,23 @@ import { Database } from "../database/database"
 import { ErrorAuditTable } from "../session/sql"
 import type { SessionSchema } from "../session/schema"
 
+// 同一 scope+level+message 在窗口期内只落库一次，避免连续报错（如
+//  provider 60s 头超时重试）把 error_audit 表写满。窗口期过后条目自动过期。
+const DEDUPE_WINDOW_MS = 60_000
+const MAX_DEDUPE_ENTRIES = 1000
+const dedupeMap = new Map<string, number>()
+
+function dedupeKey(record: ErrorAuditRecord): string {
+  return `${record.scope}\u0000${record.level ?? "error"}\u0000${record.message}`
+}
+
+function pruneDedupe(now: number): void {
+  if (dedupeMap.size <= MAX_DEDUPE_ENTRIES) return
+  for (const [k, v] of dedupeMap) {
+    if (now - v > DEDUPE_WINDOW_MS) dedupeMap.delete(k)
+  }
+}
+
 export interface ErrorAuditRecord {
   scope: string
   message: string
@@ -90,6 +107,13 @@ export const hasErrorAuditSink = () => sink !== undefined
 export function dispatchErrorAudit(record: ErrorAuditRecord) {
   const current = sink
   if (!current) return
+  // 去重：同一 scope+level+message 在窗口期内只落库一次
+  const key = dedupeKey(record)
+  const now = Date.now()
+  const last = dedupeMap.get(key)
+  if (last !== undefined && now - last < DEDUPE_WINDOW_MS) return
+  dedupeMap.set(key, now)
+  pruneDedupe(now)
   try {
     queueMicrotask(() => {
       try {

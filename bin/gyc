@@ -120,25 +120,9 @@ function nodeHeapFlags() {
 
 async function main() {
   if (typeof Bun === "undefined") {
-    // Node runtime: run the Node-target dist bundle directly (opencode2-style,
-    // no Bun spawn).
+    // Node runtime: 优先运行 Node-target dist bundle；无 dist 时回退到 Bun 直跑 TS 源码。
     if (existsSync(distEntry)) {
-      // bun 目标产物需 Bun 运行（本机无此场景，防御性处理）。
-      if (readRuntimeMarker(path.dirname(distEntry)) === "bun") {
-        spawnBun(findBun(), [distEntry, ...process.argv.slice(2)])
-        return
-      }
-      // Re-exec under heap flags when missing: in-process import cannot add
-      // V8 flags after boot, and without them OOM is a native abort instead
-      // of a catchable RangeError.
-      if (!process.execArgv.includes("--expose-gc")) {
-        const { spawnSync } = require("child_process")
-        const result = spawnSync(process.execPath, [...nodeHeapFlags(), distEntry, ...process.argv.slice(2)], {
-          stdio: "inherit",
-        })
-        process.exit(result.status ?? 0)
-      }
-      await import(pathToFileURL(distEntry).href)
+      await runDistEntry()
       return
     }
     // No dist build yet: fall back to spawning Bun on TS source (dev only).
@@ -167,6 +151,26 @@ async function main() {
     srcEntry,
     ...process.argv.slice(2),
   ])
+}
+
+/** 在 Node 运行时下，进程内 import 预构建的 dist bundle。 */
+async function runDistEntry(): Promise<void> {
+  // bun 目标产物需 Bun 运行（本机无此场景，防御性处理）。
+  if (readRuntimeMarker(path.dirname(distEntry)) === "bun") {
+    spawnBun(findBun(), [distEntry, ...process.argv.slice(2)])
+    return
+  }
+  // Re-exec under heap flags when missing: in-process import cannot add
+  // V8 flags after boot, and without them OOM is a native abort instead
+  // of a catchable RangeError.
+  if (!process.execArgv.includes("--expose-gc")) {
+    const { spawnSync } = require("child_process")
+    const result = spawnSync(process.execPath, [...nodeHeapFlags(), distEntry, ...process.argv.slice(2)], {
+      stdio: "inherit",
+    })
+    process.exit(result.status ?? 0)
+  }
+  await import(pathToFileURL(distEntry).href)
 }
 
 main()
