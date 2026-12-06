@@ -285,6 +285,11 @@ const layer: Layer.Layer<
     })
 
     const canonical = Effect.fnUntraced(function* (input: string) {
+      // 拒绝包含 .. 路径段的输入，防止路径穿越到工作区之外
+      const segments = input.split(/[/\\]/)
+      if (segments.some((seg) => seg === "..")) {
+        return yield* Effect.fail(new Error(`非法路径：禁止 .. 段：${input}`))
+      }
       const abs = pathSvc.resolve(input)
       const real = yield* fs.realPath(abs).pipe(Effect.catch(() => Effect.succeed(abs)))
       const normalized = pathSvc.normalize(real)

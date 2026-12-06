@@ -7,37 +7,18 @@ import { effectCmd } from "../effect-cmd"
 import { logWarn } from "@core/observability/log-error"
 
 const QueryCommand = effectCmd({
-  command: "query [query]",
-  describe: "运行 SQL 查询或打开交互式 sqlite3 shell",
+  command: "query",
+  describe: "打开交互式 sqlite3 shell（只读会话数据库）",
   instance: false,
   builder: (yargs: Argv) => {
-    return yargs
-      .positional("query", {
-        type: "string",
-        describe: "要执行的 SQL 查询",
-      })
-      .option("format", {
-        type: "string",
-        choices: ["json", "tsv"],
-        default: "tsv",
-        describe: "输出格式",
-      })
+    return yargs.option("format", {
+      type: "string",
+      choices: ["json", "tsv"],
+      default: "tsv",
+      describe: "输出格式",
+    })
   },
-  handler: Effect.fn("Cli.db.query")(function* (args: { query?: string; format: string }) {
-    const query = args.query as string | undefined
-    if (query) {
-      const { db } = yield* Database.Service
-      const result = yield* db.all<Record<string, unknown>>(sql.raw(query)).pipe(Effect.orDie)
-      if (args.format === "json") console.log(JSON.stringify(result, null, 2))
-      else if (result.length > 0) {
-        const first = result[0]
-        if (first === undefined) return
-        const keys = Object.keys(first)
-        console.log(keys.join("\t"))
-        for (const row of result) console.log(keys.map((key) => row[key]).join("\t"))
-      }
-      return
-    }
+  handler: Effect.fn("Cli.db.query")(function* (_args: { format: string }) {
     const child = spawn("sqlite3", [Database.path()], {
       stdio: "inherit",
     })

@@ -487,7 +487,9 @@ registerBuiltinCommand("editor", async (ctx) => {
       console.log("未检测到编辑器。请设置 EDITOR 环境变量（Windows 示例：`set EDITOR=code --wait`）")
       return "continue"
     }
-    if (/[;&|`$()<>\n]/.test(editor)) {
+    // 扩充禁止的 shell 元字符集：空格、引号、反斜杠等可用于参数注入或绕过
+    // spawnSync 数组形式的边界，属纵深防御（执行层已使用数组形式，无 shell 注入）。
+    if (/[\s;&|`$()<>!'"\\#~\[\]{}\n\r]/.test(editor)) {
       console.log("EDITOR 含不支持的 shell 元字符，已拒绝执行")
       return "continue"
     }
