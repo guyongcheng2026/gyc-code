@@ -487,18 +487,19 @@ registerBuiltinCommand("editor", async (ctx) => {
       console.log("未检测到编辑器。请设置 EDITOR 环境变量（Windows 示例：`set EDITOR=code --wait`）")
       return "continue"
     }
-    // 扩充禁止的 shell 元字符集：空格、引号、反斜杠等可用于参数注入或绕过
-    // spawnSync 数组形式的边界，属纵深防御（执行层已使用数组形式，无 shell 注入）。
-    if (/[\s;&|`$()<>!'"\\#~\[\]{}\n\r]/.test(editor)) {
+    // 按空白切分 EDITOR（如 `code --wait` → 命令 + 参数），逐个 token 校验，
+    // 数组形式传参（无 shell），杜绝 shell 元字符注入。不支持含空格的路径。
+    const editorParts = editor.split(/\s+/).filter(Boolean)
+    if (/[;&|`$()<>!'"\\#~\[\]{}\n\r]/.test(editorParts.join(" "))) {
       console.log("EDITOR 含不支持的 shell 元字符，已拒绝执行")
       return "continue"
     }
+    const [editorCmd, ...editorArgs] = editorParts as [string, ...string[]]
 
-    // P2 安全修复：移除 shell: true，EDITOR 字符串中的空格会作为参数分隔
+    // P2 安全修复：移除 shell: true，EDITOR 字符串按空白切分为命令与参数
     // 之前的 shell: true 允许通过精心构造的 EDITOR 值执行 shell 命令
-    // 现在使用数组形式直接传递 editor 作为可执行文件
     const tmpFile = path.join(tmpdir(), `gyc-editor-${Date.now()}.md`)
-    const result = spawnSync(editor, [tmpFile], { stdio: "inherit" })
+    const result = spawnSync(editorCmd, [...editorArgs, tmpFile], { stdio: "inherit" })
     if (result.status !== 0) { UI.error(`编辑器退出码 ${result.status ?? "unknown"}`); return "continue" }
 
     const { Filesystem } = await import("@/util/filesystem")

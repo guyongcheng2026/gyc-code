@@ -1,6 +1,6 @@
 import { Cause, Formatter, Logger, type LogLevel } from "effect"
 import path from "path"
-import { appendFile, rename, stat } from "fs/promises"
+import { appendFile, mkdir, rename, stat } from "fs/promises"
 import { Global } from "../global"
 import { runID } from "./shared"
 import { dispatchErrorAudit, type ErrorAuditRecord } from "./error-audit"
@@ -13,6 +13,9 @@ const MAX_LOG_BYTES = 5 * 1024 * 1024
 const ROTATE_CHECK_INTERVAL_MS = 5000
 // Serialize appends so log lines stay ordered (fire-and-forget would interleave).
 let writeQueue: Promise<void> = Promise.resolve()
+// Directories already created (or confirmed creatable) this process — avoids a
+// mkdir syscall on every flush. Global 现在惰性建目录，日志写入不能假设目录已存在。
+const ensuredDirs = new Set<string>()
 
 // 轮转检查按文件节流。旁路直写（app.tsx/worker 等直接 appendFile）不经过
 // fileLogger 的写入队列，若只在队列内检查，fileLogger 沉默期间日志会无限
@@ -146,10 +149,21 @@ export function fileLogger(file = path.join(Global.Path.log, "gyccode.log"), id:
     pending = []
     // 轮转由 startRotationGuard 的每 5s 守护定时器负责，drain 内不再
     // 同步 stat，避免每次 flush 都触发文件系统调用。
+    const dir = path.dirname(file)
+    const ensureDir = ensuredDirs.has(dir)
+      ? Promise.resolve()
+      : mkdir(dir, { recursive: true }).then(
+          () => {
+            ensuredDirs.add(dir)
+          },
+          () => {},
+        )
     const append = () =>
-      appendFile(file, chunk).catch(() => {
-        // Never let a logging failure crash the session.
-      })
+      ensureDir
+        .then(() => appendFile(file, chunk))
+        .catch(() => {
+          // Never let a logging failure crash the session.
+        })
     // 双参 then：链上任一环 reject 时本次 append 仍会执行。
     // 单参 then 会在前置 reject 后静默吞掉此后所有日志写入。
     writeQueue = writeQueue.then(append, append)

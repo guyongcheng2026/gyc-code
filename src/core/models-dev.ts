@@ -190,19 +190,28 @@ const layer = Layer.effect(
     })
 
     const etagPath = `${filepath}.etag`
-    const fetchApi = Effect.fn("ModelsDev.fetchApi")(function* () {
-      const cachedEtag = yield* fs.readFileStringSafe(etagPath)
+    const doFetch = (etag?: string) => {
       let req = HttpClientRequest.get(`${source}/api.json`).pipe(
         HttpClientRequest.setHeader("User-Agent", USER_AGENT),
       )
-      if (cachedEtag) {
-        req = req.pipe(HttpClientRequest.setHeader("If-None-Match", cachedEtag))
+      if (etag) {
+        req = req.pipe(HttpClientRequest.setHeader("If-None-Match", etag))
       }
-      const res = yield* req.pipe(http.execute, Effect.timeout("10 seconds"))
+      return req.pipe(http.execute, Effect.timeout("10 seconds"))
+    }
+    const fetchApi = Effect.fn("ModelsDev.fetchApi")(function* () {
+      const cachedEtag = yield* fs.readFileStringSafe(etagPath)
+      let res = yield* doFetch(cachedEtag)
       if (res.status === 304) {
         // 服务端未修改，复用磁盘缓存，避免 8.2MB 重复拉取
-        const cached = yield* fs.readJson(readPath)
-        return JSON.stringify(cached)
+        const cached = yield* fs.readJson(readPath).pipe(Effect.option)
+        if (Option.isSome(cached)) return JSON.stringify(cached.value)
+        // 304 但磁盘缓存缺失/损坏：删掉陈旧 etag，不带条件头重取一次，避免永久卡死在 304
+        yield* fs.remove(etagPath, { force: true }).pipe(Effect.ignore)
+        res = yield* doFetch(undefined)
+        if (res.status === 304) {
+          return yield* Effect.fail(new Error("models.dev 返回 304 但本地缓存缺失"))
+        }
       }
       const text = yield* res.text
       const etag = res.headers["etag"] as string | undefined

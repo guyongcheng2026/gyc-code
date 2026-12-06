@@ -25,11 +25,12 @@ const QueryCommand = effectCmd({
     if (isUnsafe) {
       logWarn("cli.db", "数据库路径含不安全字符，已拒绝打开", { path: dbPath })
     } else {
-      const child = spawn("sqlite3", [dbPath], {
+      const child = spawn("sqlite3", ["-readonly", dbPath], {
         stdio: "inherit",
       })
       yield* Effect.promise(() => new Promise((resolve) => child.on("close", resolve)))
     }
+  }),
   }),
 })
 

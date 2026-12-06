@@ -13,12 +13,19 @@
  * 与 `core/observability/logging.ts` 的 fileLogger 同一文件、同一条 rotation
  * 链，保证错误事后可检索。写入失败一律吞掉：记错误绝不能成为新的故障源。
  */
-import { appendFileSync } from "node:fs"
+import { appendFileSync, mkdirSync } from "node:fs"
 import path from "node:path"
 import { Global } from "@core/global"
 import { setErrorAuditSink } from "@core/observability/error-audit"
 
 export function installTuiErrorAuditSink(file = path.join(Global.Path.log, "gyccode.log")): () => void {
+  // Global 改为惰性建目录后，此处不能假设日志目录已存在；否则首次安装/清空缓存后
+  // appendFileSync 会静默失败，审计记录全部丢失。
+  try {
+    mkdirSync(path.dirname(file), { recursive: true })
+  } catch {
+    // 目录创建失败不阻断安装：写入本身失败也会被 sink 内的 try/catch 吞掉
+  }
   setErrorAuditSink((record) => {
     const session = record.sessionID ? ` session.id=${record.sessionID}` : ""
     const fields = record.fields ? ` fields=${JSON.stringify(record.fields)}` : ""
