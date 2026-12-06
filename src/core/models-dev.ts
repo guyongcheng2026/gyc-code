@@ -185,7 +185,7 @@ const layer = Layer.effect(
     const fresh = Effect.fnUntraced(function* () {
       const stat = yield* fs.stat(readPath).pipe(Effect.catch(() => Effect.succeed(undefined)))
       if (!stat) return false
-      const mtime = Option.getOrElse(stat.mtime, () => new Date(0)).getTime()
+      const mtime = (stat.mtime as Date | undefined)?.getTime() ?? new Date(0).getTime()
       return Date.now() - mtime < Duration.toMillis(ttl)
     })
 
@@ -205,7 +205,7 @@ const layer = Layer.effect(
         return JSON.stringify(cached)
       }
       const text = yield* res.text
-      const etag = res.headers.get("etag")
+      const etag = res.headers["etag"] as string | undefined
       if (etag) {
         yield* fs.writeFileString(etagPath, etag).pipe(Effect.ignore)
       }
@@ -302,7 +302,7 @@ const layer = Layer.effect(
 
     const [cachedGet, invalidate] = yield* Effect.cachedInvalidateWithTTL(populate, ttl)
 
-    const get = (): Effect.Effect<Record<string, Provider>> => cachedGet
+    const get = (): Effect.Effect<Record<string, Provider>> => cachedGet as unknown as Effect.Effect<Record<string, Provider>>
 
     // 失败退避：网络不可达时每次启动都会空转 10s 超时 + 重试。用失败标记文件
     // 跨进程记录，5 分钟内跳过自动刷新（force=true 的手动刷新不受限）。
@@ -312,7 +312,7 @@ const layer = Layer.effect(
     const recentlyFailed = Effect.fnUntraced(function* () {
       const stat = yield* fs.stat(failureMarker).pipe(Effect.catch(() => Effect.succeed(undefined)))
       if (!stat) return false
-      const mtime = Option.getOrElse(stat.mtime, () => new Date(0)).getTime()
+      const mtime = (stat.mtime as Date | undefined)?.getTime() ?? new Date(0).getTime()
       return Date.now() - mtime < backoffMs
     })
 

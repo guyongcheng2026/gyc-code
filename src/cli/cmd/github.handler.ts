@@ -1,5 +1,5 @@
 import path from "path"
-import { exec } from "child_process"
+import { execFile } from "child_process"
 import { Filesystem } from "@/util/filesystem"
 import * as prompts from "@clack/prompts"
 import { map, pipe, sortBy, values } from "remeda"
@@ -284,16 +284,16 @@ export const githubInstall = Effect.fn("Cli.github.install")(function* () {
         const s = prompts.spinner()
         s.start("正在安装 GitHub App")
 
-        // 打开安装页
+        // 打开安装页（使用 execFile 避免 shell 注入风险）
         const url = "https://github.com/apps/gyccode-agent"
-        const command =
+        const [program, args] =
           process.platform === "darwin"
-            ? `open "${url}"`
+            ? ["open", [url]]
             : process.platform === "win32"
-              ? `start "" "${url}"`
-              : `xdg-open "${url}"`
+              ? ["cmd", ["/c", `start "" "${url}"`]]
+              : ["xdg-open", [url]]
 
-        exec(command, (error) => {
+        execFile(program, args, (error) => {
           if (error) {
             prompts.log.warn(`无法打开浏览器。请访问：${url}`)
           }
