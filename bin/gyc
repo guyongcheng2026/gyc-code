@@ -154,7 +154,7 @@ async function main() {
 }
 
 /** 在 Node 运行时下，进程内 import 预构建的 dist bundle。 */
-async function runDistEntry(): Promise<void> {
+async function runDistEntry() {
   // bun 目标产物需 Bun 运行（本机无此场景，防御性处理）。
   if (readRuntimeMarker(path.dirname(distEntry)) === "bun") {
     spawnBun(findBun(), [distEntry, ...process.argv.slice(2)])

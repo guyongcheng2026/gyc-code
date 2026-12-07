@@ -19,7 +19,9 @@
 ## dist 陷阱（必读，极易踩坑）
 
 - `bin/gyc` **只要 `dist/index.js` 存在就优先跑它，不走源码**。只改 `src/` 后直接 `gyc` 会命中旧产物（“改了没生效”九成是这个）。要看源码改动用 `bun run dev`；要让 `gyc` 生效先 `bun run build`。
-- 全局 npm `gyc` 是本仓库 Junction，同一份 dist。
+- 全局 `gyc` 由 **bun 全局安装**（`~/.bun/bin/gyc.exe` 垫片 + `gyc.bunx` 配置），指向 `~/.bun/install/global/node_modules/gyc-code`，该目录是 **Junction → `C:\gyc-code`**，故改源码后 `gyc` 立即生效，无需重装。
+- `bin/gyc` 是 **CommonJS + Node 运行时**的启动器，**禁止写入任何 TypeScript 语法**（类型注解、`interface`、`enum` 等）。加一行 `: Promise<void>` 就会让 `node` 在解析阶段抛 `SyntaxError: Unexpected token ':'`，`gyc` 直接起不来。改动后必须 `node --check bin/gyc` 验证。
+- `bin/gyc` 不得含 BOM：BOM 会让 `#!/usr/bin/env node` 失效，`node --check` 报错。编辑该文件若工具会自动加 BOM，须手动剥除首 3 字节 `EF BB BF`。
 
 ## 生成物（勿手改）
 
