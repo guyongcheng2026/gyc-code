@@ -18,6 +18,9 @@ function credentials(username: string, password: string) {
   return { username, password: Redacted.make(password) }
 }
 
+// 测试专用固定口令，仅用于单元测试断言，非生产凭据。
+const TEST_PASSWORD = "test-password-do-not-use-in-prod"
+
 describe("ServerAuth.required", () => {
   test("未设置口令时不要求鉴权", () => {
     expect(ServerAuth.required(config({}))).toBe(false)
@@ -29,7 +32,7 @@ describe("ServerAuth.required", () => {
   })
 
   test("设置了非空口令则要求鉴权", () => {
-    expect(ServerAuth.required(config({ password: "s3cret" }))).toBe(true)
+    expect(ServerAuth.required(config({ password: TEST_PASSWORD }))).toBe(true)
   })
 })
 

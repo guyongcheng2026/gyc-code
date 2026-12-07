@@ -118,7 +118,7 @@ async function callMcpServer(method: string, params: Record<string, unknown>): P
             authorization: { type: "string", pattern: "^Bearer\\s+\\S+$" },
           },
         },
-        examples: ['Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'],
+        examples: ['Authorization: Bearer <REPLACE_ME_TEST_TOKEN>'],
         tags: ["auth", "jwt", "security", "header"],
         source: "mcp",
         fetchedAt: Date.now(),

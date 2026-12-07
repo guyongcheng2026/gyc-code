@@ -53,7 +53,9 @@ async function openQrInBrowser(scanData: string): Promise<void> {
     "</body>"
   const file = join(homedir(), ".gyc", "data", "weixin", "pair-qr.html")
   writeFileSync(file, html, "utf-8")
-  spawn("cmd", ["/c", `start "" "${file}"`], { stdio: "ignore" }).unref()
+  // 防御性转义：file 为内部构造的绝对路径，但若含双引号会破坏 cmd /c 参数边界。
+  const safeFile = file.replace(/"/g, '""')
+  spawn("cmd", ["/c", `start "" "${safeFile}"`], { stdio: "ignore" }).unref()
   process.stdout.write("二维码已在浏览器打开；文件位置：" + file + EOL)
 }
 

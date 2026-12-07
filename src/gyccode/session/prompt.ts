@@ -1494,7 +1494,7 @@ const layer = Layer.effect(
               modelID: lastUser.model.modelID,
               providerID: lastUser.model.providerID,
               history: msgs,
-            }).pipe(Effect.ignore, Effect.forkIn(scope)) // 标题生成异步执行，失败不影响主流程
+            }).pipe(Effect.tapError((cause) => Effect.logError("标题生成失败", { cause })), Effect.ignore, Effect.forkIn(scope)) // 标题生成异步执行，失败不影响主流程，但上报便于排查
 
           // Cross-session memory extraction: every N turns, asynchronously ask a
           // cheap model to distill durable facts/decisions/learnings from the
@@ -1767,7 +1767,7 @@ const layer = Layer.effect(
             }
 
             if (step === 1)
-              yield* summary.summarize({ sessionID, messageID: lastUser.id }).pipe(Effect.ignore, Effect.forkIn(scope)) // 摘要生成异步执行，失败不影响主流程
+              yield* summary.summarize({ sessionID, messageID: lastUser.id }).pipe(Effect.tapError((cause) => Effect.logError("摘要生成失败", { cause })), Effect.ignore, Effect.forkIn(scope)) // 摘要生成异步执行，失败不影响主流程，但上报便于排查
 
             yield* plugin.trigger("experimental.chat.messages.transform", {}, { messages: msgs })
 
@@ -1961,7 +1961,7 @@ const layer = Layer.effect(
           continue
         }
 
-        yield* compaction.prune({ sessionID }).pipe(Effect.ignore, Effect.forkIn(scope)) // 压缩异步执行，失败不影响主流程
+        yield* compaction.prune({ sessionID }).pipe(Effect.tapError((cause) => Effect.logError("自动压缩失败", { cause })), Effect.ignore, Effect.forkIn(scope)) // 压缩异步执行，失败不影响主流程，但上报便于排查
         // 任务结束自动快照：在影子仓库生成一个不碰 HEAD 的可回滚 commit。
         // 失败或无变更时 commitTaskEnd 返回 undefined，忽略即可，绝不影响任务收尾。
         yield* snapshot.commitTaskEnd("任务结束自动快照").pipe(Effect.ignore) // 失败或无变更时 commitTaskEnd 返回 undefined，忽略即可，绝不影响任务收尾

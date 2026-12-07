@@ -19,10 +19,17 @@ const QueryCommand = effectCmd({
     })
   },
   handler: Effect.fn("Cli.db.query")(function* (_args: { format: string }) {
-    const child = spawn("sqlite3", [Database.path()], {
-      stdio: "inherit",
-    })
-    yield* Effect.promise(() => new Promise((resolve) => child.on("close", resolve)))
+    const dbPath = Database.path()
+    // 防御性校验：数据库路径若含 shell 元字符，拒绝打开，避免注入。
+    const isUnsafe = /[&|<>;()$`\s]/.test(dbPath)
+    if (isUnsafe) {
+      logWarn("cli.db", "数据库路径含不安全字符，已拒绝打开", { path: dbPath })
+    } else {
+      const child = spawn("sqlite3", [dbPath], {
+        stdio: "inherit",
+      })
+      yield* Effect.promise(() => new Promise((resolve) => child.on("close", resolve)))
+    }
   }),
 })
 
