@@ -8,6 +8,7 @@ import { join } from "path"
 
 import { COMMANDS, COMMAND_KEYS, HIDDEN_COMMANDS_SET, registerTui, registerCommand } from "./command-registry"
 import { InstallationVersion } from "@gyccode/core/installation/version"
+import { requireBase, EXIT_CODE_LICENSE_REQUIRED } from "./license/license-guard"
 
 // Lazy-load helpers: only import heavy modules when actually needed.
 let _dotenvLoaded = false
@@ -138,6 +139,18 @@ async function main() {
   // is not pulled into the help path.
   const first = args.find((a) => !a.startsWith("-"))
   const isHelp = !first && (args.includes("-h") || args.includes("--help"))
+
+  // License 授权守卫：--help/-h/--version/-v 及 license 指纹/激活命令免检，
+  // 其余调用（含 bare gyc 进入 TUI、及所有已注册命令）均需基础授权。
+  const licenseFree =
+    args.includes("--help") ||
+    args.includes("-h") ||
+    args.includes("--version") ||
+    args.includes("-v") ||
+    (first === "license" && (args.includes("fingerprint") || args.includes("activate")))
+  if (!licenseFree) {
+    requireBase()
+  }
   // `--version`/`-v` 不带子命令时直接输出并退出：否则会落入下方 TUI 分支，
   // 为打印一个版本号拉起 OpenTUI + koffi + wasm + server 全模块图，
   // 冷启动实测 5871/5246/3748ms（目标 <3.5s）。
@@ -155,6 +168,10 @@ async function main() {
     // 仅注册隐藏别名 `gyc tui`；默认入口的 `$0` 不在此注册，
     // 否则 yargs 会把 `gyc --help` 当成默认命令的帮助、不再输出全局命令列表
     await registerTui(cli, false)
+  } else if (first === "license") {
+    // license 指纹/激活命令（未来实现）：当前仅提示，免检已在上方处理。
+    process.stderr.write("license 命令尚未实现，请联系管理员获取 License Key\n")
+    process.exit(EXIT_CODE_LICENSE_REQUIRED)
   } else if (first && COMMANDS[first]) {
     await registerCommand(cli, COMMANDS[first]!)
   } else {
