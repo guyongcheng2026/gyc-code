@@ -27,7 +27,7 @@ export const syncHandlers = HttpApiBuilder.group(InstanceHttpApi, "sync", (handl
     const start = Effect.fn("SyncHttpApi.start")(function* () {
       yield* workspace
         .startWorkspaceSyncing((yield* InstanceState.context).project.id)
-        .pipe(Effect.ignore, Effect.forkIn(scope)) // 工作空间同步异步执行，失败不影响响应
+        .pipe(Effect.ignore, Effect.forkIn(scope))
       return true
     })
 
