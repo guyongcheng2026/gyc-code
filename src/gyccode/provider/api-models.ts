@@ -277,7 +277,7 @@ const layer = Layer.effect(
       yield* Effect.forkScoped(
         Effect.andThen(Effect.sleep("1 minute"), refresh()).pipe(
           Effect.repeat(Schedule.spaced("10 minutes")),
-          Effect.ignore, // 后台定时刷新失败不中断主流程
+          Effect.ignore,
         ),
       )
     }
