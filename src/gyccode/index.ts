@@ -143,6 +143,9 @@ async function main() {
   // License 授权守卫：--help/-h/--version/-v 及 license 指纹/激活命令免检，
   // 其余调用（含 bare gyc 进入 TUI、及所有已注册命令）均需基础授权。
   const licenseFree =
+    // 应急绕过（docs/packaging-decision.md「回滚」章节约定）：授权模块导致
+    // 启动不可用时，GYCCODE_SKIP_LICENSE=1 保持产品可用。
+    process.env.GYCCODE_SKIP_LICENSE === "1" ||
     args.includes("--help") ||
     args.includes("-h") ||
     args.includes("--version") ||
