@@ -20,13 +20,13 @@
     "./providers/openrouter": "./providers/openrouter.ts",
     "./providers/xai": "./providers/xai.ts",
     "./protocols": "./protocols/index.ts",
-    "./schema": "./schema/index.ts",
     "./protocols/anthropic-messages": "./protocols/anthropic-messages.ts",
     "./protocols/bedrock-converse": "./protocols/bedrock-converse.ts",
     "./protocols/gemini": "./protocols/gemini.ts",
     "./protocols/openai-chat": "./protocols/openai-chat.ts",
     "./protocols/openai-compatible-chat": "./protocols/openai-compatible-chat.ts",
-    "./protocols/openai-responses": "./protocols/openai-responses.ts"
+    "./protocols/openai-responses": "./protocols/openai-responses.ts",
+    "./concurrency": "./concurrency.ts"
   },
   "type": "module"
 }
