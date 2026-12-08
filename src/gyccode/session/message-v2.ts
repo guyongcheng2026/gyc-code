@@ -604,15 +604,11 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
 
             let outputText = baseText
             if (extractedMedia.length > 0) {
-              // 模板字符串是及早求值的：droppedMedia 为空时 droppedMedia[0] 就是 undefined，
-              // 取 .mime 直接抛 TypeError（Cannot read properties of undefined），
-              // 整个请求以 500 结束，表现为「发送提示词失败 Unexpected server error」。
-              // 触发条件：工具结果含媒体、该 provider 不支持 tool-result 媒体（openai 兼容类），
-              // 但模型本身能吃这类媒体 —— 此时 droppedMedia 为空、extractedMedia 非空。
-              // 因此只有真正被丢弃时才算原因，模板串必须放在分支里构造。
-              const dropped = droppedMedia.length > 0
-              const reason = dropped ? `当前模型（${model.id}）不支持 ${droppedMedia[0]!.mime} 输入` : ""
-              outputText += buildMediaNotice(extractedMedia, dropped, reason)
+              outputText += buildMediaNotice(
+                extractedMedia,
+                droppedMedia.length > 0,
+                `当前模型（${model.id}）不支持 ${droppedMedia[0]!.mime} 输入`,
+              )
             }
 
             const output =
