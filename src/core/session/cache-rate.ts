@@ -135,7 +135,10 @@ export function promptCacheStats(rows: readonly CacheRowLike[]): PromptCacheStat
   let prefixBase = 0
   let steadyHit = 0
   let steadyBase = 0
-  const asc = [...perMessage].sort((a, b) => a.time - b.time)
+  const asc = perMessage
+    .map((row, i) => ({ row, i }))
+    .sort(({ row: a, i: ia }, { row: b, i: ib }) => a.time - b.time || ia - ib)
+    .map(({ row }) => row)
   for (let i = 1; i < asc.length; i++) {
     const prev = asc[i - 1]!
     const cur = asc[i]!

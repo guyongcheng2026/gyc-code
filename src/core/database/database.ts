@@ -104,14 +104,28 @@ export const pruneStaleEvents = Effect.fn("Database.pruneStaleEvents")(function*
   // SUM(LENGTH(data)) 全表统计：实测单次启动删 79 个会话、耗时 36.7 秒，全部
   // 同步阻塞在 Database layer 构造期（即冷启动路径）。现在先把「要删几个」
   // 一次算清（selectPruneTargetCount），再用带 LIMIT 的单条 DELETE 落地。
+  let lastTotal: number | null = null
   while (true) {
     const total = (yield* db.get<{ b: number | null }>(sql`SELECT SUM(LENGTH(data)) AS b FROM event`).pipe(
       Effect.catch((e) =>
-        Effect.logError("Failed to get event log size", { error: e })
+        Effect.logError("Failed to get event log size", { error: e }).pipe(
+          Effect.andThen(Effect.succeed({ b: null }))
+        )
       )
     )) as { b: number | null } | undefined
-    const over = (total?.b ?? 0) - capBytes
+    const currentTotal = total?.b ?? 0
+    const over = currentTotal - capBytes
     if (over <= 0) return
+    // 若连续两轮总量未下降，说明 DELETE 无法取得进展，避免无限循环
+    if (lastTotal !== null && currentTotal >= lastTotal) {
+      yield* Effect.logError("event log pruning stalled: total size not decreasing", {
+        currentTotal,
+        lastTotal,
+        cap: capBytes,
+      })
+      return
+    }
+    lastTotal = currentTotal
     const sessions = (yield* db
       .all<{ id: string; bytes: number }>(sql`
         SELECT e.aggregate_id AS id, SUM(LENGTH(e.data)) AS bytes
@@ -119,6 +133,7 @@ export const pruneStaleEvents = Effect.fn("Database.pruneStaleEvents")(function*
         JOIN session s ON s.id = e.aggregate_id
         GROUP BY e.aggregate_id
         ORDER BY MIN(s.time_updated) ASC
+        LIMIT 500
       `)
       .pipe(
         Effect.catch((e) =>

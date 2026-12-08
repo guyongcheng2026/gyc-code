@@ -663,9 +663,12 @@ export const ShellTool = Tool.define(
         if (SENSITIVE_ENV_KEYS.has(upper)) continue
         if (
           upper.includes("SECRET") ||
+          upper.includes("SECRET_KEY") ||
           upper.includes("TOKEN") ||
           upper.includes("PASSWORD") ||
-          upper.includes("API_KEY")
+          upper.includes("API_KEY") ||
+          upper.includes("CREDENTIAL") ||
+          upper.includes("PRIVATE_KEY")
         )
           continue
         out[key] = value
@@ -704,6 +707,7 @@ export const ShellTool = Tool.define(
       let file = ""
       let sink: ReturnType<typeof createWriteStream> | undefined
       let sinkError: Error | undefined
+      let sinkDraining = false
       let cut = false
       let expired = false
       let aborted = false
@@ -772,7 +776,19 @@ export const ShellTool = Tool.define(
 
               if (file) {
                 // 落盘失败后 sinkError 已置位：丢弃该块，避免向已出错的流继续写入
-                if (sink && !sinkError) sink.write(chunk)
+                if (sink && !sinkError) {
+                  if (sinkDraining) {
+                    // 背压中：chunk 已保留在 list 中，待 drain 后恢复落盘
+                  } else {
+                    const ok = sink.write(chunk)
+                    if (!ok) {
+                      sinkDraining = true
+                      sink.once("drain", () => {
+                        sinkDraining = false
+                      })
+                    }
+                  }
+                }
               } else {
                 full += chunk
                 if (Buffer.byteLength(full, "utf-8") > limits.maxBytes) {

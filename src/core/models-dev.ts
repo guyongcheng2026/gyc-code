@@ -1,4 +1,5 @@
 import path from "path"
+import { randomUUID } from "crypto"
 import { safeJsonParse } from "./util/safe-json"
 import { logError } from "./observability/log-error"
 import { Context, Duration, Effect, Layer, Option, Schedule, Schema } from "effect"
@@ -275,7 +276,7 @@ const layer = Layer.effect(
       }
       if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed) || Object.keys(parsed).length === 0)
         return yield* Effect.fail(new Error("models.dev 返回空模型清单，跳过写入缓存"))
-      const tempfile = `${writePath}.${process.pid}.${Date.now()}.tmp`
+      const tempfile = `${writePath}.${process.pid}.${Date.now()}.${crypto.randomUUID()}.tmp`
       yield* fs.writeWithDirs(tempfile, text).pipe(
         Effect.andThen(fs.rename(tempfile, writePath)),
         Effect.catch((error) =>
@@ -353,7 +354,6 @@ const layer = Layer.effect(
             yield* fs.writeFileString(failureMarker, String(Date.now())).pipe(Effect.ignore) // 写失败标记是辅助记录，失败不应再抛出覆盖原错误
           }),
         ),
-        Effect.ignore, // populate 失败不再抛出，已在 tapCause 中记录日志
       )
     })
 

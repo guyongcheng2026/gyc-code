@@ -117,7 +117,17 @@ registerBuiltinCommand("sessions", async (ctx, args) => {
     const { createInterface } = await import("node:readline/promises")
     const rl = createInterface({ input: process.stdin, output: process.stdout })
     try {
-      const answer = await rl.question("选择会话编号 (回车取消): ")
+      let answer: string
+      try {
+        answer = await Promise.race([
+          rl.question("选择会话编号 (回车取消): "),
+          new Promise<string>((_resolve, reject) => setTimeout(() => reject(new Error("会话选择超时（30秒）")), 30_000)),
+        ])
+      } catch {
+        console.log("已取消")
+        rl.close()
+        return "continue"
+      }
       const idx = parseInt(answer.trim(), 10) - 1
       if (idx >= 0 && idx < sessions.length) {
         const picked = sessions[idx]
@@ -482,6 +492,7 @@ registerBuiltinCommand("editor", async (ctx) => {
   try {
     const { tmpdir } = await import("os")
     const { spawnSync } = await import("node:child_process")
+    const { randomUUID } = await import("crypto")
     const editor = process.env.EDITOR || process.env.VISUAL
     if (!editor) {
       console.log("未检测到编辑器。请设置 EDITOR 环境变量（Windows 示例：`set EDITOR=code --wait`）")
@@ -502,7 +513,7 @@ registerBuiltinCommand("editor", async (ctx) => {
 
     // P2 安全修复：移除 shell: true，EDITOR 字符串按空白切分为命令与参数
     // 之前的 shell: true 允许通过精心构造的 EDITOR 值执行 shell 命令
-    const tmpFile = path.join(tmpdir(), `gyc-editor-${Date.now()}.md`)
+    const tmpFile = path.join(tmpdir(), `gyc-editor-${Date.now()}-${process.pid}-${randomUUID()}.md`)
     const result = spawnSync(editorCmd, [...editorArgs, tmpFile], { stdio: "inherit" })
     if (result.status !== 0) { UI.error(`编辑器退出码 ${result.status ?? "unknown"}`); return "continue" }
 
@@ -698,6 +709,12 @@ async function runStreamTurn(
     },
   })
 
+  // 与 executeTurn 的 finally 中 sseAbort.abort() 配合：若 SSE 流半开挂起，
+  // abort 信号触发时提前结束 streamLoop 等待，避免进程无法退出。
+  const streamAbort = new Promise<never>((_resolve, reject) => {
+    sseAbort.signal.addEventListener("abort", () => reject(new Error("stream aborted")), { once: true })
+  })
+
   const model = parseModelInput(ctx.input.model)
   const result = await ctx.sdk.session.prompt({
     sessionID: ctx.sessionId,
@@ -706,7 +723,7 @@ async function runStreamTurn(
     parts: [...fileParts, { type: "text" as const, text }],
   })
   if (result.error) { UI.error(JSON.stringify(result.error)); return }
-  await completed
+  await Promise.race([completed, streamAbort])
 }
 
 
