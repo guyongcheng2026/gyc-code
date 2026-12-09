@@ -11,7 +11,7 @@ import { AppProcess } from "@gyccode/core/process"
 import path from "path"
 import { makeRuntime } from "@gyccode/core/effect/runtime"
 import semver from "semver"
-import { InstallationChannel, InstallationVersion } from "@gyccode/core/installation/version"
+import { InstallationChannel, InstallationLocal, InstallationVersion } from "@gyccode/core/installation/version"
 import { NpmConfig } from "@gyccode/core/npm-config"
 import { InstallationEvent } from "@gyccode/schema/installation-event"
 
@@ -233,7 +233,7 @@ const layer: Layer.Layer<Service, never, HttpClient.HttpClient | AppProcess.Serv
           return data.versions.stable
         }
 
-        if (detectedMethod === "npm" || detectedMethod === "bun" || detectedMethod === "pnpm") {
+        if ((detectedMethod === "npm" || detectedMethod === "bun" || detectedMethod === "pnpm") && !InstallationLocal) {
           const response = yield* httpOk.execute(
             HttpClientRequest.get(
               `${yield* NpmConfig.registry(process.cwd())}/gyc-code/${InstallationChannel}`,
