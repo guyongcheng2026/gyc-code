@@ -149,6 +149,9 @@ const layer = Layer.effect(
   Effect.gen(function* () {
     const fs = yield* FSUtil.Service
     const events = yield* EventV2.Service
+    // 原始未包装 client（http 经 filterStatusOk/retryTransient 包装后 304 会被判错，
+    // 无法进入条件 GET 的复用缓存分支，见 fetchApi 注释）
+    const rawHttp = yield* HttpClient.HttpClient
     const http = HttpClient.filterStatusOk(
       (yield* HttpClient.HttpClient).pipe(
         HttpClient.retryTransient({
@@ -183,7 +186,10 @@ const layer = Layer.effect(
     const writePath = filepath
 
     const fresh = Effect.fnUntraced(function* () {
-      const stat = yield* fs.stat(readPath).pipe(Effect.catch(() => Effect.succeed(undefined)))
+      // TTL 按实际写入路径 filepath 判断 mtime：readPath 可能指向用户自管的
+      // GYCCODE_MODELS_PATH，而刷新结果始终写 filepath，两者分离时按 readPath
+      // 判断会永远判定过期，导致每次调用都回源。
+      const stat = yield* fs.stat(filepath).pipe(Effect.catch(() => Effect.succeed(undefined)))
       if (!stat) return false
       const mtime = Option.getOrElse(stat.mtime, () => new Date(0)).getTime()
       return Date.now() - mtime < Duration.toMillis(ttl)
@@ -198,11 +204,27 @@ const layer = Layer.effect(
       if (cachedEtag) {
         req = req.pipe(HttpClientRequest.setHeader("If-None-Match", cachedEtag))
       }
-      const res = yield* req.pipe(http.execute, Effect.timeout("10 seconds"))
+      // 必须用未包装的原始 client：下方 http 经过 filterStatusOk 包装，304 会被判为
+      // 错误直接抛异常，永远走不到复用缓存分支，导致每次启动全量回源 8.2MB。
+      let res = yield* req.pipe(rawHttp.execute, Effect.timeout("10 seconds"))
       if (res.status === 304) {
-        // 服务端未修改，复用磁盘缓存，避免 8.2MB 重复拉取
-        const cached = yield* fs.readJson(readPath)
-        return JSON.stringify(cached)
+        // 服务端未修改，优先复用 readPath 缓存；GYCCODE_MODELS_PATH 分离时缓存缺失或损坏，
+        // 回退默认缓存 filepath，避免每次冷启动都全量回源 8.2MB。
+        const cached = yield* fs.readJson(readPath).pipe(Effect.option)
+        if (Option.isSome(cached)) return JSON.stringify(cached.value)
+        const fallback = yield* fs.readJson(filepath).pipe(Effect.option)
+        if (Option.isSome(fallback)) return JSON.stringify(fallback.value)
+        // 304 但两处缓存均缺失或损坏：删除失效 etag 并无条件 GET 重取一次，
+        // 避免永久停留在 304-无数据状态；仍返回 304 则显式失败。
+        yield* fs.remove(etagPath, { force: true }).pipe(Effect.ignore)
+        res = yield* HttpClientRequest.get(`${source}/api.json`).pipe(
+          HttpClientRequest.setHeader("User-Agent", USER_AGENT),
+          rawHttp.execute,
+          Effect.timeout("10 seconds"),
+        )
+        if (res.status === 304) {
+          return yield* Effect.fail(new Error("models.dev returned 304 but the local cache is missing"))
+        }
       }
       const text = yield* res.text
       const etag = res.headers["etag"] as string | undefined
