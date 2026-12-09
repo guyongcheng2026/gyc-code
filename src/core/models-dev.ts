@@ -189,7 +189,8 @@ const layer = Layer.effect(
       // 两者分离时 readPath 不会被更新，按其 mtime 判 TTL 会永远失效、每次都回源。
       const stat = yield* fs.stat(filepath).pipe(Effect.catch(() => Effect.succeed(undefined)))
       if (!stat) return false
-      const mtime = Option.getOrElse(stat.mtime, () => new Date(0)).getTime()
+      const mtimeValue = Option.getOrElse(stat.mtime, () => new Date(0))
+      const mtime = mtimeValue instanceof Date ? mtimeValue.getTime() : 0
       return Date.now() - mtime < Duration.toMillis(ttl)
     })
 
@@ -329,7 +330,8 @@ const layer = Layer.effect(
     const recentlyFailed = Effect.fnUntraced(function* () {
       const stat = yield* fs.stat(failureMarker).pipe(Effect.catch(() => Effect.succeed(undefined)))
       if (!stat) return false
-      const mtime = Option.getOrElse(stat.mtime, () => new Date(0)).getTime()
+      const mtimeValue = Option.getOrElse(stat.mtime, () => new Date(0))
+      const mtime = mtimeValue instanceof Date ? mtimeValue.getTime() : 0
       return Date.now() - mtime < backoffMs
     })
 
@@ -354,6 +356,7 @@ const layer = Layer.effect(
             yield* fs.writeFileString(failureMarker, String(Date.now())).pipe(Effect.ignore) // 写失败标记是辅助记录，失败不应再抛出覆盖原错误
           }),
         ),
+        Effect.catch(() => Effect.void),
       )
     })
 
