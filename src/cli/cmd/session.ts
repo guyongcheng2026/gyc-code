@@ -46,7 +46,8 @@ function pagerCmd(): string[] {
 export const SessionCommand = cmd({
   command: "session",
   describe: "管理会话",
-  builder: (yargs: Argv) => yargs.command(SessionListCommand).command(SessionDeleteCommand).demandCommand(),
+  builder: (yargs: Argv) =>
+    yargs.command(SessionListCommand).command(SessionDeleteCommand).command(SessionTagCommand).demandCommand(),
   async handler() {},
 })
 
@@ -66,6 +67,35 @@ export const SessionDeleteCommand = effectCmd({
       .remove(sessionID)
       .pipe(Effect.catchIf(NotFoundError.isInstance, () => fail(`未找到会话：${args.sessionID}`)))
     UI.println(UI.Style.TEXT_SUCCESS_BOLD + `已删除会话 ${args.sessionID}` + UI.Style.TEXT_NORMAL)
+  }),
+})
+
+export const SessionTagCommand = effectCmd({
+  command: "tag <sessionID> <tag>",
+  describe: "为会话添加标签（存入会话元数据，支持会话分组与检索）",
+  builder: (yargs) =>
+    yargs
+      .positional("sessionID", {
+        describe: "要加标签的会话 ID",
+        type: "string",
+        demandOption: true,
+      })
+      .positional("tag", {
+        describe: "标签名称（如 important、archive、review）",
+        type: "string",
+        demandOption: true,
+      }),
+  handler: Effect.fn("Cli.session.tag")(function* (args) {
+    const svc = yield* Session.Service
+    const sessionID = SessionID.make(args.sessionID)
+    const info = yield* svc.get(sessionID).pipe(
+      Effect.catchTag("NotFoundError", () => fail(`未找到会话：${args.sessionID}`)),
+    )
+    const metadata = (info.metadata ?? {}) as Record<string, unknown>
+    const tags: string[] = Array.isArray(metadata.tags) ? [...metadata.tags] : []
+    if (!tags.includes(args.tag)) tags.push(args.tag)
+    yield* svc.setMetadata({ sessionID, metadata: { ...metadata, tags } })
+    UI.println(UI.Style.TEXT_SUCCESS_BOLD + `已为会话 ${args.sessionID} 添加标签：${args.tag}` + UI.Style.TEXT_NORMAL)
   }),
 })
 
