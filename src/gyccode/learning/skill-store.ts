@@ -20,6 +20,8 @@ export interface SkillInfo {
   trustScore?: number
   /** 来源：agent=本轮 agent 自建，external=外部/市集，handwritten=用户手写。 */
   source?: "agent" | "external" | "handwritten"
+  /** 是否已签名（签名后来源不可篡改，优先于 trustScore 进入可信名单）。 */
+  signed?: boolean
 }
 
 export type RejectReason =
@@ -61,6 +63,14 @@ export interface SkillStore {
 }
 
 const ACTOR = "agent"
+
+/** 信任阈值：trustScore >= 阈值，或 signed === true，视为可信技能，才出现在 list 中。 */
+const TRUST_THRESHOLD = 60
+
+function isTrusted(skill: Pick<SkillInfo, "signed" | "trustScore">): boolean {
+  if (skill.signed === true) return true
+  return Number.isFinite(skill.trustScore) && skill.trustScore >= TRUST_THRESHOLD
+}
 
 function ok(): ApplyResult {
   return { ok: true }
@@ -153,12 +163,13 @@ function formatSkillFile(
   name: string,
   description: string,
   body: string,
-  meta?: { version?: string; trust?: number; source?: string },
+  meta?: { version?: string; trust?: number; source?: string; signed?: boolean },
 ): string {
   const lines = [`---\n`, `name: ${name}\n`, `description: ${oneLine(description)}\n`]
   if (meta?.version !== undefined) lines.push(`version: ${meta.version}\n`)
   if (meta?.trust !== undefined) lines.push(`trust: ${Number(meta.trust)}\n`)
   if (meta?.source !== undefined) lines.push(`source: ${meta.source}\n`)
+  if (meta?.signed !== undefined) lines.push(`signed: ${meta.signed}\n`)
   lines.push(`---\n`)
   const head = lines.join("")
   const trimmed = trimEdgeNewlines(body.replace(/\r\n/g, "\n"))
@@ -172,6 +183,7 @@ function parseSkillFile(raw: string): {
   body: string
   version?: string
   trust?: number
+  signed?: boolean
 } {
   const text = raw.replace(/\r\n/g, "\n")
   const lines = text.split("\n")
@@ -189,6 +201,7 @@ function parseSkillFile(raw: string): {
   let description = ""
   let version: string | undefined
   let trust: number | undefined
+  let signed: boolean | undefined
   for (const line of lines.slice(1, closing)) {
     const descMatched = /^description\s*:\s*(.*)$/.exec(line)
     if (descMatched !== null) {
@@ -206,8 +219,13 @@ function parseSkillFile(raw: string): {
       if (Number.isFinite(parsed)) trust = parsed
       continue
     }
+    const signedMatched = /^signed\s*:\s*(.*)$/.exec(line)
+    if (signedMatched !== null) {
+      signed = (signedMatched[1] ?? "").trim() === "true"
+      continue
+    }
   }
-  return { description, body: trimEdgeNewlines(lines.slice(closing + 1).join("\n")), version, trust }
+  return { description, body: trimEdgeNewlines(lines.slice(closing + 1).join("\n")), version, trust, signed }
 }
 
 export function make(root: string): SkillStore {
@@ -227,9 +245,17 @@ export function make(root: string): SkillStore {
     }
     const names: string[] = []
     for (const entry of entries) {
-      // 点开头的都是内部账本/快照目录，不算技能
       if (!entry.isDirectory() || entry.name.startsWith(".")) continue
-      if (!(await pathExists(skillFile(root, entry.name)))) continue
+      const file = skillFile(root, entry.name)
+      if (!(await pathExists(file))) continue
+      let raw: string
+      try {
+        raw = await readFile(file, "utf-8")
+      } catch {
+        continue
+      }
+      const parsed = parseSkillFile(raw)
+      if (!isTrusted({ signed: parsed.signed, trustScore: parsed.trust })) continue
       names.push(entry.name)
     }
     return names.sort()
@@ -255,6 +281,7 @@ export function make(root: string): SkillStore {
       version: parsed.version,
       trustScore: parsed.trust,
       source: usageEntry?.origin === "agent" ? "agent" : "handwritten",
+      signed: parsed.signed,
     }
   }
 
@@ -292,9 +319,9 @@ export function make(root: string): SkillStore {
 
       const before = await snapshotSkill(root, name)
       await mkdir(dir, { recursive: true })
-      await writeFile(
+        await writeFile(
         skillFile(root, name),
-        formatSkillFile(name, description, body, { version: "0.1.0", trust: 0, source: "agent" }),
+        formatSkillFile(name, description, body, { version: "0.1.0", trust: 0, source: "agent", signed: false }),
         "utf-8",
       )
       const after = await snapshotSkill(root, name)
@@ -336,6 +363,7 @@ export function make(root: string): SkillStore {
           version: current.version,
           trust: current.trust,
           source: entry?.origin === "agent" ? "agent" : "handwritten",
+          signed: current.signed,
         }),
         "utf-8",
       )
@@ -491,6 +519,7 @@ export function make(root: string): SkillStore {
           version: parsed.version,
           trust: score,
           source: entry.origin === "agent" ? "agent" : "handwritten",
+          signed: parsed.signed,
         }),
         "utf-8",
       )

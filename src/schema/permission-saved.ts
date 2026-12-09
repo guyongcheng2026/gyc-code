@@ -14,6 +14,8 @@ export type ID = typeof ID.Type
 export const Info = Schema.Struct({
   id: ID,
   projectID: ProjectID,
+  /** 工具名（如 `edit`、`write`、`bash`）。NULL/缺省表示匹配所有工具，兼容旧数据。 */
+  permission: Schema.optional(Schema.String),
   action: Schema.String,
   resource: Schema.String,
 }).annotate({ identifier: "PermissionSaved.Info" })

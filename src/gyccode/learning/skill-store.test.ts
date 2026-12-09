@@ -73,7 +73,9 @@ describe("learning/skill-store create 与 SKILL.md 格式", () => {
     expect(usage["pdf-export"]?.origin).toBe("agent")
     expect(usage["pdf-export"]?.state).toBe("active")
 
-    expect(await store.list()).toEqual(["pdf-export"])
+    expect(await store.list()).toEqual([])
+    // 未签名低信任技能不进入可信名单（list 过滤），但 read 仍可取用（供后续签名/评级）
+    expect(await store.read("pdf-export")).toBeDefined()
   })
 
   it("create 非法名 fix-1234 → invalid-name", async () => {
@@ -127,8 +129,8 @@ describe("learning/skill-store 闸门一：provenance 白名单", () => {
       "utf-8",
     )
 
-    // 未登记的技能同样能被列出来与读到，但改写必须被挡
-    expect(await store.list()).toEqual(["hand-written"])
+    // 未签名低信任技能不进入可信名单（list 过滤），但 read 仍可取用，改写仍被挡
+    expect(await store.list()).toEqual([])
     expect((await store.read("hand-written"))?.description).toBe("手写的")
 
     const result = await store.patch({

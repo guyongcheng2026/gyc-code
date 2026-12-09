@@ -23,6 +23,12 @@ export interface MarketplaceSkillEntry {
   license?: string
   localPath: string
   publishedAt: string
+  /** 信任评级（0..100），由索引器/命令外部设定。 */
+  trustScore?: number
+  /** 是否已签名（签名来源不可篡改）。 */
+  signed?: boolean
+  /** 签名摘要（由发布端填写，安装端可据此校验来源完整性）。 */
+  signature?: string
 }
 
 export interface MarketplaceIndex {
@@ -152,9 +158,11 @@ export async function searchSkills(
     tags?: string[]
     status?: MarketplaceSkillEntry["status"]
     limit?: number
+    /** 仅返回信任评级 >= 阈值，或已签名的技能；未设定则不过滤。 */
+    minTrust?: number
   } = {}
 ): Promise<SearchResult[]> {
-  const { category, tags, status, limit = 20 } = options
+  const { category, tags, status, limit = 20, minTrust } = options
   const index = await readMarketplaceIndex()
   const queryLower = query.toLowerCase()
   const tokens = queryLower.split(/[^\p{L}\p{N}]+/u).filter(t => t.length >= 2)
@@ -165,6 +173,11 @@ export async function searchSkills(
     if (category && skill.category !== category) continue
     if (status && skill.status !== status) continue
     if (tags && !tags.some(t => skill.tags.includes(t))) continue
+    // 信任评级过滤：已签名技能视为可信；否则按 trustScore 是否达阈值。
+    if (minTrust !== undefined) {
+      const trusted = skill.signed === true || (Number.isFinite(skill.trustScore) && skill.trustScore >= minTrust)
+      if (!trusted) continue
+    }
 
     let score = 0
     const reasons: string[] = []
@@ -400,9 +413,16 @@ export async function resolveDependencies(
 
 // ────────────────────── 列出所有技能 ──────────────────────
 
-export async function listSkills(): Promise<MarketplaceSkillEntry[]> {
+export async function listSkills(
+  options: { minTrust?: number } = {}
+): Promise<MarketplaceSkillEntry[]> {
+  const { minTrust } = options
   const index = await readMarketplaceIndex()
-  return index.skills
+  const skills = index.skills
+  if (minTrust === undefined) return skills
+  return skills.filter(
+    (s) => s.signed === true || (Number.isFinite(s.trustScore) && s.trustScore >= minTrust)
+  )
 }
 
 // ────────────────────── 工具函数 ──────────────────────

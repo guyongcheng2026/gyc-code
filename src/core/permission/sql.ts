@@ -12,9 +12,18 @@ export const PermissionTable = sqliteTable(
       .$type<ProjectV2.ID>()
       .notNull()
       .references(() => ProjectTable.id, { onDelete: "cascade" }),
+    /** 工具名（如 `edit`、`write`、`bash`）。NULL/缺省表示匹配所有工具。 */
+    permission: text(),
     action: text().notNull(),
     resource: text().notNull(),
     ...Timestamps,
   },
-  (table) => [uniqueIndex("permission_project_action_resource_idx").on(table.project_id, table.action, table.resource)],
+  (table) => [
+    uniqueIndex("permission_project_action_permission_resource_idx").on(
+      table.project_id,
+      table.action,
+      table.permission,
+      table.resource,
+    ),
+  ],
 )

@@ -21,6 +21,8 @@ export type ListInput = typeof ListInput.Type
 
 export const AddInput = Schema.Struct({
   projectID: ProjectV2.ID,
+  /** 工具名（如 `edit`、`write`、`bash`）。缺省表示匹配所有工具。 */
+  permission: Schema.optional(Schema.String),
   action: Schema.String,
   resources: Schema.Array(Schema.String),
 }).annotate({ identifier: "PermissionSaved.AddInput" })
@@ -59,6 +61,7 @@ const layer = Layer.effect(
           input.resources.map((resource) => ({
             id: ID.create(),
             project_id: input.projectID,
+            permission: input.permission ?? null,
             action: input.action,
             resource,
           })),

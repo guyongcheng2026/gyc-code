@@ -13,6 +13,9 @@ import { EventV2Bridge } from "@/event-v2-bridge"
 import { containsPath } from "@/project/instance-context"
 import { Database } from "@gyccode/core/database/database"
 import { PermissionDenialTable } from "@gyccode/core/session/sql"
+import { Service as PermissionSavedService, node as PermissionSavedNode } from "@gyccode/core/permission/saved"
+import type { PermissionSaved } from "@gyccode/core/permission/saved"
+import { ProjectV2 } from "@gyccode/core/project"
 import { resolveAction, writeDangerLevel, type PermissionAction, type PermissionMode } from "./modes"
 import { Config } from "@/config/config"
 import { logWarn } from "@core/observability/log-error"
@@ -94,6 +97,16 @@ export interface Interface {
   readonly mode: () => Effect.Effect<PermissionMode>
   /** 切换权限模式。仅内存态，不落盘。 */
   readonly setMode: (mode: PermissionMode) => Effect.Effect<void>
+  /** C1：列出持久化的权限规则（按工具+路径的细粒度规则目录）。 */
+  readonly listRules: () => Effect.Effect<ReadonlyArray<PermissionSaved.Info>>
+  /** C1：新增持久化权限规则。 */
+  readonly addRule: (input: {
+    action: "allow" | "deny" | "ask"
+    resources: string[]
+    permission?: string
+  }) => Effect.Effect<void>
+  /** C1：按 id 移除持久化权限规则。 */
+  readonly removeRule: (id: PermissionSaved.ID) => Effect.Effect<void>
 }
 
 interface PendingEntry {
@@ -107,6 +120,8 @@ interface State {
   approved: RefModule.Ref<PermissionV1.Rule[]>
   // R-1：权限模式。默认 default——未显式设置时不得默认绕过任何询问。
   mode: RefModule.Ref<PermissionMode>
+  // C1：本实例项目ID，供 listRules/addRule/removeRule 使用，避免再次解析 InstanceContext（会污染 R 通道）。
+  projectID: ProjectV2.ID
 }
 
 export function evaluate(permission: string, pattern: string, ...rulesets: PermissionV1.Ruleset[]): PermissionV1.Rule {
@@ -135,15 +150,25 @@ export const layer = Layer.effect(
     const database = Option.isNone(maybeDatabase) ? undefined : maybeDatabase.value
     const maybeConfig = yield* Effect.serviceOption(Config.Service)
     const config = Option.isNone(maybeConfig) ? undefined : maybeConfig.value
+    // C1：在 layer 作用域获取持久化规则服务，供 state.init 闭包捕获，避免 R 通道泄漏到 ask()。
+    const saved = yield* PermissionSavedService
     const stateCache = yield* InstanceState.make<State>(
       Effect.fn("Permission.state")(function* (ctx) {
         void ctx
+        const savedRules = yield* saved.list({ projectID: ctx.project.id })
+        const approvedRules: PermissionV1.Rule[] = savedRules.map((r) => ({
+          permission: r.permission ?? "*",
+          action: r.action as "allow" | "deny" | "ask",
+          pattern: r.resource,
+        }))
         const state = {
           pending: yield* RefModule.make(new Map<PermissionV1.ID, PendingEntry>()),
-          // P0 修复：使用 Ref 包装 approved 数组
-          approved: yield* RefModule.make<PermissionV1.Rule[]>([]),
+          // P0 修复：使用 Ref 包装 approved 数组，避免并发修改导致的数据竞争
+          // C1：首次加载持久化的权限规则目录（按工具+路径），参与 ask() 裁决。
+          approved: yield* RefModule.make(approvedRules),
           // R-1：权限模式默认 default
           mode: yield* RefModule.make<PermissionMode>("default"),
+          projectID: ctx.project.id,
         }
 
         yield* Effect.addFinalizer(() =>
@@ -403,7 +428,41 @@ export const layer = Layer.effect(
       yield* RefModule.set(state.mode, next)
     })
 
-    return Service.of({ ask, reply, list, mode, setMode })
+    const listRules = Effect.fn("Permission.listRules")(function* () {
+      const state = yield* InstanceState.get(stateCache)
+      return yield* saved.list({ projectID: state.projectID })
+    })
+
+    const addRule = Effect.fn("Permission.addRule")(function* (input: {
+      action: "allow" | "deny" | "ask"
+      resources: string[]
+      permission?: string
+    }) {
+      const state = yield* InstanceState.get(stateCache)
+      yield* saved.add({ projectID: state.projectID, permission: input.permission, action: input.action, resources: input.resources })
+      // 立即刷新内存 approved，使新规则立即生效，无需重启
+      const savedRules = yield* saved.list({ projectID: state.projectID })
+      const approvedRules: PermissionV1.Rule[] = savedRules.map((r) => ({
+        permission: r.permission ?? "*",
+        action: r.action as "allow" | "deny" | "ask",
+        pattern: r.resource,
+      }))
+      yield* RefModule.set(state.approved, approvedRules)
+    })
+
+    const removeRule = Effect.fn("Permission.removeRule")(function* (id: PermissionSaved.ID) {
+      const state = yield* InstanceState.get(stateCache)
+      yield* saved.remove(id)
+      const savedRules = yield* saved.list({ projectID: state.projectID })
+      const approvedRules: PermissionV1.Rule[] = savedRules.map((r) => ({
+        permission: r.permission ?? "*",
+        action: r.action as "allow" | "deny" | "ask",
+        pattern: r.resource,
+      }))
+      yield* RefModule.set(state.approved, approvedRules)
+    })
+
+    return Service.of({ ask, reply, list, mode, setMode, listRules, addRule, removeRule })
   }),
 )
 
@@ -453,9 +512,8 @@ export function visibleTools<T>(tools: Record<string, T>, ruleset: PermissionV1.
 export const node = LayerNode.make({
   service: Service,
   layer: layer,
-  // A-5 需要写 permission_denials 表，故把数据库挂进节点依赖；在 layer 内部
-  // provide 后 ask() 的 R 通道仍是 PermissionV1.Error，不污染调用方。
-  deps: [EventV2Bridge.node, Database.node],
+  // A-5 需要写 permission_denials 表；C1 需要读写持久化权限规则，故把数据库与规则服务挂进节点依赖。
+  deps: [EventV2Bridge.node, Database.node, PermissionSavedNode],
 })
 
 export { PermissionMode, PermissionAction, resolveAction } from "./modes"
