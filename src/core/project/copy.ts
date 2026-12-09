@@ -239,7 +239,7 @@ const layer = Layer.effect(
           ),
         { concurrency: "unbounded" },
       ).pipe(
-        Effect.map((sets) => new Map(sets.flat(2).map((item) => [item.directory, item] as const)).values().toArray()),
+        Effect.map((sets) => Array.from(new Map(sets.flat(2).map((item) => [item.directory, item] as const)).values())),
       )
       const removed = checked.filter((item) => !item.exists).map((item) => item.directory)
       const result = yield* db

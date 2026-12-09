@@ -236,7 +236,7 @@ const layer = Layer.effect(
         .pipe(
           Effect.catch(() => Effect.succeed(undefined)),
           Effect.map((stat) => {
-            const mtime = stat ? Option.getOrElse(stat.mtime, () => new Date(0)).getTime() : 0
+            const mtime = stat ? ((stat.mtime as Date | null) ?? new Date(0)).getTime() : 0
             return Date.now() - mtime < Duration.toMillis(CACHE_TTL)
           }),
         )

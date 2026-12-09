@@ -168,7 +168,7 @@ function wrap<Parameters extends Schema.Decoder<unknown>, Result extends Metadat
             ),
           )
           if (!decoded.ok) {
-            const detail = decoded.detail
+            const detail = (decoded as { ok: false; detail: string }).detail
             // Result 是未实例化的泛型（各工具的 metadata 结构不同），编译器无法
             // 证明这里的字面量可赋值给它；运行时结构确实满足 Metadata 约束，
             // 故在唯一这一处做断言。

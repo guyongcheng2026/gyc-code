@@ -307,8 +307,9 @@ export const CodeModeTool = Tool.define(
               output: "Execution cancelled.",
             } satisfies Tool.ExecuteResult<Metadata>
           }
-          const hints = (result.error.suggestions ?? []).filter((hint) => !result.error.message.includes(hint))
-          return yield* Effect.fail(new Error(withLogs([result.error.message, ...hints].join("\n"))))
+          const failed = result as unknown as { ok: false; error: { suggestions?: string[]; message: string } }
+          const hints = (failed.error.suggestions ?? []).filter((hint) => !failed.error.message.includes(hint))
+          return yield* Effect.fail(new Error(withLogs([failed.error.message, ...hints].join("\n"))))
         }
 
         // The interpreter validates returned values as plain JSON, so stringify cannot throw;

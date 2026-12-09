@@ -166,21 +166,22 @@ const layer = Layer.effect(
                 delete servers[name]
                 continue
               }
+              const enabled = item as { command: string[]; extensions?: string[]; env?: { [x: string]: string }; initialization?: { [x: string]: unknown } }
               servers[name] = {
                 ...existing,
                 id: name,
                 root: existing?.root ?? (async (_file, ctx) => ctx.directory),
-                extensions: item.extensions ?? existing?.extensions ?? [],
+                extensions: enabled.extensions ?? existing?.extensions ?? [],
                 spawn: async (root) => {
-                  const bin = item.command[0]
+                  const bin = enabled.command[0]
                   // 配置缺 command 时在启动点明确报错，而不是把 undefined 递给 spawn
                   if (!bin) throw new Error(`LSP server ${name} has no command`)
                   return {
-                    process: lspspawn(bin, item.command.slice(1), {
+                    process: lspspawn(bin, enabled.command.slice(1), {
                       cwd: root,
-                      env: { ...process.env, ...item.env },
+                      env: { ...process.env, ...enabled.env },
                     }),
-                    initialization: item.initialization,
+                    initialization: enabled.initialization,
                   }
                 },
               }

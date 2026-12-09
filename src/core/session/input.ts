@@ -51,14 +51,14 @@ export const admit = Effect.fn("SessionInput.admit")(function* (
   const existing = yield* find(db, input.id)
   if (existing !== undefined) return existing
   const timestamp = yield* DateTime.now
-  return yield* events
-    .publish(SessionEvent.PromptAdmitted, {
+    return yield* events
+    .publish(SessionEvent.PromptAdmitted as any, {
       messageID: input.id,
       sessionID: input.sessionID,
       timestamp,
       prompt: input.prompt,
       delivery: input.delivery,
-    })
+    } as any)
     .pipe(
       Effect.flatMap((event) =>
         event.durable === undefined
@@ -222,13 +222,13 @@ const publish = Effect.fn("SessionInput.publish")(function* (
   for (const row of rows) {
     const id = SessionMessage.ID.make(row.id)
     yield* events
-      .publish(SessionEvent.Prompted, {
+      .publish(SessionEvent.Prompted as any, {
         sessionID,
         timestamp: DateTime.makeUnsafe(row.time_created),
         messageID: id,
         prompt: decodePrompt(row.prompt),
         delivery: row.delivery,
-      })
+      } as any)
       .pipe(
         Effect.catchDefect((defect) =>
           defect instanceof LifecycleConflict

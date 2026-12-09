@@ -76,25 +76,28 @@ describe("拒绝时的模型可见回灌（R-1 与 P2-6 同类缺陷：模型必
     const result = verdict("rm -rf /", "bypassPermissions")
     expect(result.run).toBe(false)
     if (result.run) throw new Error("unreachable")
-    expect(result.kind).toBe("shell_blocked")
-    expect(result.text).toContain('<tool_error kind="shell_blocked" tool="bash">')
-    expect(result.text).toContain("rmRfRoot")
-    expect(result.text).toContain("bypassPermissions")
-    expect(result.text).toContain("本轮未执行任何操作")
+    const failed = result as { readonly run: false; readonly kind: "shell_blocked" | "shell_dangerous"; readonly text: string }
+    expect(failed.kind).toBe("shell_blocked")
+    expect(failed.text).toContain('<tool_error kind="shell_blocked" tool="bash">')
+    expect(failed.text).toContain("rmRfRoot")
+    expect(failed.text).toContain("bypassPermissions")
+    expect(failed.text).toContain("本轮未执行任何操作")
   })
 
   it("dangerous 未放行时提示模型改用 allowDangerous 重试", () => {
     const result = verdict("sudo apt install x", "default")
     if (result.run) throw new Error("unreachable")
-    expect(result.kind).toBe("shell_dangerous")
-    expect(result.text).toContain("allowDangerous")
-    expect(result.text).toContain("本轮未执行任何操作")
+    const failed2 = result as { readonly run: false; readonly kind: "shell_blocked" | "shell_dangerous"; readonly text: string }
+    expect(failed2.kind).toBe("shell_dangerous")
+    expect(failed2.text).toContain("allowDangerous")
+    expect(failed2.text).toContain("本轮未执行任何操作")
   })
 
   it("plan 模式的拒绝文案说明当前处于只读计划模式", () => {
     const result = verdict("sudo rm x", "plan", true)
     if (result.run) throw new Error("unreachable")
-    expect(result.text).toContain("plan")
-    expect(result.text).toContain("本轮未执行任何操作")
+    const failed3 = result as { readonly run: false; readonly kind: "shell_blocked" | "shell_dangerous"; readonly text: string }
+    expect(failed3.text).toContain("plan")
+    expect(failed3.text).toContain("本轮未执行任何操作")
   })
 })

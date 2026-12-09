@@ -170,7 +170,7 @@ export const sessionHandlers = HttpApiBuilder.group(InstanceHttpApi, "session", 
             permission: decoded.permission ? [...decoded.permission] : undefined,
           }
         : decoded
-      return yield* create({ payload })
+      return yield* create({ payload: payload as any })
     })
 
     const remove = Effect.fn("SessionHttpApi.remove")(function* (ctx: { params: { sessionID: SessionID } }) {

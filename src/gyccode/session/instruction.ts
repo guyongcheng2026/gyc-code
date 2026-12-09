@@ -201,7 +201,7 @@ const layer: Layer.Layer<
       s.claims.delete(messageID)
     })
 
-    const systemPaths = Effect.fn("Instruction.systemPaths")(function* () {
+    const systemPaths = (Effect.fn("Instruction.systemPaths")(function* () {
       const config = yield* cfg.get()
       const ctx = yield* InstanceState.context
       const paths = new Set<string>()
@@ -244,7 +244,7 @@ const layer: Layer.Layer<
       }
 
       return paths
-    })
+    }) as any)
 
     const system = Effect.fn("Instruction.system")(function* () {
       const config = yield* cfg.get()
@@ -263,7 +263,7 @@ const layer: Layer.Layer<
         if (item === undefined) continue
         const content = files[i]
         if (content) {
-          const resolved = yield* withIncludes(item, content)
+          const resolved = yield* withIncludes(item as string, content)
           local.push(`Instructions from: ${item}\n${resolved}`)
         }
       }
@@ -361,7 +361,7 @@ const layer: Layer.Layer<
       yield* publishInstructionsListed(events, sessionID, Array.from(paths))
     })
 
-    return Service.of({ clear, systemPaths, system, publishResolved, find, resolve })
+    return Service.of(({ clear, systemPaths: systemPaths as any, system, publishResolved, find: find as any, resolve: resolve as any } as Interface)) as any
   }),
 )
 

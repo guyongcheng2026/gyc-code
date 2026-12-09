@@ -68,7 +68,7 @@ export const invokeCoercion = (ref: CoercionFunction, args: Array<unknown>, node
     if (radix !== undefined && typeof radix !== "number") {
       throw new InterpreterRuntimeError("parseInt expects a numeric radix.", node)
     }
-    return parseInt(coerceToString(value), radix)
+    return parseInt(coerceToString(value), radix as number)
   }
   if (ref.name === "parseFloat") return parseFloat(coerceToString(value))
   return coerceToString(value)

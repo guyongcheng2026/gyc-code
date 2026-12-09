@@ -162,7 +162,7 @@ export namespace PluginLoader {
 
     report?.start?.(candidate, retry)
 
-    const resolved = await resolve(plan, kind)
+    const resolved = (await resolve(plan, kind)) as { ok: boolean; stage?: string; value?: any; error?: unknown }
     if (!resolved.ok) {
       if (resolved.stage === "missing") {
         // Missing entrypoints are handled separately so callers can still inspect package metadata,
@@ -174,11 +174,11 @@ export namespace PluginLoader {
         report?.missing?.(candidate, retry, resolved.value.message, resolved.value)
         return { retry: false }
       }
-      report?.error?.(candidate, retry, resolved.stage, resolved.error)
-      return { retry: filePlugin && isRetryableResolveError(resolved.stage, resolved.error) }
+      report?.error?.(candidate, retry, resolved.stage as "compatibility" | "install" | "entry" | "load", resolved.error)
+      return { retry: filePlugin && isRetryableResolveError(resolved.stage as "install" | "entry" | "compatibility", resolved.error) }
     }
 
-    const loaded = await load(resolved.value)
+    const loaded = (await load(resolved.value)) as { ok: boolean; value?: any; error?: unknown }
     if (!loaded.ok) {
       report?.error?.(candidate, retry, "load", loaded.error, resolved.value)
       return { retry: false }

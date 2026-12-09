@@ -33,20 +33,18 @@ import { Authorization } from "./middleware/authorization"
 import { SchemaErrorMiddleware } from "./middleware/schema-error"
 
 const EventSchema = Schema.Union([
-  ...EventManifest.Latest.values()
-    .map((definition) =>
+  ...Array.from(EventManifest.Latest.values()).map((definition) =>
       Schema.Struct({
         id: EventV2.ID,
         type: Schema.Literal(definition.type),
         properties: definition.data,
       }).annotate({ identifier: `Event.${definition.type}` }),
-    )
-    .toArray(),
+    ),
   InstanceDisposed,
 ]).annotate({ identifier: "Event" })
 
 export const ServerApi = makeApi({
-  definitions: EventManifest.Latest.values().toArray(),
+  definitions: Array.from(EventManifest.Latest.values()),
   locationMiddleware: LocationMiddleware,
   sessionLocationMiddleware: SessionLocationMiddleware,
 })
@@ -85,7 +83,7 @@ export const GycCodeHttpApi = HttpApi.make("gyccode")
   .annotate(HttpApi.AdditionalSchemas, [
     EventSchema,
     Question.Replied,
-    Question.Rejected,
+    Question.Rejected as any,
     Credential.Value,
     Integration.Inputs,
     Integration.Method,

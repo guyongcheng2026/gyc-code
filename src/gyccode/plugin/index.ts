@@ -168,7 +168,6 @@ const layer = Layer.effect(
           get serverUrl(): URL {
             return getActiveUrl() ?? new URL("http://localhost:4096")
           },
-          // @ts-expect-error
           $: typeof Bun === "undefined" ? undefined : Bun.$,
         }
 

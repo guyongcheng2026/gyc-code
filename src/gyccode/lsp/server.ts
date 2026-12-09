@@ -273,7 +273,7 @@ export const Oxlint: Info = {
       const proc = spawn(lintBin, ["--help"])
       await proc.exited
       if (proc.stdout) {
-        const help = await text(proc.stdout)
+        const help = await text(proc.stdout as unknown as NodeJS.ReadableStream)
         if (help.includes("--lsp")) {
           return {
             process: spawn(lintBin, ["--lsp"], {

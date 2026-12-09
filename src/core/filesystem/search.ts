@@ -220,19 +220,19 @@ export const fffLayer = Layer.effect(
               match: item,
             })),
             input.pattern,
-          ).map((ranked) => ranked.item.match)
+          ).map((ranked) => (ranked.item as unknown as { match: any }).match)
         }),
       find: (input) =>
         Effect.sync(() => {
           const options = { pageIndex: 0, pageSize: input.limit ?? 50 }
-          const items = (() => {
-            if (input.type === "file") {
+          const items: { path: string; type: string; score: number }[] = (() => {
+            if ((input as { type: string }).type === "file") {
               const found = result.value.fileSearch(input.query.trim(), options)
               if (!found.ok) throw found.error
               return found.value.items.map((item, index) => ({
                 path: item.relativePath,
                 type: "file" as const,
-                score: found.value.scores[index]?.total ?? 0,
+                score: Number(found.value.scores[index]?.total ?? 0),
               }))
             }
             if (input.type === "directory") {
@@ -241,7 +241,7 @@ export const fffLayer = Layer.effect(
               return found.value.items.map((item, index) => ({
                 path: item.relativePath,
                 type: "directory" as const,
-                score: found.value.scores[index]?.total ?? 0,
+                score: Number(found.value.scores[index]?.total ?? 0),
               }))
             }
             const found = result.value.mixedSearch(input.query.trim(), options)
@@ -249,7 +249,7 @@ export const fffLayer = Layer.effect(
             return found.value.items.map((item, index) => ({
               path: item.item.relativePath,
               type: item.type,
-              score: found.value.scores[index]?.total ?? 0,
+              score: Number(found.value.scores[index]?.total ?? 0),
             }))
           })()
           return rankPaths(items, input.query, (item) => item.score)
@@ -257,7 +257,7 @@ export const fffLayer = Layer.effect(
               const relative = ranked.item.path.replaceAll("\\", "/").replace(/\/$/, "")
               return Entry.make({
                 path: RelativePath.make(relative + (ranked.item.type === "directory" ? path.sep : "")),
-                type: ranked.item.type,
+                type: ranked.item.type as "file" | "directory",
               })
             })
         }),

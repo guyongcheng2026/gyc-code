@@ -719,7 +719,7 @@ const layer = Layer.effect(
 
         yield* session.setWorkspace({ sessionID: input.sessionID, workspaceID: input.workspaceID })
       })
-    })
+    }) as unknown as (input: SessionWarpInput) => Effect.Effect<void, SessionWarpError, never>
 
     const list = Effect.fn("Workspace.list")(function* (project: Project.Info) {
       return (yield* db

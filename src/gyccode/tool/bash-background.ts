@@ -71,7 +71,7 @@ Background commands are not bound by the bash tool's timeout, so a long-running 
             const text = result.ok
               ? `已请求终止 shell_id=${id}。`
               : `bash_background kill 失败：${
-                  result.reason === "unknown"
+                  (result as { ok: false; reason: "unknown" | "finished" }).reason === "unknown"
                     ? `找不到 shell_id=${id}（可能已因会话结束或超出保留上限被回收）。`
                     : `shell_id=${id} 已经结束，无需终止。`
                 }`

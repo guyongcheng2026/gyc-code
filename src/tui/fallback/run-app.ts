@@ -76,7 +76,6 @@ export async function runFallbackApp(options: RunFallbackAppOptions = {}): Promi
 			createComponent(FallbackApp, {
 				onExit: finish,
 				chat,
-				backend,
 				onReady: (api) => {
 					appApi = api
 				},

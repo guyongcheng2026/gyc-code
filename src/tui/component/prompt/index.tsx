@@ -264,7 +264,7 @@ export function Prompt(props: PromptProps) {
       setTimeout(() => {
         // setTimeout is a workaround and needs to be addressed properly
         if (!input || input.isDestroyed) return
-        input.getLayoutNode().markDirty()
+        ;(input.getLayout() as any).markDirty()
         input.gotoBufferEnd()
         renderer.requestRender()
       }, 0)
@@ -478,8 +478,9 @@ title: "打开编辑器",
           const text = store.prompt.parts
             .filter((p) => p.type === "text")
             .reduce((acc, p) => {
-              if (!p.source) return acc
-              return acc.replace(p.source.text.value, p.text)
+              if (!p.source || !("text" in p.source)) return acc
+              const textPart = p as { text: string; source: { text: { value: string } } }
+              return acc.replace(textPart.source.text.value, textPart.text)
             }, store.prompt.input)
 
           const nonTextParts = store.prompt.parts.filter((p) => p.type !== "text")
@@ -1164,7 +1165,7 @@ title: "打开编辑器",
           agent: agent.name,
           model: `${selectedModel.providerID}/${selectedModel.modelID}`,
           variant,
-          parts: nonTextParts.filter((x) => x.type === "file"),
+          parts: nonTextParts.filter((x) => x.type === "file") as any,
         }),
         "tui.prompt",
       )
@@ -1298,7 +1299,7 @@ title: "打开编辑器",
 
     setTimeout(() => {
       if (!input || input.isDestroyed) return
-      input.getLayoutNode().markDirty()
+      ;(input.getLayout() as any).markDirty()
       renderer.requestRender()
     }, 0)
   }

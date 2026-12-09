@@ -538,7 +538,7 @@ const layer = Layer.effect(
       step: number,
     ) => Effect.Effect<{ readonly needsContinuation: boolean; readonly step: number }, RunError>
 
-    const runAfterOverflowCompaction: RunTurn = Effect.fnUntraced(function* (sessionID, promotion, step) {
+    const runAfterOverflowCompaction: RunTurn = (Effect.fnUntraced(function* (sessionID, promotion, step) {
       return yield* runTurnAttempt(sessionID, promotion, step).pipe(
         Effect.catchDefect(
           Effect.fnUntraced(function* (defect) {
@@ -550,9 +550,9 @@ const layer = Layer.effect(
           }),
         ),
       )
-    })
+    }) as any)
 
-    const runTurn: RunTurn = Effect.fnUntraced(function* (sessionID, promotion, step) {
+    const runTurn: RunTurn = (Effect.fnUntraced(function* (sessionID, promotion, step) {
       return yield* runTurnAttempt(sessionID, promotion, step, compaction.compactAfterOverflow).pipe(
         Effect.catchDefect(
           Effect.fnUntraced(function* (defect) {
@@ -564,7 +564,7 @@ const layer = Layer.effect(
           }),
         ),
       )
-    })
+    }) as any)
 
     const run = Effect.fn("SessionRunner.run")(function* (input: {
       readonly sessionID: SessionSchema.ID

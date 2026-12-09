@@ -101,7 +101,7 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | Path.Path | HttpClient
       }
       // 远端 index 可能重复声明同名技能：先按名字去重，避免同一目录被并发的下载/rename 互相破坏
       const seenNames = new Set<string>()
-      const list = data.skills.filter((skill) => {
+      const list = (data.skills as { name: string; version?: string; files: string[] }[]).filter((skill) => {
         if (!skill.files.includes("SKILL.md")) return false
         if (!isSafeSegment(skill.name) || !skill.files.every((file) => isSafeRelativePath(file))) return false
         if (seenNames.has(skill.name)) return false

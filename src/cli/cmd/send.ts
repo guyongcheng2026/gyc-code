@@ -26,7 +26,8 @@ async function readStdin(): Promise<string> {
   if (process.stdin.isTTY) return ""
   try {
     const chunks: string[] = []
-    for await (const chunk of process.stdin) chunks.push(String(chunk))
+    for await (const chunk of process.stdin as unknown as AsyncIterable<Buffer>)
+      chunks.push(String(chunk))
     return chunks.join("")
   } catch (cause) {
     throw new Error(`读取标准输入失败: ${String(cause)}`)

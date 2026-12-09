@@ -79,7 +79,7 @@ export function createPlugTask(input: PlugInput, dep: PlugDeps = defaultPlugDeps
     if (!target.ok) {
       install.stop("安装失败")
       dep.log.error(`Could not install "${mod}"`)
-      const hit = cause(target.error) ?? target.error
+      const hit = cause((target as { error: unknown }).error) ?? (target as { error: unknown }).error
       if (hit instanceof Process.RunFailedError) {
         const lines = hit.stderr
           .toString()
@@ -103,12 +103,12 @@ export function createPlugTask(input: PlugInput, dep: PlugDeps = defaultPlugDeps
 
     const inspect = dep.spinner()
     inspect.start("正在读取插件清单...")
-    const manifest = await readPluginManifest(target.target)
+    const manifest = (await readPluginManifest(target.target)) as { ok: boolean; code?: string; file?: string; error?: unknown; targets?: { kind: string }[] }
     if (!manifest.ok) {
       if (manifest.code === "manifest_read_failed") {
         inspect.stop("清单读取失败")
         dep.log.error(`已安装 "${mod}"，但无法读取 ${manifest.file}`)
-        dep.log.error(errorMessage(cause(manifest.error) ?? manifest.error))
+        dep.log.error(errorMessage(cause(manifest.error ?? undefined) ?? manifest.error))
         return false
       }
 
@@ -131,10 +131,10 @@ export function createPlugTask(input: PlugInput, dep: PlugDeps = defaultPlugDeps
 
     const patch = dep.spinner()
     patch.start("正在更新插件配置...")
-    const out = await patchPluginConfig(
+    const out = (await patchPluginConfig(
       {
         spec: mod,
-        targets: manifest.targets,
+        targets: manifest.targets as any,
         force,
         global,
         vcs: ctx.vcs,
@@ -143,7 +143,7 @@ export function createPlugTask(input: PlugInput, dep: PlugDeps = defaultPlugDeps
         config: dep.global,
       },
       dep,
-    )
+    )) as { ok: boolean; dir: string; code?: string; kind?: string; file?: string; parse?: string; line?: number; col?: number; error?: unknown; items?: any[] }
     if (!out.ok) {
       if (out.code === "invalid_json") {
         patch.stop(`更新 ${out.kind} 配置失败`)
@@ -153,7 +153,7 @@ export function createPlugTask(input: PlugInput, dep: PlugDeps = defaultPlugDeps
       }
 
       patch.stop("更新插件配置失败")
-      dep.log.error(errorMessage(out.error))
+      dep.log.error(errorMessage(out.error as unknown))
       return false
     }
     patch.stop("插件配置已更新")

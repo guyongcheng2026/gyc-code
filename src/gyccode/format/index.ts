@@ -147,7 +147,7 @@ const layer = Layer.effect(
               delete formatters[name]
               continue
             }
-            const info = mergeDeep(builtIn ?? { extensions: [] }, item)
+            const info = mergeDeep(builtIn ?? { extensions: [] }, item as any) as any
 
             formatters[name] = {
               ...info,

@@ -40,8 +40,7 @@ export const AgentAttachment = Schema.Struct({
   source: Source.pipe(optional),
 }).annotate({ identifier: "Prompt.AgentAttachment" })
 
-export interface Prompt extends Schema.Schema.Type<typeof Prompt> {}
-export const Prompt = Schema.Struct({
+const PromptBase = Schema.Struct({
   text: Schema.String,
   files: Schema.Array(FileAttachment).pipe(optional),
   agents: Schema.Array(AgentAttachment).pipe(optional),
@@ -50,7 +49,7 @@ export const Prompt = Schema.Struct({
   .pipe(
     statics((schema) => ({
       equivalence: Schema.toEquivalence(schema),
-      fromUserMessage: (input: Pick<Prompt, "text" | "files" | "agents">) =>
+      fromUserMessage: (input: { text: string; files?: readonly FileAttachment[]; agents?: readonly AgentAttachment[] }) =>
         schema.make({
           text: input.text,
           ...(input.files === undefined ? {} : { files: input.files }),
@@ -58,3 +57,5 @@ export const Prompt = Schema.Struct({
         }),
     })),
   )
+export type Prompt = Schema.Schema.Type<typeof PromptBase>
+export const Prompt = PromptBase

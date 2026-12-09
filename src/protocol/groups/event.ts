@@ -49,7 +49,7 @@ const make = <const Definitions extends ReadonlyArray<Definition>>(definitions: 
 export const makeEventGroup = <const Definitions extends ReadonlyArray<Definition>>(definitions: Definitions) =>
   make(definitions).group
 
-const event = make(EventManifest.ServerDefinitions)
+const event = make(EventManifest.ServerDefinitions as ReadonlyArray<Definition>)
 export const EventGroup = event.group
 export const GycCodeEvent = event.schema
 export type GycCodeEvent = typeof GycCodeEvent.Type

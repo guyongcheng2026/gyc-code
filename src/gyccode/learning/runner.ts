@@ -187,12 +187,12 @@ export function runReview(options: RunReviewOptions): Effect.Effect<ReviewResult
         else wroteFiles.push(action.name)
         continue
       }
-      rejected.push({ name: action.name, reason: outcome.reason })
+      rejected.push({ name: action.name, reason: (outcome as { ok: false; reason: string }).reason })
       yield* Effect.logWarning("learning/review 动作被拒绝，继续处理其余动作", {
         action: action.action,
         name: action.name,
-        reason: outcome.reason,
-        detail: outcome.message,
+        reason: (outcome as { ok: false; reason: string }).reason,
+        detail: (outcome as { ok: false; message: string }).message,
       })
     }
 

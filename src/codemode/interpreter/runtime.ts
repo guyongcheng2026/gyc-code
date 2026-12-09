@@ -1545,7 +1545,7 @@ class Interpreter<R> {
     }
     const flags = flagsArg ?? (first instanceof SandboxRegExp ? first.regex.flags : "")
     try {
-      return new SandboxRegExp(pattern, flags)
+      return new SandboxRegExp(pattern, flags as string)
     } catch (error) {
       // Say which part was rejected and how to fix it, instead of passing the engine
       // message through bare. A flags failure names the flags; a pattern failure gets the
@@ -3477,5 +3477,5 @@ const boundOutput = (result: Result, maxOutputBytes: number): Result => {
   const logsPart = kept.length > 0 ? { logs: kept } : {}
   return result.ok
     ? { ok: true, value, ...logsPart, truncated: true, toolCalls: result.toolCalls }
-    : { ok: false, error: result.error, ...logsPart, truncated: true, toolCalls: result.toolCalls }
+    : { ok: false, error: (result as Extract<Result, { readonly ok: false }>).error, ...logsPart, truncated: true, toolCalls: result.toolCalls }
 }

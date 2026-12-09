@@ -1,5 +1,6 @@
 import path from "path"
 import { pathToFileURL, fileURLToPath } from "url"
+import { Readable } from "node:stream"
 import { createMessageConnection, StreamMessageReader, StreamMessageWriter } from "vscode-jsonrpc/node"
 import type { Diagnostic as VSCodeDiagnostic } from "vscode-languageserver-types"
 import { Process } from "@/util/process"
@@ -130,8 +131,8 @@ export async function create(input: {
   const instance = input.instance
 
   const connection = createMessageConnection(
-    new StreamMessageReader(input.server.process.stdout),
-    new StreamMessageWriter(input.server.process.stdin),
+    new StreamMessageReader((input.server.process.stdout!) as any),
+    new StreamMessageWriter((input.server.process.stdin!) as any),
   )
   input.server.process.stderr?.resume()
   // --- Connection state ---
@@ -317,8 +318,9 @@ export async function create(input: {
     }
     for (const [uri, related] of Object.entries(report.relatedDocuments ?? {})) {
       const relatedPath = getFilePath(uri)
-      if (!relatedPath || !Array.isArray(related.items)) continue
-      push(relatedPath, related.items)
+      const relatedItem = related as { items?: string[] } | undefined
+      if (!relatedPath || !Array.isArray(relatedItem?.items)) continue
+      push(relatedPath, relatedItem.items as any)
       handled = true
       matched = matched || relatedPath === filePath
     }

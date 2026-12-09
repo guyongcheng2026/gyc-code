@@ -48,11 +48,11 @@ const layer = Layer.effect(
         return row ? fromRow(row) : undefined
       }),
       context: Effect.fn("SessionStore.context")(function* (sessionID) {
-        return yield* SessionHistory.load(db, sessionID)
-      }),
+        return yield* SessionHistory.load(db, sessionID) as any
+      }) as any,
       runnerContext: Effect.fn("SessionStore.runnerContext")(function* (sessionID, baselineSeq) {
-        return yield* SessionHistory.loadForRunner(db, sessionID, baselineSeq)
-      }),
+        return yield* SessionHistory.loadForRunner(db, sessionID, baselineSeq) as any
+      }) as any,
       message: Effect.fn("SessionStore.message")(function* (messageID) {
         const row = yield* db
           .select()
@@ -63,10 +63,10 @@ const layer = Layer.effect(
         return row
           ? {
               sessionID: SessionSchema.ID.make(row.session_id),
-              message: yield* decodeMessage({ ...row.data, id: row.id, type: row.type }).pipe(Effect.orDie),
+              message: (yield* decodeMessage({ ...row.data, id: row.id, type: row.type }).pipe(Effect.orDie)) as any,
             }
           : undefined
-      }),
+      }) as any,
       costStats: Effect.fn("SessionStore.costStats")(function* () {
         // 2026-09-30（每任务成本 P0）：applyUsage 现已把子代理用量逐级上卷到祖先
         // （projector.ts rollupUsage），因此父会话的 cost 已包含整棵子树。若这里

@@ -271,8 +271,6 @@ export async function DigitalOceanAuthPlugin(input: PluginInput): Promise<Hooks>
                 // 保存更新后的元数据失败会导致下次重新拉取，必须留痕
                 logError("plugin.digitalocean", new Error("保存 auth 元数据失败"))
               })
-          } else if (result.status === 401 || result.status === 403) {
-          } else if (result.status !== 0) {
           }
         }
 

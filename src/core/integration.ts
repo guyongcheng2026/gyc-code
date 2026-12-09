@@ -297,7 +297,7 @@ export const locationLayer = Layer.effect(
         }))
         .toReversed()
       const env = (entry?.methods ?? [])
-        .filter((method) => method.type === "env")
+        .filter((method): method is { type: "env"; names: string[] } => method.type === "env")
         .flatMap((method) => method.names.filter((name) => process.env[name]))
         .map((name) => ({ type: "env" as const, name }))
       return [...credentials, ...env]

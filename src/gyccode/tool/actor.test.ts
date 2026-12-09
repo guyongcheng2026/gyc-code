@@ -105,19 +105,19 @@ describe("actor shell 脚本解析", () => {
   test("未知动词给出近似建议", () => {
     const result = parseActorScript('actor rn general "d" "p"')
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.error).toContain("did you mean: run?")
+    if (!result.ok) expect((result as { error: string }).error).toContain("did you mean: run?")
   })
 
   test("send 明确不支持", () => {
     const result = parseActorScript('actor send ses_1 "hello"')
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.error).toContain("not supported")
+    if (!result.ok) expect((result as { error: string }).error).toContain("not supported")
   })
 
   test("--output-schema 明确不支持", () => {
     const result = parseActorScript('actor run general "d" "p" --output-schema {}')
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.error).toContain("output-schema")
+    if (!result.ok) expect((result as { error: string }).error).toContain("output-schema")
   })
 
   test("非 actor 开头拒绝", () => {
@@ -131,6 +131,6 @@ describe("actor shell 脚本解析", () => {
   test("参数数量错误给出期望形式", () => {
     const result = parseActorScript('actor run general "only two"')
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.error).toContain("arity mismatch")
+    if (!result.ok) expect((result as { error: string }).error).toContain("arity mismatch")
   })
 })

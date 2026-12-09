@@ -191,7 +191,7 @@ export const cleanup = (fs: FSUtil.Interface, directory: string): Effect.Effect<
       // 后面的 .pipe 会在 undefined 上调用而抛 TypeError（实测踩到）。
       const info = yield* fs.stat(file).pipe(Effect.orElseSucceed(() => undefined))
       if (info === undefined) continue
-      const modified = Option.map(info.mtime, (date) => date.getTime()).pipe(Option.getOrElse(() => 0))
+      const modified = Option.map(info.mtime, (date) => (date as Date).getTime()).pipe(Option.getOrElse(() => 0))
       // mtime 未知（0）时保留，绝不误删——只有确认「有 mtime 且早于截止」才删
       if (modified > 0 && modified < cutoff) yield* fs.remove(file).pipe(Effect.catch(() => Effect.void))
     }

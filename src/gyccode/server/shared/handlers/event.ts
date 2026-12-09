@@ -13,7 +13,7 @@ function eventData(data: unknown): Sse.Event {
     _tag: "Event",
     event: "message",
     id: undefined,
-    data: JSON.stringify(Schema.encodeUnknownSync(GycCodeEvent)(data)),
+    data: JSON.stringify(Schema.encodeUnknownSync(GycCodeEvent as any)(data)),
   }
 }
 

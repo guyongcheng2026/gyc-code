@@ -975,14 +975,15 @@ export const ShellTool = Tool.define(
                 allowDangerous: params.allowDangerous,
               })
               if (!safety.run) {
+                const safetyFailed = safety as { readonly run: false; readonly kind: "shell_blocked" | "shell_dangerous"; readonly text: string }
                 return {
-                  title: `bash: ${safety.kind === "shell_blocked" ? "命令被安全策略硬拒绝" : "危险命令需显式放行"}`,
+                  title: `bash: ${safetyFailed.kind === "shell_blocked" ? "命令被安全策略硬拒绝" : "危险命令需显式放行"}`,
                   metadata: {
-                    output: safety.text,
+                    output: safetyFailed.text,
                     exit: null,
                     truncated: false,
                   },
-                  output: safety.text,
+                  output: safetyFailed.text,
                 }
               }
 

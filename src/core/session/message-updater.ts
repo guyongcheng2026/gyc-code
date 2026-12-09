@@ -98,8 +98,8 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
       if (assistant) yield* adapter.updateAssistant(produce(assistant, recipe))
     })
 
-  return Effect.gen(function* () {
-    yield* SessionEvent.All.match(event, {
+    return Effect.gen(function* () {
+    yield* (SessionEvent.All as any).match(event, {
       "session.next.agent.switched": (event) => {
         return adapter.appendMessage(
           SessionMessage.AgentSwitched.make({

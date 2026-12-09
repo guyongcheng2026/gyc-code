@@ -47,7 +47,7 @@ describe("safeQuery", () => {
       safeQuery("c", Promise.reject(new Error("y"))),
       safeQuery("d", Promise.resolve(4)),
     ])
-    expect(results).toEqual([undefined, 2, undefined, 4])
+    expect(results as Array<number | undefined>).toEqual([undefined, 2, undefined, 4])
   })
 
   it("返回的 promise 一定 resolve，绝不 reject", async () => {

@@ -228,7 +228,7 @@ const lowerUserMessage = Effect.fn("OpenAIChat.lowerUserMessage")(function* (mes
     return yield* ProviderShared.unsupportedContent("OpenAI Chat", "user", ["text", "media"])
   }
   if (content.every((part) => part.type === "text"))
-    return { role: "user" as const, content: content.map((part) => part.text).join("") }
+    return { role: "user" as const, content: content.map((part) => (part as { text: string }).text).join("") }
   return { role: "user" as const, content }
 })
 
@@ -276,9 +276,9 @@ const lowerToolMessages = Effect.fn("OpenAIChat.lowerToolMessages")(function* (m
       continue
     }
     const content: ReadonlyArray<ToolContent> = part.result.value
-    const text = content.filter((item) => item.type === "text").map((item) => item.text)
+    const text = content.filter((item) => item.type === "text").map((item) => (item as { text: string }).text)
     messages.push({ role: "tool", tool_call_id: part.id, content: text.join("\n") })
-    const files = content.filter((item) => item.type === "file")
+    const files = content.filter((item) => item.type === "file") as { mime: string; uri: string; name?: string }[]
     images.push(
       ...(yield* Effect.forEach(files, (item) =>
         lowerMedia({ type: "media", mediaType: item.mime, data: item.uri, filename: item.name }),
@@ -343,7 +343,7 @@ const lowerOptions = Effect.fn("OpenAIChat.lowerOptions")(function* (request: LL
   }
 })
 
-const fromRequest = Effect.fn("OpenAIChat.fromRequest")(function* (request: LLMRequest) {
+const fromRequest = (Effect.fn("OpenAIChat.fromRequest")(function* (request: LLMRequest) {
   // `fromRequest` returns the provider body only. Endpoint, auth, framing,
   // validation, and HTTP execution are composed by `Route.make`.
   const generation = request.generation
@@ -372,7 +372,7 @@ const fromRequest = Effect.fn("OpenAIChat.fromRequest")(function* (request: LLMR
     stop: generation?.stop,
     ...(yield* lowerOptions(request)),
   }
-})
+}) as any)
 
 // =============================================================================
 // Stream Parsing
@@ -410,7 +410,7 @@ const mapUsage = (usage: OpenAIChatEvent["usage"]): Usage | undefined => {
   })
 }
 
-const step = (state: ParserState, event: OpenAIChatEvent) =>
+const step = ((state: ParserState, event: OpenAIChatEvent) =>
   Effect.gen(function* () {
     const events: LLMEvent[] = []
     const usage = mapUsage(event.usage) ?? state.usage
@@ -463,7 +463,7 @@ const step = (state: ParserState, event: OpenAIChatEvent) =>
       },
       events,
     ] as const
-  })
+  }) as any)
 
 const finishEvents = (state: ParserState): ReadonlyArray<LLMEvent> => {
   const events: LLMEvent[] = []

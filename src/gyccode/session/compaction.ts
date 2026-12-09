@@ -495,7 +495,7 @@ const layer = Layer.effect(
             part.state.output =
               saved === null || saved === undefined
                 ? `${full.slice(0, TOOL_OUTPUT_MAX_CHARS)}\n\n[输出已截断：此处省略了 ${full.length - TOOL_OUTPUT_MAX_CHARS} 个字符（共 ${full.length}），且原文落盘失败、已不可回查。不要仅凭以上片段断言整个输出的内容。]`
-                : summarizeToolOutput(full, saved, part.tool)
+                : summarizeToolOutput(full, saved as string, part.tool)
           }
           yield* session.updatePart(part)
           changed = true

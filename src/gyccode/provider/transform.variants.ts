@@ -583,7 +583,7 @@ export function reasoningVariants(
   if (options.length === 0) return {}
 
   const effort = options.find((option) => option.type === "effort")
-  if (effort) return effortVariants(target, effort.values)
+  if (effort) return effortVariants(target, (effort as { values: readonly string[] }).values)
 
   const toggle = options.some((option) => option.type === "toggle")
   const budget = options.find((option) => option.type === "budget_tokens")
@@ -591,7 +591,7 @@ export function reasoningVariants(
 
   return nonEmptyVariants({
     ...(toggle ? reasoningToggle(target) : {}),
-    ...budgetVariants(target, budget.min, budget.max),
+    ...budgetVariants(target, (budget as { min?: number; max?: number }).min, (budget as { min?: number; max?: number }).max),
   })
 }
 

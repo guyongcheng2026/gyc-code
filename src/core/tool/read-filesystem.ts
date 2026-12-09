@@ -337,7 +337,7 @@ export const list = Effect.fn("ReadTool.list")(function* (fs: FSUtil.Interface, 
         const target = yield* fs.realPath(absolute).pipe(Effect.catch(() => Effect.void))
         if (!target || !FSUtil.contains(real, target)) return
         const info = yield* fs.stat(target).pipe(Effect.catch(() => Effect.void))
-        const type = info?.type === "Directory" ? "directory" : info?.type === "File" ? "file" : undefined
+        const type = (info as any)?.type === "Directory" ? "directory" : (info as any)?.type === "File" ? "file" : undefined
         if (!type) return
         return FileSystem.Entry.make({
           path: RelativePath.make(item.name + (type === "directory" ? path.sep : "")),

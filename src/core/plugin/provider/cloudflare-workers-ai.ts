@@ -17,7 +17,7 @@ export const CloudflareWorkersAIPlugin = define({
           if (provider.api.type !== "aisdk") return
           if (provider.api.url) return
           const accountId = resolveAccountId(provider.request.body)
-          if (accountId) provider.api.url = workersEndpoint(accountId)
+          if (accountId) provider.api.url = workersEndpoint(accountId as string)
         })
       }),
     )
@@ -32,7 +32,7 @@ export const CloudflareWorkersAIPlugin = define({
         evt.sdk = mod.createOpenAICompatible(
           sdkOptions({
             ...evt.options,
-            baseURL: evt.options.baseURL ?? (accountId ? workersEndpoint(accountId) : undefined),
+            baseURL: evt.options.baseURL ?? (accountId ? workersEndpoint(accountId as string) : undefined),
           }) as unknown as Parameters<typeof mod.createOpenAICompatible>[0],
         )
       }),

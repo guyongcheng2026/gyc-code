@@ -335,7 +335,7 @@ const layer = Layer.effect(
           Effect.orDie,
         )
         return yield* Effect.forEach(direction === "previous" ? rows.toReversed() : rows, decode)
-      }),
+      }) as any,
       message: Effect.fn("V2Session.message")(function* (input) {
         const stored = yield* store.message(input.messageID)
         return stored?.sessionID === input.sessionID ? stored.message : undefined
@@ -435,7 +435,7 @@ const layer = Layer.effect(
             Effect.provideService(EventV2.Service, events),
             Effect.provide(locations.get(session.location)),
           )
-        }),
+        }) as any,
         clear: Effect.fn("V2Session.revert.clear")(function* (sessionID) {
           const session = yield* result.get(sessionID)
           yield* SessionRevert.clear(session).pipe(

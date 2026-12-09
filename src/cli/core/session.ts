@@ -222,7 +222,7 @@ export async function selectSession(
   })
 
   const { createInterface } = await import("node:readline/promises")
-  const rl = createInterface({ input: process.stdin, output: process.stdout })
+  const rl = createInterface({ input: process.stdin as unknown as NodeJS.ReadableStream, output: process.stdout as unknown as NodeJS.WritableStream })
   try {
     const answer = await rl.question("输入编号 (回车取消): ")
     const idx = parseInt(answer.trim(), 10) - 1

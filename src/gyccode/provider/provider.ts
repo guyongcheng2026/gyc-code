@@ -94,7 +94,7 @@ function timeoutFetch(options: Record<string, any>, label?: string) {
     if (options["timeout"] !== undefined && options["timeout"] !== null && options["timeout"] !== false)
       signals.push(AbortSignal.timeout(options["timeout"]))
 
-    const combined = signals.length === 0 ? null : signals.length === 1 ? signals[0] : AbortSignal.any(signals)
+    const combined = signals.length === 0 ? null : signals.length === 1 ? signals[0] : (AbortSignal as any).any(signals)
     if (combined) opts.signal = combined
 
     const res = await fetchFn(input, {
@@ -1482,13 +1482,11 @@ const layer = Layer.effect(
         function mergeProvider(providerID: ProviderV2.ID, provider: Partial<Info>) {
           const existing = providers[providerID]
           if (existing) {
-            // @ts-expect-error
             providers[providerID] = mergeDeep(existing, provider)
             return
           }
           const match = database[providerID]
           if (!match) return
-          // @ts-expect-error
           providers[providerID] = mergeDeep(match, provider)
         }
 
@@ -1662,7 +1660,7 @@ const layer = Layer.effect(
                   : ProviderTransform.variants(parsedModel)
             const merged = mergeDeep(variants, model.variants ?? {})
             parsedModel.variants = mapValues(
-              pickBy(merged, (v) => !v.disabled),
+              pickBy(merged, (v) => !(v as { disabled?: boolean }).disabled),
               (v) => omit(v, ["disabled"]),
             )
             parsed.models[modelID] = parsedModel
@@ -1818,7 +1816,7 @@ const layer = Layer.effect(
             if (configVariants && model.variants) {
               const merged = mergeDeep(model.variants, configVariants)
               model.variants = mapValues(
-                pickBy(merged, (v) => !v.disabled),
+                pickBy(merged, (v) => !(v as { disabled?: boolean }).disabled),
                 (v) => omit(v, ["disabled"]),
               )
             }

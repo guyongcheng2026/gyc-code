@@ -77,11 +77,12 @@ function Install(props: { api: TuiPluginApi }) {
           .install(mod, { global: global() })
           .then((out) => {
             if (!out.ok) {
+              const failed = out as { message: string; missing?: boolean }
               props.api.ui.toast({
                 variant: "error",
-                message: out.message,
+                message: failed.message,
               })
-              if (out.missing) {
+              if (failed.missing) {
                 props.api.ui.toast({
                   variant: "info",
                   message: "请检查 npm 源/认证设置后重试。",

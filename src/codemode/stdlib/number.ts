@@ -60,7 +60,7 @@ export const invokeNumberStatic = (name: string, args: Array<unknown>, node: Ast
       if (radix !== undefined && typeof radix !== "number") {
         throw new InterpreterRuntimeError("Number.parseInt expects a numeric radix.", node)
       }
-      return parseInt(coerceToString(value), radix)
+      return parseInt(coerceToString(value), radix as number)
     }
     case "parseFloat":
       return parseFloat(coerceToString(value))

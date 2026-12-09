@@ -191,7 +191,7 @@ const layer = Layer.effect(
       // 判断会永远判定过期，导致每次调用都回源。
       const stat = yield* fs.stat(filepath).pipe(Effect.catch(() => Effect.succeed(undefined)))
       if (!stat) return false
-      const mtime = Option.getOrElse(stat.mtime, () => new Date(0)).getTime()
+      const mtime = (Option.getOrElse(stat.mtime, () => new Date(0)) as Date).getTime()
       return Date.now() - mtime < Duration.toMillis(ttl)
     })
 
@@ -234,26 +234,29 @@ const layer = Layer.effect(
       return text
     })
 
-    const loadFromDisk = fs.readJson(readPath).pipe(
-      Effect.catch((error) => {
-        // 只有默认缓存路径（非用户自定义的 GYCCODE_MODELS_PATH）在读取失败时才清理半截文件。
-        // 用户自定义清单一律不动，避免静默删除用户配置（与设计注释第 176-180 行保持一致）。
-        if (
-          Flag.GYCCODE_MODELS_PATH === undefined &&
-          readPath === filepath &&
-          error._tag === "FileSystemError" &&
-          error.method === "readJson"
-        ) {
-          return fs.remove(readPath, { force: true }).pipe(Effect.ignore, Effect.as(undefined)) // 清理半截缓存文件，失败不阻塞
-        }
-        return Effect.succeed(undefined)
-      }),
-      Effect.map((v) => {
-        // 磁盘缓存可能是空对象或半截数据，只有非空对象才算有效，否则回退快照
-        if (v === null || typeof v !== "object" || Array.isArray(v) || Object.keys(v).length === 0) return undefined
-        return v as Record<string, Provider>
-      }),
-    )
+    const readDisk = (p: string) =>
+      fs.readJson(p).pipe(
+        Effect.catch((error) => {
+          if (
+            Flag.GYCCODE_MODELS_PATH === undefined &&
+            p === filepath &&
+            error._tag === "FileSystemError" &&
+            error.method === "readJson"
+          ) {
+            return fs.remove(p, { force: true }).pipe(Effect.ignore, Effect.as(undefined))
+          }
+          return Effect.succeed(undefined)
+        }),
+        Effect.map((v) => {
+          if (v === null || typeof v !== "object" || Array.isArray(v) || Object.keys(v).length === 0) return undefined
+          return v as Record<string, Provider>
+        }),
+      )
+    const loadFromDisk = Effect.gen(function* () {
+      let v = yield* readDisk(readPath)
+      if (v === undefined && readPath !== filepath) v = yield* readDisk(filepath)
+      return v
+    })
 
     const loadSnapshot = Effect.gen(function* () {
       if (typeof GYCCODE_MODELS_DEV !== "undefined") return GYCCODE_MODELS_DEV
@@ -334,7 +337,7 @@ const layer = Layer.effect(
     const recentlyFailed = Effect.fnUntraced(function* () {
       const stat = yield* fs.stat(failureMarker).pipe(Effect.catch(() => Effect.succeed(undefined)))
       if (!stat) return false
-      const mtime = Option.getOrElse(stat.mtime, () => new Date(0)).getTime()
+      const mtime = (Option.getOrElse(stat.mtime, () => new Date(0)) as Date).getTime()
       return Date.now() - mtime < backoffMs
     })
 

@@ -41,7 +41,7 @@ describe("provenance 闸门覆盖归档与恢复", () => {
     const result = await store.archive({ name: "hand-written", sessionId: "s", reason: "auto" })
 
     expect(result.ok).toBe(false)
-    expect(result.ok ? undefined : result.reason).toBe("not-writable")
+    expect(result.ok ? undefined : (result as { ok: false; reason: string }).reason).toBe("not-writable")
     expect(await exists(skillDir(root, "hand-written"))).toBe(true)
   })
 
@@ -53,7 +53,7 @@ describe("provenance 闸门覆盖归档与恢复", () => {
     const result = await store.archive({ name: "pinned-skill", sessionId: "s", reason: "auto" })
 
     expect(result.ok).toBe(false)
-    expect(result.ok ? undefined : result.reason).toBe("not-writable")
+    expect(result.ok ? undefined : (result as { ok: false; reason: string }).reason).toBe("not-writable")
     expect(await exists(skillDir(root, "pinned-skill"))).toBe(true)
   })
 
@@ -66,7 +66,7 @@ describe("provenance 闸门覆盖归档与恢复", () => {
     const result = await store.restore({ name: "pinned-restore", sessionId: "s" })
 
     expect(result.ok).toBe(false)
-    expect(result.ok ? undefined : result.reason).toBe("not-writable")
+    expect(result.ok ? undefined : (result as { ok: false; reason: string }).reason).toBe("not-writable")
   })
 
   it("自建且未钉住的技能仍可正常归档与恢复", async () => {

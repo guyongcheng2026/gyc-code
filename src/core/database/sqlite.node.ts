@@ -94,7 +94,7 @@ const make = (options: Config) =>
           statement.setReturnArrays(false)
           return Effect.succeed(
             Stream.fromIterable(
-              statement.iterate(...(params as SQLInputValue[])) as Iterable<Record<string, unknown>>,
+              statement.iterate(...(params as SQLInputValue[])) as unknown as Iterable<Record<string, unknown>>,
             ) as Stream.Stream<Record<string, unknown>, SqlError>,
           )
         } catch (cause) {

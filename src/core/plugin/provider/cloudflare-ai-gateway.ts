@@ -52,7 +52,7 @@ function gatewayConfig(options: Record<string, unknown>): GatewayConfig | undefi
   const apiKey = process.env.CLOUDFLARE_API_TOKEN ?? process.env.CF_AIG_TOKEN ?? stringOption(options, "apiKey")
   if (!accountId || !gatewayId || !apiKey) return undefined
 
-  return { accountId, gatewayId, apiKey }
+  return { accountId: accountId as string, gatewayId: gatewayId as string, apiKey: apiKey as string }
 }
 
 function gatewayMetadata(options: Record<string, unknown>) {

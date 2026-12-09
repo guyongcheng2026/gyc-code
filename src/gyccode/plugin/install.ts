@@ -284,10 +284,11 @@ export async function installPlugin(spec: string, dep: InstallDeps = defaultInst
     }),
   )
   if (!target.ok) {
+    const failed = target as { error: unknown }
     return {
       ok: false,
       code: "install_failed",
-      error: target.error,
+      error: failed.error,
     }
   }
   return {
@@ -308,11 +309,12 @@ export async function readPluginManifest(target: string): Promise<ManifestResult
     }),
   )
   if (!pkg.ok) {
+    const failed = pkg as { error: unknown }
     return {
       ok: false,
       code: "manifest_read_failed",
       file: target,
-      error: pkg.error,
+      error: failed.error,
     }
   }
 
@@ -324,11 +326,12 @@ export async function readPluginManifest(target: string): Promise<ManifestResult
     )
 
   if (!targets.ok) {
+    const failed = targets as { error: unknown }
     return {
       ok: false,
       code: "manifest_read_failed",
       file: pkg.item.pkg,
-      error: targets.error,
+      error: failed.error,
     }
   }
 
@@ -458,10 +461,7 @@ export async function patchPluginConfig(input: PatchInput, dep: PatchDeps = defa
   for (const target of input.targets) {
     const hit = await patchOne(dir, target, input.spec, Boolean(input.force), dep)
     if (!hit.ok) {
-      return {
-        ...hit,
-        dir,
-      }
+      return { ...hit, dir } as PatchResult
     }
     items.push(hit.item)
   }

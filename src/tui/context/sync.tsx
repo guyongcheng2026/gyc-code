@@ -410,7 +410,7 @@ export const {
             "permission",
             event.properties.sessionID,
             produce((draft) => {
-              draft.splice(match.index, 1)
+              ;(draft as PermissionRequest[]).splice(match.index, 1)
             }),
           )
           break
@@ -445,7 +445,7 @@ export const {
             "permission",
             request.sessionID,
             produce((draft) => {
-              draft.splice(match.index, 0, request)
+              ;(draft as any).splice(match.index, 0, request)
             }),
           )
           break
@@ -461,7 +461,7 @@ export const {
             "question",
             event.properties.sessionID,
             produce((draft) => {
-              draft.splice(match.index, 1)
+              ;(draft as any).splice(match.index, 1)
             }),
           )
           break
@@ -483,7 +483,7 @@ export const {
             "question",
             request.sessionID,
             produce((draft) => {
-              draft.splice(match.index, 0, request)
+              ;(draft as QuestionRequest[]).splice(match.index, 0, request)
             }),
           )
           break
@@ -510,7 +510,7 @@ export const {
               setStore(
                 "session",
                 produce((draft) => {
-                  draft.splice(result.index, 1)
+                  ;(draft as any[]).splice(result.index, 1)
                 }),
               )
             }
@@ -543,7 +543,7 @@ export const {
           setStore(
             "session",
             produce((draft) => {
-              draft.splice(result.index, 0, event.properties.info)
+              ;(draft as any[]).splice(result.index, 0, event.properties.info)
             }),
           )
           break
@@ -630,7 +630,7 @@ export const {
             "message",
             event.properties.info.sessionID,
             produce((draft) => {
-              draft.splice(result.index, 0, event.properties.info)
+              ;(draft as any[]).splice(result.index, 0, event.properties.info)
             }),
           )
           const updated = store.message[event.properties.info.sessionID]
@@ -644,7 +644,7 @@ export const {
                 "message",
                 event.properties.info.sessionID,
                 produce((draft) => {
-                  draft.shift()
+                  ;(draft as any[]).shift()
                 }),
               )
               setStore(
@@ -669,7 +669,7 @@ export const {
               "message",
               event.properties.sessionID,
               produce((draft) => {
-                draft.splice(index, 1)
+                ;(draft as any[]).splice(index, 1)
               }),
             )
           }
@@ -695,7 +695,7 @@ export const {
             "part",
             event.properties.part.messageID,
             produce((draft) => {
-              draft.splice(result.index, 0, event.properties.part)
+              ;(draft as any[]).splice(result.index, 0, event.properties.part)
             }),
           )
           break
@@ -734,7 +734,7 @@ export const {
               "part",
               event.properties.messageID,
               produce((draft) => {
-                draft.splice(result.index, 1)
+                ;(draft as any[]).splice(result.index, 1)
               }),
             )
           }

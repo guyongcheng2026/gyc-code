@@ -175,7 +175,7 @@ function planRequest(
     }
 
     if (workspace !== undefined && !envWorkspaceID && !shouldStayOnControlPlane(request, url)) {
-      return yield* planWorkspaceRequest(request, url, workspace)
+      return yield* planWorkspaceRequest(request, url, workspace as Workspace.Info)
     }
 
     return RequestPlan.Local({

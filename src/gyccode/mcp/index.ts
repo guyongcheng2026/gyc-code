@@ -607,9 +607,10 @@ const layer = Layer.effect(
               )
               s.status[name] = result.status
               if (result.mcpClient) {
+                const ok = result as { defs: any; instructions?: any }
                 s.clients[name] = result.mcpClient
-                s.defs[name] = result.defs!
-                if (result.instructions) s.instructions[name] = result.instructions
+                s.defs[name] = ok.defs!
+                if (ok.instructions) s.instructions[name] = ok.instructions
                 // 计数必须带着本次的 attempt 继续，不能归零：归零后「连上→再掉→再连上」
                 // 的循环永远把 attempt 压回 0，maxAttempts:10 这道闸门形同虚设，
                 // 对一个稳定复现崩溃的服务端会无限重连下去。
@@ -868,7 +869,7 @@ const layer = Layer.effect(
               key,
             ).pipe(Effect.map((items) => Object.entries(items ?? {}))),
           { concurrency: "unbounded" },
-        ).pipe(Effect.map((results) => Object.fromEntries<T & { client: string }>(results.flat())))
+        ).pipe(Effect.map((results) => Object.fromEntries<T & { client: string }>(results.flat() as any)))
       })
     }
 

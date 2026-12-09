@@ -225,7 +225,7 @@ export const ReadTool = Tool.define<
           if (item.type !== "symlink") return item.name
 
           const target = yield* fs.stat(path.join(filepath, item.name)).pipe(Effect.catch(() => Effect.void))
-          if (target?.type === "Directory") return item.name + "/"
+          if ((target as { type?: string } | undefined)?.type === "Directory") return item.name + "/"
           return item.name
         }),
         { concurrency: "unbounded" },
@@ -462,7 +462,7 @@ export const ReadTool = Tool.define<
       // 且仅对默认的整文件读取生效：带 offset/limit 的请求命中缓存会拿不到请求区段。
       if (!params.offset && !params.limit) {
         const cachedStat = readCache.getStat(filepath)
-        const statMtime = Option.getOrUndefined(stat.mtime)?.getTime?.()
+        const statMtime = (Option.getOrUndefined(stat.mtime) as Date | undefined)?.getTime?.()
         const statSize = stat.size === undefined ? undefined : Number(stat.size)
         if (
           cachedStat &&

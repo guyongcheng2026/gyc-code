@@ -344,7 +344,7 @@ export const ProvidersLoginCommand = effectCmd({
         return
       }
       const [exit, token] = yield* cliTry("运行认证服务商命令失败： ", () =>
-        Promise.all([proc.exited, text(proc.stdout!)]),
+        Promise.all([proc.exited, text(proc.stdout! as unknown as NodeJS.ReadableStream)]),
       ).pipe(Effect.ensuring(Effect.sync(() => abort.abort())))
       if (exit !== 0) {
         yield* Prompt.log.error("失败")

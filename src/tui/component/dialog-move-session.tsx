@@ -51,7 +51,7 @@ export function DialogMoveSession(props: DialogMoveSessionProps) {
 
   function reopen(initialRemoving?: string) {
     dialog.replace(() => (
-      <DialogMoveSession {...props} initialDirectories={directoryData()} initialRemoving={initialRemoving} />
+      <DialogMoveSession {...props} initialDirectories={(directoryData() as { directory: string; strategy?: string }[])} initialRemoving={initialRemoving} />
     ))
   }
 
@@ -86,7 +86,7 @@ export function DialogMoveSession(props: DialogMoveSessionProps) {
         // An initial load with no data surfaces the inline error view below. A
         // failed refresh intentionally stays quiet and keeps the already-shown
         // list interactive; reopening the dialog retries the load.
-        return info.value
+        return info.value as { directory: string; strategy?: string }[] | undefined
       }
     },
   )
@@ -103,7 +103,7 @@ export function DialogMoveSession(props: DialogMoveSessionProps) {
     const directory = currentDirectory()
     if (!directory) return
     return (
-      directoryData()
+      (directoryData() as { directory: string; strategy?: string }[] | undefined)
         ?.filter((root) => contains(root.directory, directory))
         .toSorted((a, b) => b.directory.length - a.directory.length)[0] ?? { directory }
     )
@@ -111,7 +111,7 @@ export function DialogMoveSession(props: DialogMoveSessionProps) {
 
   const options = createMemo<DialogSelectOption<MoveSessionSelection | undefined>[]>(() => {
     if (showError()) return []
-    const data = directoryData()
+    const data = directoryData() as { directory: string; strategy?: string }[] | undefined
     const current = currentRoot()?.directory
     if (directories.loading && !data && !current) return [{ title: "正在加载项目目录…", value: undefined }]
     const roots = [...(data ?? [])]
@@ -125,7 +125,7 @@ export function DialogMoveSession(props: DialogMoveSessionProps) {
     })
     if (roots.length === 0) return [{ title: "未找到项目目录", value: undefined }]
 
-    const subdirectories = sync.data.session
+    const subdirectories = (sync.data.session as { projectID: string; path?: string; directory: string }[])
       .filter((session) => session.projectID === props.projectID && session.path && ![".", "/"].includes(session.path))
       .map((session) => session.directory)
       .filter((directory) => !roots.some((root) => root.directory === directory))
@@ -209,7 +209,7 @@ export function DialogMoveSession(props: DialogMoveSessionProps) {
 
   async function remove(option: DialogSelectOption<MoveSessionSelection | undefined>) {
     if (!option.value || option.value.type !== "directory" || option.value.subdirectory || removing()) return
-    const data = directoryData()
+    const data = directoryData() as { directory: string; strategy?: string }[] | undefined
     const selected = option.value
     const root = data?.find((item) => item.directory === selected.directory)
     if (!root?.strategy) return
@@ -330,7 +330,7 @@ export function DialogMoveSession(props: DialogMoveSessionProps) {
                   disabled: (option) => {
                     const value = option?.value
                     if (!value || value.type !== "directory" || value.subdirectory) return true
-                    return !directoryData()?.find((item) => item.directory === value.directory)?.strategy
+                    return !((directoryData() as { directory: string; strategy?: string }[] | undefined)?.find((item) => item.directory === value.directory)?.strategy)
                   },
                   onTrigger: remove,
                 },

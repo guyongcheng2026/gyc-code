@@ -1,5 +1,6 @@
 import { type ChildProcess } from "child_process"
 import type { Stream } from "node:stream"
+import { Readable } from "node:stream"
 import launch from "cross-spawn"
 import { buffer } from "node:stream/consumers"
 import { errorMessage } from "./error"
@@ -184,10 +185,10 @@ export async function run(cmd: string[], opts: RunOptions = {}): Promise<Result>
     }
   }
 
-  const out = await Promise.all([
+    const out = await Promise.all([
     proc.exited,
-    limitedBuffer(proc.stdout, maxBuffer, onTruncate),
-    limitedBuffer(proc.stderr, maxBuffer, onTruncate),
+    limitedBuffer((proc.stdout!) as any, maxBuffer, onTruncate),
+    limitedBuffer((proc.stderr!) as any, maxBuffer, onTruncate),
   ])
     .then(([code, stdout, stderr]) => {
       if (forceKillTimer !== undefined) clearTimeout(forceKillTimer)

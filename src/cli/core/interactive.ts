@@ -129,7 +129,7 @@ export async function runInteractiveLoop(options: InteractiveOptions): Promise<v
   let paletteOpen = false
   let paletteSavedBuffer = ""
 
-  const inputHandler = new RawInputHandler(process.stdin, process.stdout, {
+  const inputHandler = new RawInputHandler(process.stdin as any, process.stdout as any, {
     prompt: CYAN + "> " + RESET,
     onSubmit: async (value) => {
       if (paletteOpen) return
@@ -345,7 +345,7 @@ async function handleSlashEntry(
 
 async function handleHistorySearch(ctx: ExecutorContext, history: IHistoryManager): Promise<void> {
   const { createInterface } = await import("node:readline/promises")
-  const rl = createInterface({ input: process.stdin, output: process.stdout })
+  const rl = createInterface({ input: process.stdin as any, output: process.stdout as any })
 
   console.log("\n" + CYAN + "(reverse-i-search)" + RESET + "`" + ": ")
 

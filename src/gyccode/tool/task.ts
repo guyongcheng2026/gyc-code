@@ -226,7 +226,7 @@ export const TaskTool = Tool.define(
           agent: next.name,
           parts,
         })
-        return result.parts.findLast((item) => item.type === "text")?.text ?? ""
+        return (result.parts.findLast((item) => (item as { type: string }).type === "text") as { text: string } | undefined)?.text ?? ""
       })
 
       const inject = Effect.fn("TaskTool.injectBackgroundResult")(function* (

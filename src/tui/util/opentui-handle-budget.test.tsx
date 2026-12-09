@@ -26,7 +26,7 @@ describe("opentui 原生句柄归还", () => {
     const before = lib.getAllocatorStats().activeAllocations
 
     const leaked: TextBuffer[] = []
-    for (let i = 0; i < 50; i++) leaked.push(TextBuffer.create("unicode" as never))
+    for (let i = 0; i < 50; i++) leaked.push(TextBuffer.create("unicode" as never, undefined as any, undefined as any))
 
     const after = lib.getAllocatorStats().activeAllocations
     // 实测单个 TextBuffer 约 4 个原生分配，故 50 个应远大于 50。
@@ -37,7 +37,7 @@ describe("opentui 原生句柄归还", () => {
   })
 
   it("流式改写 markdown 内容不累积句柄", async () => {
-    const style = SyntaxStyle.create()
+    const style = SyntaxStyle.create(undefined as any)
     let content = ""
     const setup = await testRender(() => (
       <box>
@@ -58,7 +58,7 @@ describe("opentui 原生句柄归还", () => {
   }, 60_000)
 
   it("条件渲染在空文本与有文本间切换不累积句柄", async () => {
-    const style = SyntaxStyle.create()
+    const style = SyntaxStyle.create(undefined as any)
     let show = false
     const setup = await testRender(() => (
       <box>
@@ -81,7 +81,7 @@ describe("opentui 原生句柄归还", () => {
   }, 60_000)
 
   it("列表项数量增减不累积句柄", async () => {
-    const style = SyntaxStyle.create()
+    const style = SyntaxStyle.create(undefined as any)
     let items = 1
     const setup = await testRender(() => (
       <box>
@@ -105,7 +105,7 @@ describe("opentui 原生句柄归还", () => {
 
   it("单条内容的句柄开销不随长度线性膨胀", async () => {
     const lib = resolveRenderLib()
-    const style = SyntaxStyle.create()
+    const style = SyntaxStyle.create(undefined as any)
     let content = ""
     const setup = await testRender(() => (
       <box>

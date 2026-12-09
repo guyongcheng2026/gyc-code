@@ -168,7 +168,7 @@ export const PlanEnterTool = Tool.define(  "plan_enter",
           )
 
           if (!messages.ok) {
-            return planMessagesFailureResult("plan_enter", String(messages.error))
+            return planMessagesFailureResult("plan_enter", String((messages as { ok: false; error: unknown }).error))
           }
 
           const lastUser = messages.value.findLast((item) => item.info.role === "user" && item.info.model)
@@ -177,7 +177,7 @@ export const PlanEnterTool = Tool.define(  "plan_enter",
             Effect.map((value) => ({ ok: true as const, value })),
             Effect.catch((error) => Effect.succeed({ ok: false as const, error })),
           )
-          if (!fallback.ok) return planStepFailureResult("plan_enter", "default_model_failed", String(fallback.error))
+          if (!fallback.ok) return planStepFailureResult("plan_enter", "default_model_failed", String((fallback as { ok: false; error: unknown }).error))
           const model = lastUser?.info.role === "user" && lastUser.info.model ? lastUser.info.model : fallback.value
 
           const msg: SessionV1.User = {
@@ -232,7 +232,7 @@ export const PlanExitTool = Tool.define(
             Effect.map((value) => ({ ok: true as const, value })),
             Effect.catch((error) => Effect.succeed({ ok: false as const, error })),
           )
-          if (!found.ok) return planStepFailureResult("plan_exit", "session_read_failed", String(found.error))
+          if (!found.ok) return planStepFailureResult("plan_exit", "session_read_failed", String((found as { ok: false; error: unknown }).error))
           const plan = path.relative(instance.worktree, Session.plan(found.value, instance))
           // 对话框被拒绝/ask 失败都不是进程级缺陷：统一按「用户未同意」处理，
           // 直接把取消语义和后续可行动作回灌给模型。
@@ -268,7 +268,7 @@ export const PlanExitTool = Tool.define(
           )
 
           if (!messages.ok) {
-            return planMessagesFailureResult("plan_exit", String(messages.error))
+            return planMessagesFailureResult("plan_exit", String((messages as { ok: false; error: unknown }).error))
           }
 
           const lastUser = messages.value.findLast((item) => item.info.role === "user" && item.info.model)
@@ -276,7 +276,7 @@ export const PlanExitTool = Tool.define(
             Effect.map((value) => ({ ok: true as const, value })),
             Effect.catch((error) => Effect.succeed({ ok: false as const, error })),
           )
-          if (!fallback.ok) return planStepFailureResult("plan_exit", "default_model_failed", String(fallback.error))
+          if (!fallback.ok) return planStepFailureResult("plan_exit", "default_model_failed", String((fallback as { ok: false; error: unknown }).error))
           const model = lastUser?.info.role === "user" && lastUser.info.model ? lastUser.info.model : fallback.value
 
           const msg: SessionV1.User = {

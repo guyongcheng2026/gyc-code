@@ -129,7 +129,7 @@ export class RawInputHandler extends EventEmitter {
 
   private enableRawMode(): void {
     if (this.isTTY) {
-      (this.stdin as NodeJS.ReadStream).setRawMode?.(true) ?? false
+      (this.stdin as unknown as NodeJS.ReadStream).setRawMode?.(true) ?? false
       this.stdin.resume()
       this.rawMode = true
       // 括号粘贴模式：粘贴内容以 \x1b[200~/\x1b[201~ 包裹，粘贴换行不再误触发提交
@@ -139,7 +139,7 @@ export class RawInputHandler extends EventEmitter {
 
   private disableRawMode(): void {
     if (this.rawMode && this.isTTY) {
-      (this.stdin as NodeJS.ReadStream).setRawMode?.(false) ?? false
+      (this.stdin as unknown as NodeJS.ReadStream).setRawMode?.(false) ?? false
       this.stdin.pause()
       this.rawMode = false
       this.stdout.write("\x1b[?2004l")
@@ -148,7 +148,7 @@ export class RawInputHandler extends EventEmitter {
   }
 
   private get isTTY(): boolean {
-    return typeof (this.stdin as NodeJS.WriteStream).isTTY === "boolean"
+    return typeof (this.stdin as unknown as NodeJS.WriteStream).isTTY === "boolean"
   }
 
   /** 把按键转成 KeyEvent 交给上层 onKeyDown；返回 true 表示上层已消费该键 */
@@ -462,7 +462,7 @@ export class RawInputHandler extends EventEmitter {
 // 简单的行读取器（非 raw mode，用于密码等）
 export async function readLine(prompt: string): Promise<string> {
   const { createInterface } = await import("node:readline/promises")
-  const rl = createInterface({ input: process.stdin, output: process.stdout })
+  const rl = createInterface({ input: process.stdin as any, output: process.stdout as any })
   try {
     return await rl.question(prompt)
   } finally {
@@ -478,7 +478,7 @@ export async function readLine(prompt: string): Promise<string> {
 // 密码输入（隐藏回显）
 export async function readPassword(prompt: string): Promise<string> {
   const { createInterface } = await import("node:readline/promises")
-  const rl = createInterface({ input: process.stdin, output: process.stdout })
+  const rl = createInterface({ input: process.stdin as any, output: process.stdout as any })
   const stdin = process.stdin
   let password = ""
 

@@ -254,7 +254,7 @@ function parseVerbLine(tokens: string[]): ParseResult {
 
   if (verb === "run" || verb === "spawn") {
     const extracted = extractFlags(args, ["model", "task", "actor", "timeout", "command", "context", "output-schema"])
-    if (!extracted.ok) return extracted
+    if (!extracted.ok) return extracted as ParseResult
     const { flags, rest } = extracted
     if (rest.length !== 3) {
       return {
@@ -291,7 +291,7 @@ function parseVerbLine(tokens: string[]): ParseResult {
 
   if (verb === "wait") {
     const extracted = extractFlags(args, ["timeout"])
-    if (!extracted.ok) return extracted
+    if (!extracted.ok) return extracted as ParseResult
     const { flags, rest } = extracted
     if (rest.length !== 1) return { ok: false, error: `actor: wait: expected actor wait <actor_id> [--timeout <ms>]` }
     const id = rest[0]
@@ -367,7 +367,7 @@ export const ActorTool = Tool.define(
           Effect.gen(function* () {
             const parsed: ParseResult =
               typeof params.operation === "string" ? parseActorScript(params.operation) : { ok: true, op: params.operation }
-            if (!parsed.ok) return yield* Effect.fail(new Error(parsed.error))
+            if (!parsed.ok) return yield* Effect.fail(new Error((parsed as ParseFail).error))
             const op = parsed.op
 
             if (op.action === "send") {

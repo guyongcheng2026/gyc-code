@@ -82,7 +82,8 @@ export const LearningCommand = cmd({
             console.log(`已归档 ${name}。`)
             return
           }
-          logError("cli.learning", `归档失败: ${result.reason} ${result.message}`, { name })
+          const failed = result as { reason: string; message: string }
+          logError("cli.learning", `归档失败: ${failed.reason} ${failed.message}`, { name })
           process.exitCode = 1
         },
       })
@@ -98,7 +99,8 @@ export const LearningCommand = cmd({
             console.log(`已恢复 ${name}。`)
             return
           }
-          logError("cli.learning", `恢复失败: ${result.reason} ${result.message}`, { name })
+          const failed = result as { reason: string; message: string }
+          logError("cli.learning", `恢复失败: ${failed.reason} ${failed.message}`, { name })
           process.exitCode = 1
         },
       })

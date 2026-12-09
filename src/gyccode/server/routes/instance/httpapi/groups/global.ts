@@ -13,7 +13,7 @@ const GlobalHealth = Schema.Struct({
   version: Schema.String,
 })
 
-const SyncEventSchemas = EventManifest.Latest.values()
+const SyncEventSchemas = Array.from(EventManifest.Latest.values())
   .flatMap((definition) => {
     if (!definition.durable) return []
     return [
@@ -30,18 +30,15 @@ const SyncEventSchemas = EventManifest.Latest.values()
       }).annotate({ identifier: `SyncEvent.${definition.type}` }),
     ]
   })
-  .toArray()
 
 const GlobalEventSchema = Schema.Struct({
   directory: Schema.String,
   project: Schema.optional(Schema.String),
   workspace: Schema.optional(Schema.String),
   payload: Schema.Union([
-    ...EventManifest.Latest.values()
-      .map((definition) =>
-        Schema.Struct({ id: EventV2.ID, type: Schema.Literal(definition.type), properties: definition.data }),
-      )
-      .toArray(),
+    ...Array.from(EventManifest.Latest.values()).map((definition) =>
+      Schema.Struct({ id: EventV2.ID, type: Schema.Literal(definition.type), properties: definition.data }),
+    ),
     InstanceDisposed,
     ...SyncEventSchemas,
   ]),

@@ -48,7 +48,7 @@ const browser = {
   authorize: () =>
     Effect.gen(function* () {
       const pkce = yield* Effect.promise(() => generatePKCE())
-      const state = base64UrlEncode(crypto.getRandomValues(new Uint8Array(32)).buffer)
+      const state = base64UrlEncode((crypto.getRandomValues(new Uint8Array(32)).buffer as ArrayBuffer))
       const code = yield* Deferred.make<string, Error>()
       const redirect = `http://localhost:${callbackPort}/auth/callback`
       const server = createServer((request, response) => {

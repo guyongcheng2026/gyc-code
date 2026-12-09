@@ -237,9 +237,9 @@ export const operationInput = (
   operation: Record<string, unknown>,
 ): Parsed<OperationInput> => {
   const parameters = operationParameters(document, pathItem, operation)
-  if (!parameters.ok) return parameters
+  if (!parameters.ok) return parameters as Parsed<OperationInput>
   const requestBody = operationBody(document, operation)
-  if (!requestBody.ok) return requestBody
+  if (!requestBody.ok) return requestBody as Parsed<OperationInput>
   const fields = [...parameters.value, ...requestBody.value.fields]
 
   const conflicts = new Set(
@@ -310,7 +310,7 @@ export const operationOutput = (
 ): Parsed<JsonSchema | undefined> => {
   if (operation["x-websocket"] === true) return { ok: false, reason: "WebSocket operations are not supported" }
   const responses = successfulResponses(document, operation)
-  if (!responses.ok) return responses
+  if (!responses.ok) return responses as Parsed<JsonSchema | undefined>
   const streams = responses.value.some(
     (response) =>
       isRecord(response.content) &&
@@ -427,8 +427,8 @@ export const specServerUrl = (source: Record<string, unknown>): Parsed<string> =
 
 export const validateBaseUrl = (value: string): Parsed<string> => {
   if (!/^https?:\/\//i.test(value)) return { ok: false, reason: `server URL '${value}' is not an absolute HTTP(S) URL` }
-  const url = URL.parse(value)
-  if (url === null || (url.protocol !== "http:" && url.protocol !== "https:")) {
+  const url = new URL(value)
+  if ((url.protocol !== "http:" && url.protocol !== "https:")) {
     return { ok: false, reason: `server URL '${value}' is not an absolute HTTP(S) URL` }
   }
   if (url.search !== "" || url.hash !== "") {

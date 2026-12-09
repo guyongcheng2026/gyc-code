@@ -87,7 +87,7 @@ describe("learning/skill-store create 与 SKILL.md 格式", () => {
       sessionId: "s-1",
     })
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.reason).toBe("invalid-name")
+    if (!result.ok) expect((result as { ok: false; reason: string }).reason).toBe("invalid-name")
     expect(await exists(skillDir(root, "fix-1234"))).toBe(false)
   })
 
@@ -109,7 +109,7 @@ describe("learning/skill-store create 与 SKILL.md 格式", () => {
       sessionId: "s-2",
     })
     expect(second.ok).toBe(false)
-    if (!second.ok) expect(second.reason).toBe("already-exists")
+    if (!second.ok) expect((second as { ok: false; reason: string }).reason).toBe("already-exists")
 
     const raw = await readFile(skillFile(root, "cache-warmup"), "utf-8")
     expect(raw).toContain("预热缓存")
@@ -137,7 +137,7 @@ describe("learning/skill-store 闸门一：provenance 白名单", () => {
       sessionId: "s-1",
     })
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.reason).toBe("not-writable")
+    if (!result.ok) expect((result as { ok: false; reason: string }).reason).toBe("not-writable")
 
     const raw = await readFile(skillFile(root, "hand-written"), "utf-8")
     expect(raw).toContain("正文")
@@ -157,7 +157,7 @@ describe("learning/skill-store 闸门一：provenance 白名单", () => {
       await store.read(name)
       const result = await store.patch({ name, body: "新的正文", sessionId: "s-1" })
       expect(result.ok).toBe(false)
-      if (!result.ok) expect(result.reason).toBe("not-writable")
+      if (!result.ok) expect((result as { ok: false; reason: string }).reason).toBe("not-writable")
     }
   })
 })
@@ -170,7 +170,7 @@ describe("learning/skill-store 闸门二：read-before-write", () => {
 
     const result = await store.patch({ name: "note-taking", body: "新正文", sessionId: "s-1" })
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.reason).toBe("read-before-write")
+    if (!result.ok) expect((result as { ok: false; reason: string }).reason).toBe("read-before-write")
 
     const raw = await readFile(skillFile(root, "note-taking"), "utf-8")
     expect(raw).toContain("旧正文")
@@ -249,7 +249,7 @@ describe("learning/skill-store 支持文件", () => {
         sessionId: "s-1",
       })
       expect(result.ok).toBe(false)
-      if (!result.ok) expect(result.reason).toBe("invalid-support-path")
+      if (!result.ok) expect((result as { ok: false; reason: string }).reason).toBe("invalid-support-path")
     }
     expect(await exists(path.join(root, "secret.md"))).toBe(false)
     expect(await exists(path.join(skillDir(root, "api-notes"), "SKILL.md"))).toBe(true)
@@ -274,7 +274,7 @@ describe("learning/skill-store 支持文件", () => {
       sessionId: "s-1",
     })
     expect(blocked.ok).toBe(false)
-    if (!blocked.ok) expect(blocked.reason).toBe("read-before-write")
+    if (!blocked.ok) expect((blocked as { ok: false; reason: string }).reason).toBe("read-before-write")
     expect(
       await readFile(path.join(skillDir(root, "api-notes"), "references", "x.md"), "utf-8"),
     ).toBe("第一版")
@@ -331,11 +331,11 @@ describe("learning/skill-store 归档与恢复", () => {
 
     const missing = await store.archive({ name: "no-such-skill", sessionId: "s-1", reason: "无" })
     expect(missing.ok).toBe(false)
-    if (!missing.ok) expect(missing.reason).toBe("not-found")
+    if (!missing.ok) expect((missing as { ok: false; reason: string }).reason).toBe("not-found")
 
     const noBackup = await store.restore({ name: "no-such-skill", sessionId: "s-1" })
     expect(noBackup.ok).toBe(false)
-    if (!noBackup.ok) expect(noBackup.reason).toBe("not-found")
+    if (!noBackup.ok) expect((noBackup as { ok: false; reason: string }).reason).toBe("not-found")
   })
 })
 
@@ -389,7 +389,7 @@ describe("learning/skill-store 记账", () => {
 
     const rejected = await store.patch({ name: "gate-demo", body: "第三版", sessionId: "s-1" })
     expect(rejected.ok).toBe(false)
-    if (!rejected.ok) expect(rejected.reason).toBe("read-before-write")
+    if (!rejected.ok) expect((rejected as { ok: false; reason: string }).reason).toBe("read-before-write")
     expect(await readLedger(root)).toHaveLength(6)
   })
 })

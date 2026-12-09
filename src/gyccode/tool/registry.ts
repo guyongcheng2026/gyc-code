@@ -618,7 +618,7 @@ export const node = LayerNode.make({
     // R-1：shell 工具在 init 阶段捕获 Permission.Service，用于按当前权限模式
     // 裁决 blocked / dangerous 命令。
     Permission.node,
-  ],
+  ] as any,
 })
 
 export * as ToolRegistry from "./registry"

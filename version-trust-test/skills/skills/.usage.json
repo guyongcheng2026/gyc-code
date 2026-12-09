@@ -1,0 +1,32 @@
+{
+  "vt-create": {
+    "origin": "agent",
+    "state": "active",
+    "pinned": false,
+    "useCount": 0,
+    "viewCount": 0,
+    "patchCount": 0,
+    "createdAt": 1796808784378,
+    "lastActivityAt": 1796808784378
+  },
+  "vt-patch": {
+    "origin": "agent",
+    "state": "active",
+    "pinned": false,
+    "useCount": 0,
+    "viewCount": 0,
+    "patchCount": 1,
+    "createdAt": 1796808784380,
+    "lastActivityAt": 1796808784383
+  },
+  "vt-trust": {
+    "origin": "agent",
+    "state": "active",
+    "pinned": false,
+    "useCount": 0,
+    "viewCount": 0,
+    "patchCount": 0,
+    "createdAt": 1796808784383,
+    "lastActivityAt": 1796808784383
+  }
+}

@@ -11,7 +11,6 @@ setDefaultTimeout(30_000)
 // shell 里，模型提交时完全看不见——tsc 不过它也不知道。这里锁定抽取出来的检查模块。
 // .mjs 没有类型声明，用动态 import + 本地接口约束，避免给 tsconfig 加 allowJs。
 const mod =
-  // @ts-expect-error .githooks 是纯 JS 目录，没有 .d.ts；类型由下面这行 as unknown as 约束
   (await import("../../../.githooks/pre-commit-checks.mjs")) as unknown as {
   runChecks: (options: { staged?: string[]; skipTypecheck?: boolean; root?: string; cwd?: string }) => {
     ok: boolean

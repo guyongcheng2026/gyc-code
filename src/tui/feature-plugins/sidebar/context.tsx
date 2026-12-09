@@ -57,7 +57,7 @@ export function View(props: { api: TuiPluginApi; session_id: string }) {
       const parts = props.api.state.part(m.id)
       const combined = parts
         .filter((p) => p.type === "text" || p.type === "reasoning")
-        .map((p) => p.text)
+        .map((p) => (p as { text: string }).text)
         .join("")
       return streamingTPS(combined, m.time.created, Date.now())
     }

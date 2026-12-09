@@ -130,7 +130,7 @@ const layer = Layer.effect(
             },
           },
           model: {
-            get: (providerID, modelID) => draft.providers.get(providerID)?.models.get(modelID),
+            get: (providerID, modelID) => draft.providers.get(providerID)?.models.get(modelID) as unknown as ModelV2.Info | undefined,
             update: (providerID, modelID, fn) => {
               let record = draft.providers.get(providerID)
               if (!record) {
@@ -178,11 +178,11 @@ const layer = Layer.effect(
 
       provider: {
         get: Effect.fn("CatalogV2.provider.get")(function* (providerID) {
-          return state.get().providers.get(providerID)?.provider
+          return state.get().providers.get(providerID)?.provider as ProviderV2.Info | undefined
         }),
 
         all: Effect.fn("CatalogV2.provider.all")(function* () {
-          return Array.fromIterable(state.get().providers.values()).map((record) => record.provider)
+          return Array.fromIterable(state.get().providers.values()).map((record) => record.provider as ProviderV2.Info)
         }),
 
         available: Effect.fn("CatalogV2.provider.available")(function* () {
@@ -197,15 +197,15 @@ const layer = Layer.effect(
         get: Effect.fn("CatalogV2.model.get")(function* (providerID, modelID) {
           const record = state.get().providers.get(providerID)
           if (!record) return
-          const model = record.models.get(modelID)
-          return model && projectModel(model, record.provider)
+          const model = record.models.get(modelID) as unknown as ModelV2.Info | undefined
+          return model && projectModel(model, record.provider as unknown as ProviderV2.Info)
         }),
 
         all: Effect.fn("CatalogV2.model.all")(function* () {
           return pipe(
             Array.fromIterable(state.get().providers.values()),
             Array.flatMap((record) => {
-              return Array.fromIterable(record.models.values()).map((model) => projectModel(model, record.provider))
+              return Array.fromIterable(record.models.values()).map((model) => projectModel(model as unknown as ModelV2.Info, record.provider as unknown as ProviderV2.Info))
             }),
             Array.sortWith((item) => item.time.released, Order.flip(Order.Number)),
           )
@@ -254,7 +254,7 @@ const layer = Layer.effect(
 
           if (providerID === ProviderV2.ID.gyccode) {
             const gpt5Nano = record.models.get(ModelV2.ID.make("gpt-5-nano"))
-            if (gpt5Nano?.enabled && gpt5Nano.status === "active") return projectModel(gpt5Nano, provider)
+            if (gpt5Nano?.enabled && gpt5Nano.status === "active") return projectModel(gpt5Nano as unknown as ModelV2.Info, provider as unknown as ProviderV2.Info)
           }
 
           const maxAge = heuristicConfig.max_age_months ?? 18
@@ -293,7 +293,7 @@ const layer = Layer.effect(
                 (item) => (item.cost / maxCost) * normalizedCostW + (item.age / maxAge) * normalizedAgeW,
                 Order.Number,
               ),
-              Array.map((item) => projectModel(item.model, provider)),
+              Array.map((item) => projectModel(item.model as unknown as ModelV2.Info, provider as unknown as ProviderV2.Info)),
               Array.head,
             )
           }

@@ -15,7 +15,7 @@ export const mergeJsonRecords = (
   for (const item of defined) {
     for (const [key, value] of Object.entries(item)) {
       if (value === undefined) continue
-      result[key] = isRecord(result[key]) && isRecord(value) ? mergeJsonRecords(result[key], value) : value
+      result[key] = isRecord(result[key] as Record<string, unknown>) && isRecord(value) ? mergeJsonRecords(result[key] as Record<string, unknown>, value) : value
     }
   }
   return Object.keys(result).length === 0 ? undefined : result

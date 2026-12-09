@@ -946,7 +946,7 @@ async function installPluginBySpec(
     }
   }
 
-  const install = await installModulePlugin(spec)
+  const install = (await installModulePlugin(spec)) as { ok: boolean; error?: unknown; target?: string }
   if (!install.ok) {
     const out = installDetail(install.error)
     return {
@@ -956,7 +956,7 @@ async function installPluginBySpec(
     }
   }
 
-  const manifest = await readPluginManifest(install.target)
+  const manifest = (await readPluginManifest(install.target)) as { ok: boolean; code?: string; file?: string; targets?: any[] }
   if (!manifest.ok) {
     if (manifest.code === "manifest_no_targets") {
       return {
@@ -971,14 +971,14 @@ async function installPluginBySpec(
     }
   }
 
-  const patch = await patchPluginConfig({
+  const patch = (await patchPluginConfig({
     spec,
     targets: manifest.targets,
     global,
     vcs: dir.worktree && dir.worktree !== "/" ? "git" : undefined,
     worktree: dir.worktree,
     directory: dir.directory,
-  })
+  })) as { ok: boolean; dir: string; code?: string; file?: string; parse?: string; line?: number; col?: number; error?: unknown; items?: { kind: string; file: string }[] }
   if (!patch.ok) {
     if (patch.code === "invalid_json") {
       return {
@@ -989,13 +989,13 @@ async function installPluginBySpec(
 
     return {
       ok: false,
-      message: errorMessage(patch.error),
+      message: errorMessage(patch.error as unknown),
     }
   }
 
   const tui = manifest.targets.find((item) => item.kind === "tui")
   if (tui) {
-    const file = patch.items.find((item) => item.kind === "tui")?.file
+    const file = patch.items?.find((item) => item.kind === "tui")?.file
     const next = tui.opts ? ([spec, tui.opts] as ConfigPluginV1.Spec) : spec
     state.pending.set(spec, {
       spec: next,

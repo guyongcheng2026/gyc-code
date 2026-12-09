@@ -38,7 +38,7 @@ const userMessage = (files: ReadonlyArray<Record<string, unknown>>) =>
 
 const run = (messages: ReadonlyArray<never>) => Effect.runPromise(ToLLMMessage.toLLMMessages(messages, MODEL, store))
 const textsOf = (messages: Awaited<ReturnType<typeof run>>) =>
-  messages[0]?.content.filter((part) => part.type === "text").map((part) => part.text) ?? []
+  messages[0]?.content.filter((part): part is { type: "text"; text: string } => part.type === "text").map((part) => part.text) ?? []
 const noticesOf = (messages: Awaited<ReturnType<typeof run>>) =>
   textsOf(messages).filter((text) => text.includes("attachment-unavailable"))
 
@@ -106,7 +106,7 @@ describe("P2-5 — 附件丢弃说明", () => {
       ]),
     ])
     expect(noticesOf(messages)).toHaveLength(0)
-    const media = messages[0]?.content.filter((part) => part.type === "media").map((part) => part.data)
+    const media = messages[0]?.content.filter((part) => part.type === "media").map((part) => (part as { data: unknown }).data)
     expect(media).toHaveLength(3)
     expect(media?.[0]).toEqual(PNG)
     expect(media?.[1]).toBe("https://example.com/a.png")

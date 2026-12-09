@@ -115,7 +115,7 @@ describe("toLLMMessages — ref 附件物化", () => {
         { uri: b.uri, mime: "image/png", ref: b.ref },
       ]),
     ])
-    const datas = messages[0]?.content.filter((part) => part.type === "media").map((p) => p.data)
+    const datas = messages[0]?.content.filter((part) => part.type === "media").map((p) => (p as { data: unknown }).data)
     expect(datas).toEqual([PNG, other])
   })
 

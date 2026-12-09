@@ -53,7 +53,7 @@ const EditorSelectionSchema = Schema.Union([
   }),
 ]).pipe(
   Schema.decodeTo(EditorSelectionRangesSchema, {
-    decode: SchemaGetter.transform((value) =>
+    decode: SchemaGetter.transform((value: any) =>
       "ranges" in value
         ? value
         : {

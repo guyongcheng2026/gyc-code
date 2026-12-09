@@ -189,7 +189,7 @@ const attachments = (
         metadata: file.description === undefined ? undefined : { description: file.description },
         data: verdict.data,
       })
-    else notices.push(verdict.notice)
+    else notices.push((verdict as { readonly delivered: false; readonly notice: AttachmentNotice }).notice)
   }
   if (notices.length > 0) parts.push(renderAttachmentNotice(notices))
   return parts

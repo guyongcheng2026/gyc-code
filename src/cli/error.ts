@@ -16,7 +16,8 @@ function configData(input: unknown, tag: string): Record<string, unknown> | unde
 }
 
 function stringField(input: Record<string, unknown>, key: string): string | undefined {
-  return typeof input[key] === "string" ? input[key] : undefined
+  const value = input[key]
+  return typeof value === "string" ? (value as string) : undefined
 }
 
 function configIssues(input: Record<string, unknown>): ConfigIssue[] {

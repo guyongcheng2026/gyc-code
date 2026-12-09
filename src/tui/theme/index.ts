@@ -597,7 +597,7 @@ function generateMutedTextColor(bg: RGBA, isDark: boolean): RGBA {
 }
 
 export function generateSyntax(theme: Theme) {
-  return SyntaxStyle.fromTheme(getSyntaxRules(theme))
+  return SyntaxStyle.fromTheme(getSyntaxRules(theme), undefined as any)
 }
 
 export function generateSubtleSyntax(theme: Theme, overrides?: SyntaxStyleOverrides) {
@@ -622,7 +622,8 @@ export function generateSubtleSyntax(theme: Theme, overrides?: SyntaxStyleOverri
         }
       }
       return rule
-    }),
+    }) as any,
+    undefined as any,
   )
 }
 

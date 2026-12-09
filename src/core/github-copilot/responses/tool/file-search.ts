@@ -122,6 +122,6 @@ export const fileSearch = createProviderDefinedToolFactoryWithOutputSchema<
   }
 >({
   id: "openai.file_search",
-  inputSchema: z.object({}),
-  outputSchema: fileSearchOutputSchema,
+  inputSchema: z.object({}) as unknown as any,
+  outputSchema: fileSearchOutputSchema as unknown as any,
 })

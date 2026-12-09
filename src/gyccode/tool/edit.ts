@@ -217,7 +217,7 @@ export const EditTool = Tool.define(
                             if (
                               preWriteStat &&
                               info &&
-                              Option.getOrNull(preWriteStat.mtime)?.getTime() !== Option.getOrNull(info.mtime)?.getTime()
+                              (Option.getOrNull(preWriteStat.mtime) as Date | null)?.getTime() !== (Option.getOrNull(info.mtime) as Date | null)?.getTime()
                             ) {
                               throw new Error(`File ${filePath} was modified externally during approval. Please re-read and try again.`)
                             }

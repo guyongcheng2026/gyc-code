@@ -69,23 +69,24 @@ export function define<
     ) satisfies Definition<Type, typeof data>
 }
 
-export function inventory<const Definitions extends ReadonlyArray<Definition>>(...definitions: Definitions) {
+export function inventory<const Definitions extends ReadonlyArray<unknown>>(...definitions: Definitions) {
   return Object.freeze(definitions)
 }
 
-export function latest(definitions: ReadonlyArray<Definition>) {
+export function latest(definitions: ReadonlyArray<unknown>) {
   return readonlyMap(
-    definitions.reduce((result, definition) => {
-      const existing = result.get(definition.type)
+    definitions.reduce<Map<string, Definition>>((result, definition) => {
+      const d = definition as Definition
+      const existing = result.get(d.type)
       if (!existing) {
-        result.set(definition.type, definition)
+        result.set(d.type, d)
         return result
       }
-      if (definition.durable && existing.durable && definition.durable.version !== existing.durable.version) {
-        if (definition.durable.version > existing.durable.version) result.set(definition.type, definition)
+      if (d.durable && existing.durable && d.durable.version !== existing.durable.version) {
+        if (d.durable.version > existing.durable.version) result.set(d.type, d)
         return result
       }
-      if (definition !== existing) throw new Error(`Duplicate latest event definition for ${definition.type}`)
+      if (d !== existing) throw new Error(`Duplicate latest event definition for ${d.type}`)
       return result
     }, new Map<string, Definition>()),
   )
@@ -95,15 +96,16 @@ export function versionedType(type: string, version: number) {
   return `${type}.${version}`
 }
 
-export function durable<const Definitions extends ReadonlyArray<Definition>>(definitions: Definitions) {
+export function durable<const Definitions extends ReadonlyArray<unknown>>(definitions: Definitions) {
   return readonlyMap(
-    definitions.reduce((result, definition) => {
-      if (!definition.durable) return result
-      const key = versionedType(definition.type, definition.durable.version)
+    definitions.reduce<Map<string, Definition>>((result, definition) => {
+      const d = definition as Definition
+      if (!d.durable) return result
+      const key = versionedType(d.type, d.durable.version)
       if (result.has(key)) throw new Error(`Duplicate durable event definition for ${key}`)
-      result.set(key, definition)
+      result.set(key, d)
       return result
-    }, new Map<string, Definitions[number]>()),
+    }, new Map<string, Definition>()),
   )
 }
 

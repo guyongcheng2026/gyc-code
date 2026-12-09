@@ -115,7 +115,7 @@ registerBuiltinCommand("sessions", async (ctx, args) => {
     })
 
     const { createInterface } = await import("node:readline/promises")
-    const rl = createInterface({ input: process.stdin, output: process.stdout })
+    const rl = createInterface({ input: process.stdin as any, output: process.stdout as any })
     try {
       let answer: string
       try {
@@ -665,7 +665,7 @@ async function runStreamTurn(
     fileParts: Awaited<ReturnType<typeof resolveFileParts>>
   },
 ): Promise<void> {
-  const { fileParts, streamLoop, events } = deps
+  const { fileParts, streamLoop, events, sseAbort } = deps
   const completed = streamLoop({
     client: ctx.sdk,
     events,

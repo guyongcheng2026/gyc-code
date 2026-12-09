@@ -85,7 +85,7 @@ export const transitionAfterStep = (
 
   const failedSteps = inputSteps.map((s, i) =>
     i === index
-      ? new WorkflowRunStepSchema({ ...s, status: "failed", retries, error: outcome.error ?? "", timeEnded: now })
+      ? new WorkflowRunStepSchema({ ...s, status: "failed", retries, error: (outcome as { error?: string }).error ?? "", timeEnded: now })
       : s,
   ) as WorkflowRunStep[]
   const policy = stepDef.onFailure ?? "stop"
@@ -110,5 +110,5 @@ export const transitionAfterStep = (
       }
     }
   }
-  return { kind: "fail", steps: failedSteps, error: outcome.error ?? "步骤失败" }
+  return { kind: "fail", steps: failedSteps,         error: (outcome as { error?: string }).error ?? "步骤失败" }
 }

@@ -582,7 +582,7 @@ export const { use: useData, provider: DataProvider } = createSimpleContext({
         dataResult.location.skill.refresh(),
       ]).then((settled) => {
         for (const failure of settled.filter((item) => item.status === "rejected"))
-          logError("tui.data", failure.reason)
+          logError("tui.data", (failure as { reason: unknown }).reason)
       })
     })
 

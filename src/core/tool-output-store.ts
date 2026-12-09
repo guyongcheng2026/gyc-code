@@ -145,7 +145,7 @@ const layer = Layer.effect(
               try: () => JSON.stringify(input.output.structured, null, 2) ?? String(input.output.structured),
               catch: (cause) => new StorageError({ operation: "encode", cause }),
             })
-          : text.map((item) => item.text).join("")
+          : text.filter((item): item is { type: "text"; text: string } => item.type === "text").map((item) => item.text).join("")
       if (
         lineCount(contextual) <= outputLimits.maxLines &&
         Buffer.byteLength(contextual, "utf-8") <= outputLimits.maxBytes
@@ -185,7 +185,7 @@ const layer = Layer.effect(
         // 此前该清理从未接线所以没暴露）。
         const info = yield* fs.stat(file).pipe(Effect.orElseSucceed(() => undefined))
         if (info === undefined) continue
-        const modified = Option.map(info.mtime, (date) => date.getTime()).pipe(Option.getOrElse(() => 0))
+        const modified = Option.map(info.mtime, (date) => (date as Date).getTime()).pipe(Option.getOrElse(() => 0))
         // mtime 未知（0）时保留，绝不误删
         if (modified > 0 && modified < cutoff) yield* fs.remove(file).pipe(Effect.catch(() => Effect.void))
       }

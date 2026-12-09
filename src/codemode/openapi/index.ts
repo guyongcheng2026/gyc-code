@@ -61,7 +61,8 @@ export const fromSpec = (options: Options): Result => {
       }
       const output = operationOutput(document, operationValue, definitions)
       if (!output.ok) {
-        skipped.push({ method: operation.method, path, reason: output.reason })
+        const failed = output as { reason: string }
+        skipped.push({ method: operation.method, path, reason: failed.reason })
         continue
       }
 
@@ -72,19 +73,22 @@ export const fromSpec = (options: Options): Result => {
         return specServerUrl(document)
       })()
       if (!resolvedBaseUrl.ok) {
-        skipped.push({ method: operation.method, path, reason: resolvedBaseUrl.reason })
+        const failed = resolvedBaseUrl as { reason: string }
+        skipped.push({ method: operation.method, path, reason: failed.reason })
         continue
       }
       const parsedInput = operationInput(document, pathValue, operationValue)
       if (!parsedInput.ok) {
-        skipped.push({ method: operation.method, path, reason: parsedInput.reason })
+        const failed = parsedInput as { reason: string }
+        skipped.push({ method: operation.method, path, reason: failed.reason })
         continue
       }
       const input = parsedInput.value
 
       const security = operationSecurityRequirements(operationValue.security, defaultSecurity, schemes)
       if (!security.ok) {
-        skipped.push({ method: operation.method, path, reason: security.reason })
+        const failed = security as { reason: string }
+        skipped.push({ method: operation.method, path, reason: failed.reason })
         continue
       }
       const plan = {

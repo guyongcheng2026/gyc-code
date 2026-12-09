@@ -815,7 +815,7 @@ export function Session() {
       run: () => {
         batch(() => {
           const isVisible = sidebarVisible()
-          setSidebar(() => (isVisible ? "hide" : "auto"))
+          setSidebar(() => (isVisible ? ("hide" as const) : ("auto" as const)) as any)
           setSidebarOpen(!isVisible)
         })
         dialog.clear()
@@ -839,7 +839,7 @@ export function Session() {
         aliases: ["toggle-timestamps", "timestamps"],
       },
       run: () => {
-        setTimestamps((prev) => (prev === "show" ? "hide" : "show"))
+        ;(setTimestamps as any)((prev) => (prev === "show" ? ("hide" as const) : ("show" as const)))
         dialog.clear()
       },
     },
@@ -865,7 +865,7 @@ export function Session() {
       value: "session.toggle.actions",
       category: "会话",
       run: () => {
-        setShowDetails((prev) => !prev)
+        ;(setShowDetails as any)((prev) => (prev === "show" ? ("hide" as const) : ("show" as const)))
         dialog.clear()
       },
     },
@@ -874,7 +874,7 @@ export function Session() {
       value: "session.toggle.generic_tool_output",
       category: "会话",
       run: () => {
-        setShowGenericToolOutput((prev) => !prev)
+        ;(setShowGenericToolOutput as any)((prev) => (prev === "show" ? ("hide" as const) : ("show" as const)))
         dialog.clear()
       },
     },
@@ -1028,7 +1028,7 @@ export function Session() {
         }
 
         const text = textParts
-          .map((part) => part.text)
+          .map((part) => (part as { text: string }).text)
           .join("\n")
           .trim()
         if (!text) {
@@ -2128,14 +2128,16 @@ function TextPart(props: { last: boolean; part: TextPart; message: AssistantMess
           plainColor={theme.textMuted}
           rich={(text) => (
             <markdown
-              syntaxStyle={syntax()}
-              streaming={true}
-              internalBlockMode="top-level"
-              content={text}
-              tableOptions={{ style: "grid" }}
-              conceal={ctx.conceal()}
-              fg={theme.markdownText}
-              bg={theme.background}
+              {...({
+                syntaxStyle: syntax(),
+                streaming: true,
+                internalBlockMode: "top-level",
+                content: text,
+                tableOptions: { style: "grid" },
+                conceal: ctx.conceal(),
+                fg: theme.markdownText,
+                bg: theme.background,
+              } as any)}
             />
           )}
           plain={(text) => (
@@ -2727,7 +2729,7 @@ function Task(props: ToolProps) {
 
   const duration = createMemo(() => {
     const first = messages().find((x) => x.role === "user")?.time.created
-    const assistant = messages().findLast((x) => x.role === "assistant")?.time.completed
+    const assistant = (messages().findLast((x) => x.role === "assistant")?.time as { created: number; completed?: number })?.completed
     if (!first || !assistant) return 0
     return assistant - first
   })

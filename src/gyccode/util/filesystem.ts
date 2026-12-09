@@ -148,7 +148,7 @@ export async function writeStream(
       ? Readable.fromWeb(stream as unknown as Parameters<typeof Readable.fromWeb>[0])
       : stream
   const writeStream = createWriteStream(p)
-  await pipeline(nodeStream, writeStream)
+  await pipeline(nodeStream as any, writeStream)
 
   if (mode) {
     await chmod(p, mode)

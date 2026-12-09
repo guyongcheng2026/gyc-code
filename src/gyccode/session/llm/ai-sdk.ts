@@ -292,7 +292,7 @@ export function toLLMEvents(
       })
 
     default: {
-      const _exhaustive: never = event
+      const _exhaustive: never = event as never
       void _exhaustive
       return Effect.succeed([])
     }

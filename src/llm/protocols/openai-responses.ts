@@ -475,7 +475,7 @@ const lowerOptions = Effect.fn("OpenAIResponses.lowerOptions")(function* (reques
   }
 })
 
-const fromRequest = Effect.fn("OpenAIResponses.fromRequest")(function* (request: LLMRequest) {
+const fromRequest = (Effect.fn("OpenAIResponses.fromRequest")(function* (request: LLMRequest) {
   const generation = request.generation
   const options = yield* lowerOptions(request)
   const toolSchemaCompatibility = request.model.compatibility?.toolSchema
@@ -495,7 +495,7 @@ const fromRequest = Effect.fn("OpenAIResponses.fromRequest")(function* (request:
     top_p: generation?.topP,
     ...options,
   }
-})
+}) as any)
 
 // =============================================================================
 // Stream Parsing

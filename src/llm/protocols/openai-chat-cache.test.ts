@@ -45,9 +45,10 @@ test("DeepSeek prompt_cache_hit_tokens maps to cacheReadInputTokens", () => {
     },
   }))!
   expect(finish).toBeDefined()
-  expect(finish.usage?.cacheReadInputTokens).toBe(9800)
-  expect(finish.usage?.inputTokens).toBe(10000)
-  expect(finish.usage?.nonCachedInputTokens).toBe(200)
+  const f = finish as { usage?: { cacheReadInputTokens?: number; inputTokens?: number; nonCachedInputTokens?: number } }
+  expect(f.usage?.cacheReadInputTokens).toBe(9800)
+  expect(f.usage?.inputTokens).toBe(10000)
+  expect(f.usage?.nonCachedInputTokens).toBe(200)
 })
 
 test("OpenAI-native cached_tokens still maps correctly", () => {
@@ -64,6 +65,7 @@ test("OpenAI-native cached_tokens still maps correctly", () => {
     },
   }))!
   expect(finish).toBeDefined()
-  expect(finish.usage?.cacheReadInputTokens).toBe(9000)
-  expect(finish.usage?.inputTokens).toBe(10000)
+  const f = finish as { usage?: { cacheReadInputTokens?: number; inputTokens?: number } }
+  expect(f.usage?.cacheReadInputTokens).toBe(9000)
+  expect(f.usage?.inputTokens).toBe(10000)
 })

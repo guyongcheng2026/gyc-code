@@ -160,7 +160,7 @@ const layer = Layer.effect(
                   ? undefined
                   : yield* fs.readFileStringSafe(versionFile).pipe(Effect.catch(() => Effect.succeed(undefined)))
               if (version === undefined || current === version) {
-                yield* Effect.forEach(files, (file) => download(file.url, file.destination), {
+                yield* Effect.forEach(files, (file) => download((file as { url: string }).url, (file as { destination: string }).destination), {
                   concurrency: fileConcurrency,
                   discard: true,
                 })
@@ -171,7 +171,7 @@ const layer = Layer.effect(
                 yield* Effect.gen(function* () {
                   const downloaded = yield* Effect.forEach(
                     files,
-                    (file) => download(file.url, path.resolve(staging, file.file)),
+                    (file) => download((file as { url: string }).url, path.resolve(staging, (file as { file: string }).file)),
                     { concurrency: fileConcurrency },
                   )
                   if (!downloaded.every(Boolean)) return

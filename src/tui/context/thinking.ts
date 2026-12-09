@@ -44,7 +44,7 @@ export function useThinkingMode() {
   // an updater.
   const set = (next: ThinkingMode | ((prev: ThinkingMode) => ThinkingMode)) => {
     if (typeof next === "function") setStored(next as Setter<ThinkingMode>)
-    else setStored(() => next)
+    else setStored(((prev: ThinkingMode) => next) as any)
   }
 
   // Preserve previous experience for users who had explicitly toggled the

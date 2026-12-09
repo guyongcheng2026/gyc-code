@@ -249,7 +249,7 @@ export const SwarmTool = Tool.define(
           agent: next.name,
           parts,
         })
-        const output = result.parts.findLast((item) => item.type === "text")?.text ?? ""
+        const output = (result.parts.findLast((item) => (item as { type: string }).type === "text") as { text: string } | undefined)?.text ?? ""
         const stepsCompleted = result.parts.filter((item) => item.type === "tool").length
         const summary =
           output.slice(0, 300) || `Teammate '${teammate.role}' completed without text output`

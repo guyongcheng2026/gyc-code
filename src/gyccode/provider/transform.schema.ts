@@ -44,7 +44,7 @@ function sanitizeOpenAISchema(value: unknown): unknown {
   }
 
   for (const key of compositionKeys) {
-    if (Array.isArray(value[key])) result[key] = value[key].map(sanitizeOpenAISchema)
+    if (Array.isArray(value[key])) result[key] = (value[key] as any[]).map(sanitizeOpenAISchema)
   }
 
   for (const key of ["$defs", "definitions"]) {

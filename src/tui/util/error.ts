@@ -102,8 +102,9 @@ function configData(input: unknown, tag: string) {
   return undefined
 }
 
-function field(input: Record<string, unknown>, key: string) {
-  return typeof input[key] === "string" ? input[key] : undefined
+function field(input: Record<string, unknown>, key: string): string | undefined {
+  const value = input[key]
+  return typeof value === "string" ? (value as string) : undefined
 }
 
 export function errorFormat(error: unknown): string {

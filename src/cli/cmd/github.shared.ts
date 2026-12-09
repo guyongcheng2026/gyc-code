@@ -8,7 +8,7 @@ export { parseGitHubRemote } from "@/util/repository"
  * Throws only for truly empty responses.
  */
 export function extractResponseText(parts: SessionV1.Part[]): string | null {
-  const textPart = parts.findLast((p) => p.type === "text")
+  const textPart = parts.findLast((p): p is SessionV1.TextPart => p.type === "text")
   if (textPart) return textPart.text
 
   // Non-text parts (tools, reasoning, step-start/step-finish, etc.) - signal summary needed
