@@ -35,6 +35,7 @@ import {
   SummarizePayload,
   UpdatePayload,
 } from "../groups/session"
+import { WorkspaceRoutingQuery } from "../middleware/workspace-routing"
 import { PermissionNotFoundError } from "../errors"
 import * as SessionError from "./session-errors"
 
@@ -82,6 +83,15 @@ export const sessionHandlers = HttpApiBuilder.group(InstanceHttpApi, "session", 
 
     const get = Effect.fn("SessionHttpApi.get")(function* (ctx: { params: { sessionID: SessionID } }) {
       return yield* requireSession(ctx.params.sessionID)
+    })
+
+    const exportSession = Effect.fn("SessionHttpApi.export")(function* (ctx: {
+      params: { sessionID: SessionID }
+      query: typeof WorkspaceRoutingQuery.Type
+    }) {
+      const info = yield* requireSession(ctx.params.sessionID)
+      const messages = yield* SessionError.mapStorageNotFound(session.messages({ sessionID: ctx.params.sessionID }))
+      return { session: info, messages }
     })
 
     const children = Effect.fn("SessionHttpApi.children")(function* (ctx: { params: { sessionID: SessionID } }) {
@@ -405,6 +415,7 @@ export const sessionHandlers = HttpApiBuilder.group(InstanceHttpApi, "session", 
       .handle("list", list)
       .handle("status", status)
       .handle("get", get)
+      .handle("export", exportSession)
       .handle("children", children)
       .handle("todo", todo)
       .handle("diff", diff)

@@ -7,6 +7,7 @@ import * as Option from "effect/Option"
 import * as RefModule from "effect/Ref"
 import os from "os"
 import { PermissionV1 } from "@gyccode/core/v1/permission"
+import { scanPatterns } from "../security/prompt-injection"
 import { SessionID } from "@gyccode/schema/session-id"
 import { EventV2Bridge } from "@/event-v2-bridge"
 import { containsPath } from "@/project/instance-context"
@@ -219,6 +220,14 @@ export const layer = Layer.effect(
           })
           return yield* new PermissionV1.DeniedError({ ruleset })
         })
+
+      // P0-2：提示注入检测——对权限请求的 patterns 扫描注入模式，检测到即拒绝。
+      const injection = scanPatterns(request.patterns)
+      if (injection.detected) {
+        return yield* deny(`prompt-injection:${injection.reason}`, [
+          { permission: request.permission, pattern: "*", action: "deny" as const },
+        ])
+      }
 
       for (const pattern of request.patterns) {
         if (instance && !containsPath(pattern, instance)) {

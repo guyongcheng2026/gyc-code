@@ -483,6 +483,7 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
                 "tool.call_id": opts.toolCallId,
                 "session.id": ctx.sessionID,
                 "message.id": input.processor.message.id,
+                "cost.usd": 0,
               },
             }),
           )

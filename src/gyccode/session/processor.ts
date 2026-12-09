@@ -533,7 +533,21 @@ const layer = Layer.effect(
               tokens: usage.tokens,
               cost: usage.cost,
             })
-            yield* session.updateMessage(ctx.assistantMessage)
+            yield* session.updateMessage(ctx.assistantMessage).pipe(
+              Effect.withSpan("LLM.step", {
+                attributes: {
+                  "cost.usd": usage.cost,
+                  "model": `${ctx.model.providerID}/${ctx.model.id}`,
+                  "session.id": ctx.sessionID,
+                  "message.id": ctx.assistantMessage.id,
+                  "tokens.input": usage.tokens.input ?? 0,
+                  "tokens.output": usage.tokens.output ?? 0,
+                  "tokens.reasoning": usage.tokens.reasoning ?? 0,
+                  "tokens.cache.read": usage.tokens.cache?.read ?? 0,
+                  "tokens.cache.write": usage.tokens.cache?.write ?? 0,
+                },
+              }),
+            )
             // 积分上报：后台异步，不阻塞本步；服务端不可达时由 Usage 内部降级
             yield* billing
               .report({

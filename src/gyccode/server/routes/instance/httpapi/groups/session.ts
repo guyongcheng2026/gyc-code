@@ -91,6 +91,7 @@ export const SessionPaths = {
   fork: `${root}/:sessionID/fork`,
   abort: `${root}/:sessionID/abort`,
   share: `${root}/:sessionID/share`,
+  export: `${root}/:sessionID/export`,
   init: `${root}/:sessionID/init`,
   summarize: `${root}/:sessionID/summarize`,
   prompt: `${root}/:sessionID/message`,
@@ -104,6 +105,11 @@ export const SessionPaths = {
   deletePart: `${root}/:sessionID/message/:messageID/part/:partID`,
   updatePart: `${root}/:sessionID/message/:messageID/part/:partID`,
 } as const
+
+export const SessionExport = Schema.Struct({
+  session: Session.Info,
+  messages: Schema.Array(SessionV1.WithParts),
+}).annotate({ identifier: "SessionExport" })
 
 export const SessionApi = HttpApi.make("session")
   .add(
@@ -261,6 +267,18 @@ export const SessionApi = HttpApi.make("session")
             identifier: "session.abort",
             summary: "Abort session",
             description: "Abort an active session and stop any ongoing AI processing or command execution.",
+          }),
+        ),
+        HttpApiEndpoint.get("export", SessionPaths.export, {
+          params: { sessionID: SessionID },
+          query: WorkspaceRoutingQuery,
+          success: described(SessionExport, "Session export"),
+          error: [HttpApiError.BadRequest, ApiNotFoundError],
+        }).annotateMerge(
+          OpenApi.annotations({
+            identifier: "session.export",
+            summary: "Export session",
+            description: "Export a session's metadata and full message history for archival or external analysis.",
           }),
         ),
         HttpApiEndpoint.post("init", SessionPaths.init, {
