@@ -2,7 +2,6 @@ import type * as Provider from "./provider"
 import type * as ModelsDev from "@gyccode/core/models-dev"
 import { iife } from "@/util/iife"
 import { INCLUDE_ENCRYPTED_REASONING, isKimiFamily, OUTPUT_TOKEN_MAX } from "./transform.shared"
-import { isClaude } from "../../llm/schema/model-family"
 
 const WIDELY_SUPPORTED_EFFORTS = ["low", "medium", "high"]
 const OPENAI_EFFORTS = ["none", "minimal", ...WIDELY_SUPPORTED_EFFORTS, "xhigh"]
@@ -363,7 +362,7 @@ export function variants(model: Provider.Model): Record<string, Record<string, a
         // currently github copilot only returns thinking
         return {}
       }
-      if (isClaude(model.id)) {
+      if (model.id.includes("claude")) {
         return Object.fromEntries(WIDELY_SUPPORTED_EFFORTS.map((effort) => [effort, { reasoningEffort: effort }]))
       }
       const copilotEfforts = iife(() => {

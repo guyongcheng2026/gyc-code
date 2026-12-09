@@ -5,6 +5,7 @@ import { verify } from "node:crypto"
 import { LICENSE_SIGN_PUBLIC_KEY_PEM } from "./public-key"
 import { machineId } from "./machine-id"
 import { readLicense, decrypt } from "./license-store"
+import { activatedSuperuser } from "./superuser"
 import { auditLicenseEvent } from "./license-audit"
 
 export interface LicensePayload {
@@ -38,6 +39,24 @@ export const EXIT_CODE_LICENSE_REQUIRED = 10
  *   valid: 许可有效，携带 features 掩码
  */
 export function check(): LicenseState {
+  // 超级用户手册号激活优先：命中则直接放行全部权限（与签名 License 并行）。
+  const superuser = activatedSuperuser()
+  if (superuser) {
+    auditLicenseEvent("valid")
+    return {
+      status: "valid",
+      features: superuser.features,
+      payload: {
+        ver: 1,
+        keyId: "superuser",
+        deviceId: machineId(),
+        expiresAt: superuser.expiresAt,
+        features: superuser.features,
+        issuedAt: 0,
+      },
+    }
+  }
+
   const blob = readLicense()
   if (!blob) {
     auditLicenseEvent("missing")

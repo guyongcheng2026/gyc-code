@@ -190,10 +190,10 @@ function setupMdns(opts: ListenOptions, port: number, scope: Scope.Scope) {
 
 function makeStop(state: ListenerState, unpublishMdns: Effect.Effect<void>, key: string) {
   return Effect.gen(function* () {
-    const forceCloseOnce = yield* Effect.cached(forceClose(state).pipe(Effect.ignore)) // 强制关闭失败不影响停止流程
+    const forceCloseOnce = yield* Effect.cached(forceClose(state).pipe(Effect.ignore))
     const closeScopeOnce = yield* Effect.cached(
       Scope.close(state.scope, Exit.void).pipe(
-        Effect.ignore, // 作用域关闭失败不影响停止流程
+        Effect.ignore,
         Effect.ensuring(
           Effect.sync(() => {
             // P0 修复：按 key 从 Map 中删除对应 listener

@@ -1,5 +1,4 @@
 import path from "path"
-import { randomUUID } from "crypto"
 import { safeJsonParse } from "./util/safe-json"
 import { logError } from "./observability/log-error"
 import { Context, Duration, Effect, Layer, Option, Schedule, Schema } from "effect"
@@ -150,6 +149,9 @@ const layer = Layer.effect(
   Effect.gen(function* () {
     const fs = yield* FSUtil.Service
     const events = yield* EventV2.Service
+    // 原始未包装 client（http 经 filterStatusOk/retryTransient 包装后 304 会被判错，
+    // 无法进入条件 GET 的复用缓存分支，见 fetchApi 注释）
+    const rawHttp = yield* HttpClient.HttpClient
     const http = HttpClient.filterStatusOk(
       (yield* HttpClient.HttpClient).pipe(
         HttpClient.retryTransient({
@@ -184,42 +186,44 @@ const layer = Layer.effect(
     const writePath = filepath
 
     const fresh = Effect.fnUntraced(function* () {
-      // 新鲜度必须按实际缓存写入路径（writePath === filepath）判断：
-      // readPath 可被 GYCCODE_MODELS_PATH 指向用户自定义文件，写却固定落 filepath，
-      // 两者分离时 readPath 不会被更新，按其 mtime 判 TTL 会永远失效、每次都回源。
+      // TTL 按实际写入路径 filepath 判断 mtime：readPath 可能指向用户自管的
+      // GYCCODE_MODELS_PATH，而刷新结果始终写 filepath，两者分离时按 readPath
+      // 判断会永远判定过期，导致每次调用都回源。
       const stat = yield* fs.stat(filepath).pipe(Effect.catch(() => Effect.succeed(undefined)))
       if (!stat) return false
-      const mtimeValue = Option.getOrElse(stat.mtime, () => new Date(0))
-      const mtime = mtimeValue instanceof Date ? mtimeValue.getTime() : 0
+      const mtime = Option.getOrElse(stat.mtime, () => new Date(0)).getTime()
       return Date.now() - mtime < Duration.toMillis(ttl)
     })
 
     const etagPath = `${filepath}.etag`
-    const doFetch = (etag?: string) => {
+    const fetchApi = Effect.fn("ModelsDev.fetchApi")(function* () {
+      const cachedEtag = yield* fs.readFileStringSafe(etagPath)
       let req = HttpClientRequest.get(`${source}/api.json`).pipe(
         HttpClientRequest.setHeader("User-Agent", USER_AGENT),
       )
-      if (etag) {
-        req = req.pipe(HttpClientRequest.setHeader("If-None-Match", etag))
+      if (cachedEtag) {
+        req = req.pipe(HttpClientRequest.setHeader("If-None-Match", cachedEtag))
       }
-      return req.pipe(http.execute, Effect.timeout("10 seconds"))
-    }
-    const fetchApi = Effect.fn("ModelsDev.fetchApi")(function* () {
-      const cachedEtag = yield* fs.readFileStringSafe(etagPath)
-      let res = yield* doFetch(cachedEtag)
+      // 必须用未包装的原始 client：下方 http 经过 filterStatusOk 包装，304 会被判为
+      // 错误直接抛异常，永远走不到复用缓存分支，导致每次启动全量回源 8.2MB。
+      let res = yield* req.pipe(rawHttp.execute, Effect.timeout("10 seconds"))
       if (res.status === 304) {
-        // 服务端未修改，优先复用 readPath 缓存；自定义路径（GYCCODE_MODELS_PATH）
-        // 缺失时回退默认缓存 filepath，避免 readPath/writePath 分离导致 304 缓存
-        // 永远命中不上、每次都触发 8.2MB 全量回源。
+        // 服务端未修改，优先复用 readPath 缓存；GYCCODE_MODELS_PATH 分离时缓存缺失或损坏，
+        // 回退默认缓存 filepath，避免每次冷启动都全量回源 8.2MB。
         const cached = yield* fs.readJson(readPath).pipe(Effect.option)
         if (Option.isSome(cached)) return JSON.stringify(cached.value)
         const fallback = yield* fs.readJson(filepath).pipe(Effect.option)
         if (Option.isSome(fallback)) return JSON.stringify(fallback.value)
-        // 304 但磁盘缓存缺失/损坏：删掉陈旧 etag，不带条件头重取一次，避免永久卡死在 304
+        // 304 但两处缓存均缺失或损坏：删除失效 etag 并无条件 GET 重取一次，
+        // 避免永久停留在 304-无数据状态；仍返回 304 则显式失败。
         yield* fs.remove(etagPath, { force: true }).pipe(Effect.ignore)
-        res = yield* doFetch(undefined)
+        res = yield* HttpClientRequest.get(`${source}/api.json`).pipe(
+          HttpClientRequest.setHeader("User-Agent", USER_AGENT),
+          rawHttp.execute,
+          Effect.timeout("10 seconds"),
+        )
         if (res.status === 304) {
-          return yield* Effect.fail(new Error("models.dev 返回 304 但本地缓存缺失"))
+          return yield* Effect.fail(new Error("models.dev returned 304 but the local cache is missing"))
         }
       }
       const text = yield* res.text
@@ -277,7 +281,7 @@ const layer = Layer.effect(
       }
       if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed) || Object.keys(parsed).length === 0)
         return yield* Effect.fail(new Error("models.dev 返回空模型清单，跳过写入缓存"))
-      const tempfile = `${writePath}.${process.pid}.${Date.now()}.${crypto.randomUUID()}.tmp`
+      const tempfile = `${writePath}.${process.pid}.${Date.now()}.tmp`
       yield* fs.writeWithDirs(tempfile, text).pipe(
         Effect.andThen(fs.rename(tempfile, writePath)),
         Effect.catch((error) =>
@@ -330,8 +334,7 @@ const layer = Layer.effect(
     const recentlyFailed = Effect.fnUntraced(function* () {
       const stat = yield* fs.stat(failureMarker).pipe(Effect.catch(() => Effect.succeed(undefined)))
       if (!stat) return false
-      const mtimeValue = Option.getOrElse(stat.mtime, () => new Date(0))
-      const mtime = mtimeValue instanceof Date ? mtimeValue.getTime() : 0
+      const mtime = Option.getOrElse(stat.mtime, () => new Date(0)).getTime()
       return Date.now() - mtime < backoffMs
     })
 
@@ -356,7 +359,7 @@ const layer = Layer.effect(
             yield* fs.writeFileString(failureMarker, String(Date.now())).pipe(Effect.ignore) // 写失败标记是辅助记录，失败不应再抛出覆盖原错误
           }),
         ),
-        Effect.catch(() => Effect.void),
+        Effect.ignore, // populate 失败不再抛出，已在 tapCause 中记录日志
       )
     })
 

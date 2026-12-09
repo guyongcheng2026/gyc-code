@@ -245,7 +245,7 @@ const layer = Layer.effect(
             catch: errorMessage,
           }).pipe(
             Effect.tapError((error) => Effect.logError("plugin config hook failed", { error })),
-            Effect.ignore, // 插件 config hook 失败已记录日志，不影响主流程
+            Effect.ignore,
           )
         }
 
@@ -273,7 +273,7 @@ const layer = Layer.effect(
                 catch: errorMessage,
               }).pipe(
                 Effect.tapError((error) => Effect.logError("plugin dispose hook failed", { error })),
-            Effect.ignore, // 插件 dispose hook 失败已记录日志，不影响主流程
+                Effect.ignore,
               ),
             { discard: true },
           ),

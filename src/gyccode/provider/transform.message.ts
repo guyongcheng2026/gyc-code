@@ -2,7 +2,6 @@ import type { AssistantContent, ModelMessage, ToolContent, ToolResultPart, UserC
 import { mergeDeep, unique } from "remeda"
 import type * as Provider from "./provider"
 import { mimeToModality, sanitizeSurrogates, sdkKey } from "./transform.shared"
-import { isClaude } from "../../llm/schema/model-family"
 
 function sanitizeToolResultOutput(content: ToolResultPart): ToolResultPart {
   if (content.output.type === "text" || content.output.type === "error-text") {
@@ -138,7 +137,7 @@ export function normalizeMessages(
   }
 
   // 3) Claude：toolCallId 只允许 [a-zA-Z0-9_-]。
-  if (isClaude(model.api.id)) {
+  if (model.api.id.includes("claude")) {
     const scrub = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "_")
     msgs = msgs.map((msg) => scrubToolCallIds(msg, scrub))
   }

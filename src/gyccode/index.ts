@@ -9,6 +9,8 @@ import { join } from "path"
 import { COMMANDS, COMMAND_KEYS, HIDDEN_COMMANDS_SET, registerTui, registerCommand } from "./command-registry"
 import { InstallationVersion } from "@gyccode/core/installation/version"
 import { requireBase, EXIT_CODE_LICENSE_REQUIRED } from "./license/license-guard"
+import { activate } from "./license/superuser"
+import { machineId } from "./license/machine-id"
 
 // Lazy-load helpers: only import heavy modules when actually needed.
 let _dotenvLoaded = false
@@ -143,6 +145,9 @@ async function main() {
   // License 授权守卫：--help/-h/--version/-v 及 license 指纹/激活命令免检，
   // 其余调用（含 bare gyc 进入 TUI、及所有已注册命令）均需基础授权。
   const licenseFree =
+    // 应急绕过（docs/packaging-decision.md「回滚」章节约定）：授权模块导致
+    // 启动不可用时，GYCCODE_SKIP_LICENSE=1 保持产品可用。
+    process.env.GYCCODE_SKIP_LICENSE === "1" ||
     args.includes("--help") ||
     args.includes("-h") ||
     args.includes("--version") ||
@@ -169,9 +174,28 @@ async function main() {
     // 否则 yargs 会把 `gyc --help` 当成默认命令的帮助、不再输出全局命令列表
     await registerTui(cli, false)
   } else if (first === "license") {
-    // license 指纹/激活命令（未来实现）：当前仅提示，免检已在上方处理。
-    process.stderr.write("license 命令尚未实现，请联系管理员获取 License Key\n")
-    process.exit(EXIT_CODE_LICENSE_REQUIRED)
+    // license 指纹 / 激活（手册号白名单）子命令；免检已在上方处理。
+    const sub = args[1]
+    if (sub === "activate") {
+      const manualNo = args[2]
+      if (!manualNo) {
+        process.stderr.write("用法：gyc license activate <手册号>\n")
+        process.exit(1)
+      }
+      const result = activate(manualNo)
+      if (result.ok) {
+        process.stdout.write(result.message + "\n")
+        process.exit(0)
+      }
+      process.stderr.write(result.message + "\n")
+      process.exit(1)
+    }
+    if (sub === "fingerprint") {
+      process.stdout.write(machineId() + "\n")
+      process.exit(0)
+    }
+    process.stderr.write("用法：gyc license <activate <手册号> | fingerprint>\n")
+    process.exit(1)
   } else if (first && COMMANDS[first]) {
     await registerCommand(cli, COMMANDS[first]!)
   } else {

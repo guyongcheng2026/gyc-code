@@ -268,7 +268,7 @@ const layer = Layer.effect(
     })
 
     const cancel = Effect.fn("SessionPrompt.cancel")(function* (sessionID: SessionID) {
-      yield* Effect.logDebug("cancel", { "session.id": sessionID })
+      yield* Effect.logInfo("cancel", { "session.id": sessionID })
       yield* state.cancel(sessionID)
     })
 
@@ -1371,7 +1371,7 @@ const layer = Layer.effect(
             const { action } = checkTokenBudget(budget)
             if (action === "continue") {
               budget.continuations += 1
-              yield* Effect.logDebug("token budget continuation", {
+              yield* Effect.logInfo("token budget continuation", {
                 "session.id": sessionID,
                 budget: budget.budget,
                 used: budget.used,
@@ -1494,7 +1494,7 @@ const layer = Layer.effect(
               modelID: lastUser.model.modelID,
               providerID: lastUser.model.providerID,
               history: msgs,
-            }).pipe(Effect.tapError((cause) => Effect.logError("标题生成失败", { cause })), Effect.ignore, Effect.forkIn(scope)) // 标题生成异步执行，失败不影响主流程，但上报便于排查
+            }).pipe(Effect.ignore, Effect.forkIn(scope))
 
           // Cross-session memory extraction: every N turns, asynchronously ask a
           // cheap model to distill durable facts/decisions/learnings from the
@@ -1565,7 +1565,7 @@ const layer = Layer.effect(
                   maxMemories: cfg?.max_memories ?? 5,
                 },
               })
-              yield* Effect.logDebug("memory extraction complete", { "session.id": sessionID, count: result.length })
+              yield* Effect.logInfo("memory extraction complete", { "session.id": sessionID, count: result.length })
               // Compact the memory file after extraction: dedup normalized
               // content and enforce the entry cap so the file does not grow
               // unboundedly. Failures are swallowed (best-effort maintenance).
@@ -1625,7 +1625,7 @@ const layer = Layer.effect(
             }).pipe(
               Effect.catch(() =>
                 Effect.sync(() => recordExtractionFailure(sessionID)).pipe(
-                  Effect.andThen(Effect.logDebug("memory extraction failed; backing off", { "session.id": sessionID })),
+                  Effect.andThen(Effect.logInfo("memory extraction failed; backing off", { "session.id": sessionID })),
                 ),
               ),
               Effect.forkIn(scope),
@@ -1767,7 +1767,7 @@ const layer = Layer.effect(
             }
 
             if (step === 1)
-              yield* summary.summarize({ sessionID, messageID: lastUser.id }).pipe(Effect.tapError((cause) => Effect.logError("摘要生成失败", { cause })), Effect.ignore, Effect.forkIn(scope)) // 摘要生成异步执行，失败不影响主流程，但上报便于排查
+              yield* summary.summarize({ sessionID, messageID: lastUser.id }).pipe(Effect.ignore, Effect.forkIn(scope))
 
             yield* plugin.trigger("experimental.chat.messages.transform", {}, { messages: msgs })
 
@@ -1939,20 +1939,22 @@ const layer = Layer.effect(
             Effect.ensuring(instruction.clear(handle.message.id)),
             Effect.onInterrupt(() => finalizeInterruptedAssistant),
           )
-          // With an active goal, ask the independent judge whether the condition
-          // is now met. Await the verdict before converging so the loop does not
-          // act on stale/empty state; failures never block the loop.
+          // With an active goal, ask the independent judge (asynchronously) whether
+          // the condition is now met. Failures never block the loop.
           if (goal.get(sessionID)) {
-            yield* Effect.promise(() => goal.evaluate({ sessionID }))
+            yield* Effect.promise(() => goal.evaluate({ sessionID })).pipe(
+              Effect.ignore,
+              Effect.forkIn(scope),
+            )
+            // A-1（对标指标 16 · 目标漂移控制）：判官异步评估，其裁决在下一轮生效。
+            // 此前这里只 fork 不看结果，bumpReact 也无人调用，导致 goal 永远停不下来。
             const react = goal.bumpReact(sessionID)
             const action = Goal.decideGoalAction(goal.get(sessionID))
             if (action.kind !== "continue") {
-              const reason = (action as { readonly reason?: string }).reason
               yield* Effect.logInfo("goal converged", {
                 "session.id": sessionID,
                 kind: action.kind,
                 react,
-                reason,
               })
               break
             }
@@ -1961,10 +1963,10 @@ const layer = Layer.effect(
           continue
         }
 
-        yield* compaction.prune({ sessionID }).pipe(Effect.tapError((cause) => Effect.logError("自动压缩失败", { cause })), Effect.ignore, Effect.forkIn(scope)) // 压缩异步执行，失败不影响主流程，但上报便于排查
+        yield* compaction.prune({ sessionID }).pipe(Effect.ignore, Effect.forkIn(scope))
         // 任务结束自动快照：在影子仓库生成一个不碰 HEAD 的可回滚 commit。
         // 失败或无变更时 commitTaskEnd 返回 undefined，忽略即可，绝不影响任务收尾。
-        yield* snapshot.commitTaskEnd("任务结束自动快照").pipe(Effect.ignore) // 失败或无变更时 commitTaskEnd 返回 undefined，忽略即可，绝不影响任务收尾
+        yield* snapshot.commitTaskEnd("任务结束自动快照").pipe(Effect.ignore)
         return yield* lastAssistant(sessionID)
       },
     )
@@ -1983,7 +1985,7 @@ const layer = Layer.effect(
     })
 
     const command = Effect.fn("SessionPrompt.command")(function* (input: CommandInput) {
-      yield* Effect.logDebug("command", {
+      yield* Effect.logInfo("command", {
         "session.id": input.sessionID,
         command: input.command,
         agent: input.agent,
@@ -2147,7 +2149,7 @@ const layer = Layer.effect(
         yield* Effect.gen(function* () {
           // CronTask.sessionID 持久化为普通 string，此处按会话层契约打品牌。
           const sessionID = SessionID.make(task.sessionID)
-          const info = yield* sessions.get(sessionID).pipe(Effect.ignore) // 会话获取失败返回 undefined，由下游处理
+          const info = yield* sessions.get(sessionID).pipe(Effect.ignore)
           if (info === undefined) {
             // R1-4 修复：remove 失败（并发场景下正常）vs 会话不存在（异常情况）
             // 分开两个日志级别，避免误诊 remove 的并发失败为 bug
@@ -2188,7 +2190,7 @@ const layer = Layer.effect(
               parts: [{ type: "text", text: promptText }],
             })
             yield* cronScheduler.markFired(task.id)
-            yield* Effect.logDebug("cron task fired", { id: task.id })
+            yield* Effect.logInfo("cron task fired", { id: task.id })
           }).pipe(
             Effect.catchCause((cause: Cause.Cause<unknown>) =>
               Effect.logError("cron task fire failed, will retry next tick", {
@@ -2199,7 +2201,7 @@ const layer = Layer.effect(
             ),
           )
           yield* fireEffect.pipe(Effect.forkScoped)
-        }).pipe(Effect.ignore) // fireEffect 执行失败不影响 cron 任务
+        }).pipe(Effect.ignore)
       }
     })
     yield* cronTick
@@ -2209,7 +2211,7 @@ const layer = Layer.effect(
         Effect.forever,
         Effect.forkScoped,
       )
-      .pipe(Effect.ignore) // cron 定时任务执行失败不影响主流程
+      .pipe(Effect.ignore)
 
     return Service.of({
       cancel,

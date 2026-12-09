@@ -2,7 +2,6 @@ import { mergeDeep } from "remeda"
 import type * as Provider from "./provider"
 import { INCLUDE_ENCRYPTED_REASONING, isKimiFamily, OUTPUT_TOKEN_MAX, sdkKey } from "./transform.shared"
 import { isLegacyGemini } from "./transform.variants"
-import { isClaude } from "../../llm/schema/model-family"
 
 const GEMINI_MODELS_WITH_SAMPLING_DEFAULTS = [
   /gemini-2[.-]5(?:[.-]|$)/,
@@ -15,7 +14,7 @@ export function temperature(model: Provider.Model) {
   const id = model.api.id.toLowerCase()
   if (id.includes("north-mini-code")) return 1.0
   if (id.includes("qwen")) return 0.55
-  if (isClaude(id)) return undefined
+  if (id.includes("claude")) return undefined
   if (id.includes("gemini"))
     return GEMINI_MODELS_WITH_SAMPLING_DEFAULTS.some((model) => model.test(id)) ? 1.0 : undefined
   if (id.includes("glm-4.6")) return 1.0
@@ -62,7 +61,7 @@ export function options(input: {
 
   if (
     input.model.api.npm === "@ai-sdk/google-vertex/anthropic" ||
-    (!isClaude(input.model.api.id) && input.model.api.npm === "@ai-sdk/anthropic")
+    (!input.model.api.id.includes("claude") && input.model.api.npm === "@ai-sdk/anthropic")
   ) {
     result["toolStreaming"] = false
   }

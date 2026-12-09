@@ -573,6 +573,7 @@ function custom(dep: CustomDep): Record<string, CustomLoader> {
 
       const autoload = Boolean(project)
       if (!autoload) return { autoload: false }
+      let tokenCache: { token: string; expiresAt: number } | null = null
       return {
         autoload: true,
         vars(_options: Record<string, unknown>) {
@@ -587,13 +588,16 @@ function custom(dep: CustomDep): Record<string, CustomLoader> {
           project,
           location,
           fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
-            const { GoogleAuth } = await import("google-auth-library")
-            const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] })
-            const client = await auth.getClient()
-            const token = await client.getAccessToken()
-
+            const now = Date.now()
+            if (!tokenCache || now >= tokenCache.expiresAt) {
+              const { GoogleAuth } = await import("google-auth-library")
+              const auth = new GoogleAuth({ scopes: ["https://www.googleapis.com/auth/cloud-platform"] })
+              const client = await auth.getClient()
+              const creds = await client.getAccessToken()
+              tokenCache = { token: creds.token ?? "", expiresAt: now + 50 * 60_000 }
+            }
             const headers = new Headers(init?.headers)
-            headers.set("Authorization", `Bearer ${token.token}`)
+            headers.set("Authorization", `Bearer ${tokenCache.token}`)
 
             return fetch(input, { ...init, headers })
           },
@@ -2180,19 +2184,11 @@ const layer = Layer.effect(
       // 零配置场景优先挑免费模型：用户装完应能直接开跑，不必先去 /connect。
       // 清单命中不了时退回原有排序，取到的仍是同一个 sort 结果，不改变既有行为。
       const freeID = pickDefaultFreeModel(provider.models)
-      const freeModel = freeID !== undefined ? provider.models[freeID] : undefined
-      if (!freeModel) {
-        const sorted = sort(Object.values(provider.models))
-        const fallback = sorted[0]
-        if (!fallback) return yield* new NoModelsError({ providerID: provider.id })
-        return {
-          providerID: provider.id,
-          modelID: ModelV2.ID.make(fallback.id),
-        }
-      }
+      const model = freeID !== undefined ? provider.models[freeID] : sort(Object.values(provider.models))[0]
+      if (!model) return yield* new NoModelsError({ providerID: provider.id })
       return {
         providerID: provider.id,
-        modelID: ModelV2.ID.make(freeModel.id),
+        modelID: ModelV2.ID.make(model.id),
       }
     })
 
@@ -2254,8 +2250,6 @@ const layer = Layer.effect(
 const priority = ["gpt-5", "claude-sonnet-4", "big-pickle", "gemini-3-pro"]
 const smallModelFamilyPriority = ["gemini-flash", "gpt-nano", "claude-haiku"]
 export function sort<T extends { id: string }>(models: T[]) {
-  // priority.findIndex 未命中返回 -1，在 "desc" 下会被排到末尾，即“最低优先级”；
-  // 命中的越靠前，值越大，排序越靠前。
   return sortBy(
     models,
     [(model) => priority.findIndex((filter) => model.id.includes(filter)), "desc"],

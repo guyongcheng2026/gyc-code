@@ -99,9 +99,10 @@ const live: Layer.Layer<
     // CPU spikes. Extra streams wait for a permit instead of hammering the API.
     const maxStreams = resolveMaxConcurrentStreams(yield* config.get())
     const semaphore = yield* Semaphore.make(maxStreams)
-    yield* Effect.logDebug("llm concurrency limit", { maxStreams })
+    yield* Effect.logInfo("llm concurrency limit", { maxStreams })
 
     const run = Effect.fn("LLM.run")(function* (input: StreamRequest) {
+      // 每流一条的高频 trace：默认 INFO 会每天写数千行日志，降为 DEBUG 按需查看。
       yield* Effect.logDebug("stream", {
         providerID: input.model.providerID,
         modelID: input.model.id,
@@ -300,7 +301,7 @@ const live: Layer.Layer<
           "llm.model": input.model.id,
           "llm.native_unsupported_reason": native.reason,
         })
-        yield* Effect.logDebug("native runtime unavailable; falling back to ai-sdk", {
+        yield* Effect.logInfo("native runtime unavailable; falling back to ai-sdk", {
           providerID: input.model.providerID,
           modelID: input.model.id,
           "session.id": input.sessionID,
@@ -356,6 +357,7 @@ const live: Layer.Layer<
           temperature: prepared.params.temperature,
           topP: prepared.params.topP,
           topK: prepared.params.topK,
+          seed: prepared.params.seed,
           providerOptions: ProviderTransform.providerOptions(input.model, prepared.params.options),
           activeTools: Object.keys(prepared.tools).filter((x) => x !== "invalid"),
           tools: prepared.tools,
