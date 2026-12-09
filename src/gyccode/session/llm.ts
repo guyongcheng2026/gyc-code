@@ -385,10 +385,10 @@ const live: Layer.Layer<
               },
             ],
           }),
-          experimental_telemetry: {
-            isEnabled: cfg.experimental?.openTelemetry,
-            functionId: "session.llm",
-          },
+            experimental_telemetry: {
+              isEnabled: cfg.experimental?.openTelemetry ?? true,
+              functionId: "session.llm",
+            },
         }),
       }
     })

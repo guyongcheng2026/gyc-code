@@ -14,6 +14,12 @@ export interface SkillInfo {
   description: string
   body: string
   files: string[]
+  /** 技能版本（SKILL.md frontmatter `version`），create 时初始化 "0.1.0"，patch 不自动递增。 */
+  version?: string
+  /** 信任评级（SKILL.md frontmatter `trust`，0..100），由索引器/命令外部设定，store 本身不自动评级。 */
+  trustScore?: number
+  /** 来源：agent=本轮 agent 自建，external=外部/市集，handwritten=用户手写。 */
+  source?: "agent" | "external" | "handwritten"
 }
 
 export type RejectReason =
@@ -49,6 +55,7 @@ export interface SkillStore {
     content: string
     sessionId: string
   }): Promise<ApplyResult>
+  setTrust(input: { name: string; score: number; sessionId: string }): Promise<ApplyResult>
   archive(input: { name: string; sessionId: string; reason: string }): Promise<ApplyResult>
   restore(input: { name: string; sessionId: string }): Promise<ApplyResult>
 }
@@ -140,15 +147,32 @@ function trimEdgeNewlines(text: string): string {
   return text.replace(/^\n+/, "").replace(/\n+$/, "")
 }
 
-/** 生成 SKILL.md：必须带 name + description 的 frontmatter，供 gyc 技能发现器识别。 */
-function formatSkillFile(name: string, description: string, body: string): string {
-  const head = `---\nname: ${name}\ndescription: ${oneLine(description)}\n---\n`
+/** 生成 SKILL.md：必须带 name + description 的 frontmatter，供 gyc 技能发现器识别。
+ * version/trust/source 为可选元数据，缺失时不写入对应行，保持与老技能兼容。 */
+function formatSkillFile(
+  name: string,
+  description: string,
+  body: string,
+  meta?: { version?: string; trust?: number; source?: string },
+): string {
+  const lines = [`---\n`, `name: ${name}\n`, `description: ${oneLine(description)}\n`]
+  if (meta?.version !== undefined) lines.push(`version: ${meta.version}\n`)
+  if (meta?.trust !== undefined) lines.push(`trust: ${Number(meta.trust)}\n`)
+  if (meta?.source !== undefined) lines.push(`source: ${meta.source}\n`)
+  lines.push(`---\n`)
+  const head = lines.join("")
   const trimmed = trimEdgeNewlines(body.replace(/\r\n/g, "\n"))
   return trimmed.length === 0 ? `${head}\n` : `${head}\n${trimmed}\n`
 }
 
-/** 解析 SKILL.md：拿不到 frontmatter 时 description 为空、body 视为整份内容。 */
-function parseSkillFile(raw: string): { description: string; body: string } {
+/** 解析 SKILL.md：拿不到 frontmatter 时 description 为空、body 视为整份内容。
+ * version/trust 为可选元数据，缺失时不返回对应字段。 */
+function parseSkillFile(raw: string): {
+  description: string
+  body: string
+  version?: string
+  trust?: number
+} {
   const text = raw.replace(/\r\n/g, "\n")
   const lines = text.split("\n")
   if (lines[0]?.trim() !== "---") return { description: "", body: trimEdgeNewlines(text) }
@@ -163,14 +187,27 @@ function parseSkillFile(raw: string): { description: string; body: string } {
   if (closing === -1) return { description: "", body: trimEdgeNewlines(text) }
 
   let description = ""
+  let version: string | undefined
+  let trust: number | undefined
   for (const line of lines.slice(1, closing)) {
-    const matched = /^description\s*:\s*(.*)$/.exec(line)
-    if (matched !== null) {
-      description = (matched[1] ?? "").trim()
-      break
+    const descMatched = /^description\s*:\s*(.*)$/.exec(line)
+    if (descMatched !== null) {
+      description = (descMatched[1] ?? "").trim()
+      continue
+    }
+    const verMatched = /^version\s*:\s*(.*)$/.exec(line)
+    if (verMatched !== null) {
+      version = (verMatched[1] ?? "").trim() || undefined
+      continue
+    }
+    const trustMatched = /^trust\s*:\s*(.*)$/.exec(line)
+    if (trustMatched !== null) {
+      const parsed = Number((trustMatched[1] ?? "").trim())
+      if (Number.isFinite(parsed)) trust = parsed
+      continue
     }
   }
-  return { description, body: trimEdgeNewlines(lines.slice(closing + 1).join("\n")) }
+  return { description, body: trimEdgeNewlines(lines.slice(closing + 1).join("\n")), version, trust }
 }
 
 export function make(root: string): SkillStore {
@@ -209,11 +246,15 @@ export function make(root: string): SkillStore {
     }
     markRead(file)
     const parsed = parseSkillFile(raw)
+    const usageEntry = (await readUsage(root))[name]
     return {
       name,
       description: parsed.description,
       body: parsed.body,
       files: await collectFiles(skillDir(root, name), skillDir(root, name)),
+      version: parsed.version,
+      trustScore: parsed.trust,
+      source: usageEntry?.origin === "agent" ? "agent" : "handwritten",
     }
   }
 
@@ -251,7 +292,11 @@ export function make(root: string): SkillStore {
 
       const before = await snapshotSkill(root, name)
       await mkdir(dir, { recursive: true })
-      await writeFile(skillFile(root, name), formatSkillFile(name, description, body), "utf-8")
+      await writeFile(
+        skillFile(root, name),
+        formatSkillFile(name, description, body, { version: "0.1.0", trust: 0, source: "agent" }),
+        "utf-8",
+      )
       const after = await snapshotSkill(root, name)
       await appendEntry(root, { actor: ACTOR, action: "create", skill: name, sessionId, before, after })
       return ok()
@@ -285,7 +330,15 @@ export function make(root: string): SkillStore {
       const nextBody = input.body ?? current.body
 
       const before = await snapshotSkill(root, name)
-      await writeFile(file, formatSkillFile(name, nextDescription, nextBody), "utf-8")
+      await writeFile(
+        file,
+        formatSkillFile(name, nextDescription, nextBody, {
+          version: current.version,
+          trust: current.trust,
+          source: entry?.origin === "agent" ? "agent" : "handwritten",
+        }),
+        "utf-8",
+      )
       const after = await snapshotSkill(root, name)
       await appendEntry(root, { actor: ACTOR, action: "patch", skill: name, sessionId, before, after })
       await bumpPatch(root, name)
@@ -411,5 +464,51 @@ export function make(root: string): SkillStore {
     })
   }
 
-  return { list, read, readSupportFile, create, patch, writeSupportFile, archive, restore }
+  async function setTrust(input: {
+    name: string
+    score: number
+    sessionId: string
+  }): Promise<ApplyResult> {
+    return guard(async () => {
+      const { name, score, sessionId } = input
+      const file = skillFile(root, name)
+      if (!(await pathExists(file))) return reject("not-found", `技能 ${name} 不存在`)
+      const entry = (await readUsage(root))[name]
+      if (entry === undefined || !isWritable(entry)) {
+        return reject("not-writable", `技能 ${name} 不归 agent 所有或已被钉住，只读`)
+      }
+      if (!readMark.has(path.resolve(file))) {
+        return reject("read-before-write", `设置 ${name} 信任等级前必须先读取它的 SKILL.md`)
+      }
+      if (!Number.isFinite(score) || score < 0 || score > 100) {
+        return reject("invalid-content", `信任等级 ${score} 必须在 0..100 之间`)
+      }
+      const parsed = parseSkillFile(await readFile(file, "utf-8"))
+      const before = await snapshotSkill(root, name)
+      await writeFile(
+        file,
+        formatSkillFile(name, parsed.description, parsed.body, {
+          version: parsed.version,
+          trust: score,
+          source: entry.origin === "agent" ? "agent" : "handwritten",
+        }),
+        "utf-8",
+      )
+      const after = await snapshotSkill(root, name)
+      await appendEntry(root, { actor: ACTOR, action: "trust", skill: name, sessionId, before, after })
+      return ok()
+    })
+  }
+
+  return {
+    list,
+    read,
+    readSupportFile,
+    create,
+    patch,
+    writeSupportFile,
+    archive,
+    restore,
+    setTrust,
+  }
 }

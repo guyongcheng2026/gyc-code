@@ -770,7 +770,7 @@ const layer = Layer.effect(
       // model lookup is warranted even when the agent declares no variant.
       const userText = input.parts
         .filter((p) => p.type === "text")
-        .map((p) => p.text)
+        .map((p) => (p as { text: string }).text)
         .join(" ")
       const thinkingTarget = thinkingKeywordTarget(userText)
 
@@ -1347,7 +1347,7 @@ const layer = Layer.effect(
               .filter((m) => m.info.role === "user")
               .flatMap((m) => m.parts)
               .filter((p): p is SessionV1.TextPart => p.type === "text" && !("synthetic" in p && p.synthetic))
-              .map((p) => p.text)
+              .map((p) => (p as { text: string }).text)
               .join(" ")
             const target = parseTokenBudgetNL(budgetText)
             if (target) budget = { budget: target, used: 0, continuations: 0, lastIncrement: 0 }
@@ -1520,7 +1520,7 @@ const layer = Layer.effect(
                 .filter((m) => m.info.role === "user")
                 .flatMap((m) => m.parts)
                 .filter((p): p is SessionV1.TextPart => p.type === "text" && !("synthetic" in p && p.synthetic))
-                .map((p) => p.text)
+                .map((p) => (p as { text: string }).text)
                 .join(" ")
                 .slice(-2000)
               if (!recent.trim()) return
@@ -1578,7 +1578,7 @@ const layer = Layer.effect(
               // threshold, ask the cheap model to synthesize a structured
               // summary and persist it back to the memory file. Same LLM path as
               // extraction; failures are swallowed so the main loop is untouched.
-              const dreamEntries = yield* Effect.promise(readMemories)
+              const dreamEntries = yield* Effect.promise(() => readMemories())
               const dreamState = yield* Effect.promise(readDreamState)
               yield* maybeDream({
                 state: dreamState,
@@ -1779,7 +1779,7 @@ const layer = Layer.effect(
                 ? ""
                 : lastUserMsg.parts
                     .filter((part) => part.type === "text")
-                    .map((part) => part.text)
+                    .map((part) => (part as { text: string }).text)
                     .join(" ")
                     .slice(0, 500)
             const [skills, env, instructionResolved, mcpInstructions, memories, owner] = yield* Effect.all([
@@ -2098,7 +2098,7 @@ const layer = Layer.effect(
               description: cmd.description ?? "",
               command: input.command,
               model: { providerID: taskModel.providerID, modelID: taskModel.modelID },
-              prompt: templateParts.find((y) => y.type === "text")?.text ?? "",
+              prompt: (templateParts.find((y) => y.type === "text") as { text: string } | undefined)?.text ?? "",
             },
           ]
         : [...uniqueTemplateParts, ...(input.parts ?? [])]

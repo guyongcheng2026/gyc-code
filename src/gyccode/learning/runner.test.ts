@@ -40,6 +40,7 @@ function makeFakeStore(options: { reject?: string; reason?: RejectReason } = {})
       calls.writes.push(input)
       return verdict(input.name)
     },
+    setTrust: async () => ({ ok: true }),
     archive: async () => ({ ok: true }),
     restore: async () => ({ ok: true }),
   }

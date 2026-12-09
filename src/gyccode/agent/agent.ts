@@ -437,7 +437,7 @@ const layer = Layer.effect(
 
         const params = {
           experimental_telemetry: {
-            isEnabled: cfg.experimental?.openTelemetry,
+            isEnabled: cfg.experimental?.openTelemetry ?? true,
           },
           temperature: 0.3,
           messages: [

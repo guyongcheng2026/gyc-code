@@ -385,6 +385,12 @@ export const Info = Schema.Struct({
       mcp_timeout: Schema.optional(PositiveInt).annotate({
         description: "Timeout in milliseconds for model context protocol (MCP) requests",
       }),
+      sandbox: Schema.optional(Schema.Boolean).annotate({
+        description: "Enable sandboxed execution for bash/tool commands (Job Object on win32, passthrough otherwise)",
+      }),
+      requireApproval: Schema.optional(Schema.Boolean).annotate({
+        description: "开启后，dangerous/blocked 级权限即使在 bypassPermissions 模式下也需人工显式确认，并审计",
+      }),
       policies: Schema.optional(Schema.mutable(Schema.Array(ConfigExperimental.Policy))).annotate({
         description: "Policy statements applied to supported resources, such as provider access",
       }),

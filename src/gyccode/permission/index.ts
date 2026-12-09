@@ -13,6 +13,8 @@ import { containsPath } from "@/project/instance-context"
 import { Database } from "@gyccode/core/database/database"
 import { PermissionDenialTable } from "@gyccode/core/session/sql"
 import { resolveAction, writeDangerLevel, type PermissionAction, type PermissionMode } from "./modes"
+import { Config } from "@/config/config"
+import { logWarn } from "@core/observability/log-error"
 
 export const Event = PermissionV1.Event
 
@@ -130,6 +132,8 @@ export const layer = Layer.effect(
     // 单测只 provide 事件总线时取不到，落库自动跳过。
     const maybeDatabase = yield* Effect.serviceOption(Database.Service)
     const database = Option.isNone(maybeDatabase) ? undefined : maybeDatabase.value
+    const maybeConfig = yield* Effect.serviceOption(Config.Service)
+    const config = Option.isNone(maybeConfig) ? undefined : maybeConfig.value
     const stateCache = yield* InstanceState.make<State>(
       Effect.fn("Permission.state")(function* (ctx) {
         void ctx
@@ -170,8 +174,32 @@ export const layer = Layer.effect(
       // 让它沿用既有询问链路。
       const mode = yield* RefModule.get(state.mode)
       const level = writeDangerLevel(request.permission)
-      const modeAction: PermissionAction | undefined =
+      let modeAction: PermissionAction | undefined =
         level === undefined ? undefined : resolveAction(level, mode)
+      // requireApproval：dangerous/blocked 即使被模式放行（如 bypassPermissions 下的
+      // dangerous），也需人工显式确认，并审计。blocked 本身已被 resolveAction 拒绝，
+      // 此处只把 dangerous 的 silent allow 提升为 ask。
+      let requireApproval = false
+      if (config) {
+        const info = yield* config.get()
+        requireApproval = info.experimental?.requireApproval === true
+      }
+      const isHighRisk = level === "dangerous" || level === "blocked"
+      if (requireApproval && isHighRisk && modeAction === "allow") {
+        modeAction = "ask"
+        yield* Effect.sync(() =>
+          logWarn(
+            "permission.high-risk.escalate",
+            `high-risk ${level} permission ${request.permission} escalated to ask`,
+            {
+              "session.id": request.sessionID,
+              permission: request.permission,
+              level,
+              mode,
+            },
+          ),
+        )
+      }
       // A-3：dontAsk 对**所有**权限生效（不限于 write/bash 这三类登记过的），
       // 未命中 allow 的一律拒绝，绝不挂 Deferred 等用户。
       const isDontAsk = mode === "dontAsk"
@@ -295,7 +323,7 @@ export const layer = Layer.effect(
             : new PermissionV1.RejectedError(),
         )
 
-        const toReject = (yield* RefModule.get(state.pending)).entries().filter(
+        const toReject = Array.from((yield* RefModule.get(state.pending)).entries()).filter(
           ([, item]) => item.info.sessionID === existing.info.sessionID,
         )
         yield* RefModule.modify(state.pending, (m) => {
@@ -329,7 +357,7 @@ export const layer = Layer.effect(
       }
 
       const approved = yield* RefModule.get(state.approved)
-      const toResolve = (yield* RefModule.get(state.pending)).entries().filter(([, item]) => {
+      const toResolve = Array.from((yield* RefModule.get(state.pending)).entries()).filter(([, item]) => {
         if (item.info.sessionID !== existing.info.sessionID) return false
         return item.info.patterns.every(
           (pattern) => evaluate(item.info.permission, pattern, approved).action === "allow",

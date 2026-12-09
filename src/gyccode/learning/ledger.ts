@@ -17,7 +17,7 @@ export interface LedgerEntry {
   id: string
   ts: string
   actor: "agent" | "curator" | "user"
-  action: "create" | "patch" | "write_file" | "archive" | "restore"
+  action: "create" | "patch" | "write_file" | "archive" | "restore" | "trust"
   skill: string
   evidence: { sessionId: string }
   before: FileSnapshot[]

@@ -75,8 +75,15 @@ function memoryDir(): string {
   return path.join(gycMemoryHome(), "memory")
 }
 
-export function userModelPath(): string {
-  return path.join(memoryDir(), "USER.md")
+/** 画像层文件路径。无参数时保持当前全局路径（memory/USER.md），向后兼容；
+ * 传入 projectID/agentID 时进入 memory/<projectID>/<agentID>/USER.md，
+ * 实现按项目/代理范围的画像隔离（T5/T7）。 */
+export function userModelPath(projectID?: string, agentID?: string): string {
+  const base = path.join(gycMemoryHome(), "memory")
+  if (projectID === undefined && agentID === undefined) return path.join(base, "USER.md")
+  const scopeProject = projectID ?? "global"
+  const scopeAgent = agentID ?? "default"
+  return path.join(base, scopeProject, scopeAgent, "USER.md")
 }
 
 function normalizeForDedupe(value: string): string {
@@ -109,9 +116,9 @@ function parse(content: string): UserModelEntry[] {
 }
 
 /** 读画像条目。文件缺失或损坏都返回空数组——画像层是尽力而为的，不阻断会话。 */
-export async function readUserModel(): Promise<UserModelEntry[]> {
+export async function readUserModel(projectID?: string, agentID?: string): Promise<UserModelEntry[]> {
   try {
-    const content = await readFile(userModelPath(), "utf-8")
+    const content = await readFile(userModelPath(projectID, agentID), "utf-8")
     return parse(content)
   } catch {
     return []
@@ -119,14 +126,15 @@ export async function readUserModel(): Promise<UserModelEntry[]> {
 }
 
 // 画像层每轮循环都会被读取，用一层短 TTL 缓存避免重复读盘。
-// 写入后立即失效，保证同进程内读写一致。
-let cached: { time: number; value: UserModelEntry[] } | undefined
+// 缓存按作用域键，避免不同项目/代理的画像互相读脏；写入后立即失效。
+let cached: { time: number; value: UserModelEntry[]; scope: string } | undefined
 const CACHE_TTL_MS = 30_000
 
-export async function readUserModelCached(): Promise<UserModelEntry[]> {
-  if (cached !== undefined && Date.now() - cached.time < CACHE_TTL_MS) return cached.value
-  const value = await readUserModel()
-  cached = { time: Date.now(), value }
+export async function readUserModelCached(projectID?: string, agentID?: string): Promise<UserModelEntry[]> {
+  const scope = `${projectID ?? ""}|${agentID ?? ""}`
+  if (cached !== undefined && cached.scope === scope && Date.now() - cached.time < CACHE_TTL_MS) return cached.value
+  const value = await readUserModel(projectID, agentID)
+  cached = { time: Date.now(), value, scope }
   return value
 }
 
@@ -178,24 +186,29 @@ export function enforceLimit(
 }
 
 /** 追加一条画像条目：去重、执行上限、原子落盘。返回落盘后的全部条目。 */
-export async function writeUserModel(entry: string): Promise<UserModelEntry[]> {
+export async function writeUserModel(
+  entry: string,
+  projectID?: string,
+  agentID?: string,
+): Promise<UserModelEntry[]> {
   const run = async (): Promise<UserModelEntry[]> => {
     const value = entry.trim()
-    if (value.length === 0) return readUserModel()
+    if (value.length === 0) return readUserModel(projectID, agentID)
 
     // 跨进程文件锁：与 memory-bridge 的记忆写入同一套保护。进程内 writeQueue 只
     // 串行化单实例，多开几个 gyc 会话时画像层同样是「读 → 改 → 写」，没有这把锁
     // 会互相覆盖丢更新。
-    const fileLock = createFileLock(userModelPath())
+    const fileLock = createFileLock(userModelPath(projectID, agentID))
     return fileLock.withLock(async () => {
-      const existing = await readUserModel()
+      const existing = await readUserModel(projectID, agentID)
       const next = enforceLimit([
         ...existing,
         { key: `user_${existing.length}`, value, tags: value.match(/#\w+/g) ?? [] },
       ])
 
-      await mkdir(memoryDir(), { recursive: true })
-      await atomicWrite(userModelPath(), next.map((item) => item.value).join(SEP) + SEP)
+      const targetDir = path.dirname(userModelPath(projectID, agentID))
+      await mkdir(targetDir, { recursive: true })
+      await atomicWrite(userModelPath(projectID, agentID), next.map((item) => item.value).join(SEP) + SEP)
       cached = undefined
       return next
     })

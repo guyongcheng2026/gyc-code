@@ -11,10 +11,15 @@ import { gycMemoryHome } from "./home"
 // 使在飞行中的读不再回写快照，避免"写后读到写前内容"（见 readMemoriesCached）。
 // P1 修复：跨会话记忆按项目隔离
 // 基于 process.cwd() 生成项目隔离路径，避免不同项目记忆相互污染
-export function getMemoryDir(): string {
+export function getMemoryDir(agentID?: string): string {
   const memDir = path.join(gycMemoryHome(), "memory")
   const projectKey = getProjectKey()
-  return path.join(memDir, projectKey)
+  // 无 agentID 时保持原有项目级目录（memory/<projectKey>），向后兼容现有记忆文件；
+  // 传入 agentID 时再向下一级（memory/<projectKey>/<agentID>），实现按代理范围隔离（T5/T7）。
+  if (agentID === undefined || agentID === "default") {
+    return path.join(memDir, projectKey)
+  }
+  return path.join(memDir, projectKey, agentID)
 }
 
 export function getProjectKey(): string {
@@ -26,10 +31,10 @@ export function getProjectKey(): string {
 
 // Lazy getters to avoid module-level dependency on process.cwd()
 // which can change during tests or multi-project scenarios.
-const getMemDir = () => getMemoryDir()
+const getMemDir = (agentID?: string) => getMemoryDir(agentID)
 const getLegacyDir = () => path.join(gycMemoryHome(), "memory")
 
-const getMemoryPath = () => path.join(getMemDir(), "gyccode_memory.md")
+const getMemoryPath = (agentID?: string) => path.join(getMemDir(agentID), "gyccode_memory.md")
 
 // 兼容旧文件名：读取时新文件缺失则回退旧文件，写入始终写新名
 const getLegacyMemoryPath = () => path.join(getLegacyDir(), "hermes_gyccode_memory.md")
@@ -62,8 +67,18 @@ const optionalStat = async (file: string): Promise<{ mtimeMs: number; size: numb
 }
 
 /** Read memory entries from the memory file */
-export async function readMemories(): Promise<MemoryEntry[]> {
+export async function readMemories(agentID?: string): Promise<MemoryEntry[]> {
   try {
+    if (agentID !== undefined && agentID !== "default") {
+      // 指定代理时只读该代理的隔离目录，不回退到项目级旧文件，保证隔离。
+      const content = await readFile(getMemoryPath(agentID), "utf-8")
+      const blocks = content.split(SEP).filter(Boolean)
+      return blocks.map((block, i) => ({
+        key: block.trim().split("\n")[0]?.trim().match(/^#memory_(.+)$/i)?.[1] ?? String(i),
+        value: block.trim(),
+        tags: stripKeyHeader(block).match(/#\w+/g) || [],
+      }))
+    }
     const [projectStat, legacyStat, preProjectStat] = await Promise.all([
       optionalStat(getMemoryPath()),
       optionalStat(getLegacyMemoryPath()),
@@ -74,11 +89,7 @@ export async function readMemories(): Promise<MemoryEntry[]> {
       .catch(() => readFile(getLegacyMemoryPath(), "utf-8"))
       .catch(() => readFile(getPreProjectMemoryPath(), "utf-8"))
     const blocks = content.split(SEP).filter(Boolean)
-    // tags 只从正文提取：block 以 "#memory_<key>" 头行开头，若直接对整块匹配
-    // 会把 key 当成标签，任何含 "memory" 的查询都会给所有条目加权（检索噪音）
     return blocks.map((block, i) => ({
-      // Keep the key already stored in the file header; deriving it from the
-      // array index made every key drift as soon as entries were added/evicted.
       key: block.trim().split("\n")[0]?.trim().match(/^#memory_(.+)$/i)?.[1] ?? String(i),
       value: block.trim(),
       tags: stripKeyHeader(block).match(/#\w+/g) || [],
@@ -145,22 +156,25 @@ async function atomicWriteFile(filePath: string, content: string): Promise<void>
 export async function writeMemoryFile(
   entry: MemoryEntry,
   append = true,
+  agentID?: string,
 ): Promise<void> {
-  const fileLock = createFileLock(getMemoryPath())
+  const fileLock = createFileLock(getMemoryPath(agentID))
 
   await fileLock.withLock(async () => {
     // P1 修复：每次写入前确保目录存在
-    await mkdir(getMemDir(), { recursive: true }).catch(() => {
+    await mkdir(getMemDir(agentID), { recursive: true }).catch(() => {
       // 目录已存在时 mkdir 报 EEXIST 属正常；真失败会由下方读写暴露
     })
 
-    const existing = await readFile(getMemoryPath(), "utf-8")
-      .catch(() => readFile(getLegacyMemoryPath(), "utf-8"))
-      .catch(() => readFile(getPreProjectMemoryPath(), "utf-8"))
-      .catch(() => "")
+    const existing = agentID !== undefined && agentID !== "default"
+      ? await readFile(getMemoryPath(agentID), "utf-8").catch(() => "")
+      : await readFile(getMemoryPath(), "utf-8")
+        .catch(() => readFile(getLegacyMemoryPath(), "utf-8"))
+        .catch(() => readFile(getPreProjectMemoryPath(), "utf-8"))
+        .catch(() => "")
 
     if (!append) {
-      await atomicWriteFile(getMemoryPath(), `${KEY_PREFIX}${entry.key}\n${entry.value}${SEP}`)
+      await atomicWriteFile(getMemoryPath(agentID), `${KEY_PREFIX}${entry.key}\n${entry.value}${SEP}`)
       invalidateMemoryCache()
       return
     }
@@ -185,21 +199,21 @@ export async function writeMemoryFile(
 
     const newBlock = `${KEY_PREFIX}${entry.key}\n${entry.value}`
     const content = [...blocks, newBlock].join(SEP) + SEP
-    await atomicWriteFile(getMemoryPath(), content)
+    await atomicWriteFile(getMemoryPath(agentID), content)
     invalidateMemoryCache()
   })
 }
 
 /** Compact memories: dedup existing entries and enforce the cap. */
-export async function syncMemories(): Promise<MemoryEntry[]> {
-  const fileLock = createFileLock(getMemoryPath())
+export async function syncMemories(agentID?: string): Promise<MemoryEntry[]> {
+  const fileLock = createFileLock(getMemoryPath(agentID))
 
   return await fileLock.withLock(async () => {
     // P1 修复：每次写入前确保目录存在
-    await mkdir(getMemDir(), { recursive: true }).catch(() => {
+    await mkdir(getMemDir(agentID), { recursive: true }).catch(() => {
       // 目录已存在时 mkdir 报 EEXIST 属正常；真失败会由下方读写暴露
     })
-    const entries = await readMemories()
+    const entries = await readMemories(agentID)
     if (entries.length === 0) return entries
 
     // Dedup by normalized content, keeping the first occurrence.
@@ -218,25 +232,25 @@ export async function syncMemories(): Promise<MemoryEntry[]> {
     // readMemories returns value = full block (header line included),
     // so write the values back as-is without prepending another header.
     const content = capped.map((e) => e.value).join(SEP) + SEP
-    await atomicWriteFile(getMemoryPath(), content)
+    await atomicWriteFile(getMemoryPath(agentID), content)
     invalidateMemoryCache()
     return capped
   })
 }
 
 /** Evict oldest entries until count <= max. */
-export async function enforceMemoryCap(maxEntries?: number): Promise<void> {
+export async function enforceMemoryCap(maxEntries?: number, agentID?: string): Promise<void> {
   const cap = maxEntries ?? MEMORY_MAX_ENTRIES
-  const fileLock = createFileLock(getMemoryPath())
+  const fileLock = createFileLock(getMemoryPath(agentID))
   await fileLock.withLock(async () => {
-    await mkdir(getMemDir(), { recursive: true }).catch(() => {
+    await mkdir(getMemDir(agentID), { recursive: true }).catch(() => {
       // 目录已存在时 mkdir 报 EEXIST 属正常；真失败会由下方读写暴露
     })
-    const entries = await readMemories()
+    const entries = await readMemories(agentID)
     if (entries.length <= cap) return
     const keep = entries.slice(entries.length - cap)
     const content = keep.map((e) => e.value).join(SEP) + SEP
-    await atomicWriteFile(getMemoryPath(), content)
+    await atomicWriteFile(getMemoryPath(agentID), content)
     invalidateMemoryCache()
   })
 }
@@ -259,8 +273,12 @@ export async function readMemoriesCached(): Promise<MemoryEntry[]> {
   return entries
 }
 
-/** Get memory file info (path + mtime + size) for the newest existing file. */
-export async function getMemoryFileInfo(): Promise<{ path: string; mtimeMs: number; size: number } | null> {
+/** Get memory file info (path + mtime + size) for the newest existing file。agentID 指定时只统计该代理文件。 */
+export async function getMemoryFileInfo(agentID?: string): Promise<{ path: string; mtimeMs: number; size: number } | null> {
+  if (agentID !== undefined && agentID !== "default") {
+    const stat = await optionalStat(getMemoryPath(agentID))
+    return stat ? { path: getMemoryPath(agentID), ...stat } : null
+  }
   const [projectStat, legacyStat, preProjectStat] = await Promise.all([
     optionalStat(getMemoryPath()),
     optionalStat(getLegacyMemoryPath()),
@@ -275,9 +293,10 @@ export async function getMemoryFileInfo(): Promise<{ path: string; mtimeMs: numb
   )
 }
 
-export async function getMemoryFilePath(): Promise<string> {
-  const info = await getMemoryFileInfo()
-  return info?.path ?? getMemoryPath()
+/** Get the memory file path to write to。agentID 指定时返回该代理的路径。 */
+export async function getMemoryFilePath(agentID?: string): Promise<string> {
+  const info = await getMemoryFileInfo(agentID)
+  return info?.path ?? getMemoryPath(agentID)
 }
 
 // Cache invalidation helpers for tests and external callers

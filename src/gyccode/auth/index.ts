@@ -7,6 +7,7 @@ import { FSUtil } from "@gyccode/core/fs-util"
 import { Credential } from "@gyccode/core/credential"
 import { Integration } from "@gyccode/schema/integration"
 import { logWarn } from "@core/observability/log-error"
+import { protectSecret, unprotectSecret } from "@core/util/dpapi"
 
 export const OAUTH_DUMMY_KEY = "gyccode-oauth-dummy-key"
 
@@ -63,7 +64,7 @@ const layer = Layer.effect(
       // auth.json 读取失败（文件缺失 / JSON 损坏 / 权限不足）不再完全静默：
       // 记录告警后再按空表降级（首次运行文件不存在属正常路径），
       // 否则上层 set/remove 会以「空数据 + 单条新条目」覆写整文件，其它供应商凭据被无提示清除。
-      const data = (yield* fsys.readJson(file).pipe(
+      const raw = (yield* fsys.readJson(file).pipe(
         Effect.tapError((error) => {
           const fsErr = error as { reason?: { cause?: { code?: string } } } | undefined
           // 首次运行 auth.json 不存在属正常路径，已由 orElseSucceed 降级为空表，无需重复刷屏 warn。
@@ -71,7 +72,15 @@ const layer = Layer.effect(
           return Effect.sync(() => logWarn("gyccode.auth", "Failed to read auth data", { error }))
         }),
         Effect.orElseSucceed(() => ({})),
-      )) as Record<string, unknown>
+      )) as unknown
+      let jsonText: string
+      if (typeof raw === "string") {
+        // 密文（dpapi.v1: / fallback.v1:）或历史明文 JSON 字符串：unprotect 对无前缀内容原样返回，平滑迁移。
+        jsonText = unprotectSecret(raw)
+      } else {
+        jsonText = JSON.stringify(raw)
+      }
+      const data = JSON.parse(jsonText) as Record<string, unknown>
       const result = Record.filterMap(data, (value) => Result.fromOption(decode(value), () => undefined))
       // 解码失败的条目会被丢掉，而 set/remove 会按这份结果整文件覆写：
       // 先把被丢弃的 key 报出来，避免其它供应商凭据被无声清除。
@@ -89,8 +98,9 @@ const layer = Layer.effect(
       const data = yield* all()
       if (norm !== key) delete data[key]
       delete data[norm + "/"]
+      const plaintext = JSON.stringify({ ...data, [norm]: info })
       yield* fsys
-        .writeJson(file, { ...data, [norm]: info }, 0o600)
+        .writeJson(file, protectSecret(plaintext), 0o600)
         .pipe(Effect.mapError(fail("Failed to write auth data")))
       if (info.type === "api") {
         yield* credentials.create({
@@ -110,7 +120,8 @@ const layer = Layer.effect(
       const data = yield* all()
       delete data[key]
       delete data[norm]
-      yield* fsys.writeJson(file, data, 0o600).pipe(Effect.mapError(fail("Failed to write auth data")))
+      const plaintext = JSON.stringify(data)
+      yield* fsys.writeJson(file, protectSecret(plaintext), 0o600).pipe(Effect.mapError(fail("Failed to write auth data")))
       const stored = yield* credentials.list(Integration.ID.make(norm))
       for (const credential of stored) {
         yield* credentials.remove(credential.id)
