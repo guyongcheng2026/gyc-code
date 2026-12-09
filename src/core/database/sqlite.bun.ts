@@ -205,7 +205,7 @@ const nativeLayer = (config: Config) =>
       }
       // Wait for the WAL write lock instead of failing immediately under
       // concurrent readers/writers.
-      native.run("PRAGMA busy_timeout = 5000;")
+      native.run("PRAGMA busy_timeout = 30000;")
       // 16MB page cache keeps repeated session/message reads off the disk.
       native.run("PRAGMA cache_size = -16000;")
       return native

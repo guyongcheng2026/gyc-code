@@ -196,8 +196,13 @@ async function main() {
     .strict()
 
   try {
-    // Load TUI guard for interactive commands (needed for proper UTF-8 on Windows)
-    if (!isHelp && (!first || first === "tui" || args.some(a => a === "tui"))) {
+    // Windows conhost 默认按系统 ANSI 代码页（CP936/GBK）解码 UTF-8 字节流，
+    // 导致 TUI 及所有命令的中文/emoji/Braille 输出显示为乱码。对全部非 help
+    // 命令安装 UTF-8 控制台守护，而不仅限于 tui/无参数入口：此前 run/session
+    // 等非 tui 命令不安装守护，二次会话（先 tui 正常、再 run/session 等即乱码）
+    // 即由此而来。win32InstallUtf8ConsoleGuard 在非 Windows/非控制台环境下是
+    // 纯 no-op，对所有命令调用安全。
+    if (!isHelp) {
       await loadTuiGuard()
     }
 

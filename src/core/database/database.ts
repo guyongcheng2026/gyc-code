@@ -247,7 +247,7 @@ const layer = Layer.effect(
 
     yield* db.run("PRAGMA journal_mode = WAL")
     yield* db.run("PRAGMA synchronous = NORMAL")
-    yield* db.run("PRAGMA busy_timeout = 5000")
+    yield* db.run("PRAGMA busy_timeout = 30000")
     // 4MB page cache bound to reduce fixed memory footprint on low-RAM machines.
     yield* db.run("PRAGMA cache_size = -4000")
     yield* db.run("PRAGMA foreign_keys = ON")

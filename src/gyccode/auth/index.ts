@@ -64,7 +64,12 @@ const layer = Layer.effect(
       // 记录告警后再按空表降级（首次运行文件不存在属正常路径），
       // 否则上层 set/remove 会以「空数据 + 单条新条目」覆写整文件，其它供应商凭据被无提示清除。
       const data = (yield* fsys.readJson(file).pipe(
-        Effect.tapError((error) => Effect.sync(() => logWarn("gyccode.auth", "Failed to read auth data", { error }))),
+        Effect.tapError((error) => {
+          const fsErr = error as { reason?: { cause?: { code?: string } } } | undefined
+          // 首次运行 auth.json 不存在属正常路径，已由 orElseSucceed 降级为空表，无需重复刷屏 warn。
+          if (fsErr?.reason?.cause?.code === "ENOENT") return Effect.void
+          return Effect.sync(() => logWarn("gyccode.auth", "Failed to read auth data", { error }))
+        }),
         Effect.orElseSucceed(() => ({})),
       )) as Record<string, unknown>
       const result = Record.filterMap(data, (value) => Result.fromOption(decode(value), () => undefined))

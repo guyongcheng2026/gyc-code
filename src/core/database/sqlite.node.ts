@@ -186,7 +186,7 @@ const nativeLayer = (config: Config) =>
         // only the trailing WAL checkpoint can be lost on power failure).
         native.exec("PRAGMA synchronous = NORMAL;")
       }
-      if (config.readonly !== true) native.exec("PRAGMA busy_timeout = 5000;")
+      if (config.readonly !== true) native.exec("PRAGMA busy_timeout = 30000;")
       // 16MB page cache keeps repeated session/message reads off the disk.
       native.exec("PRAGMA cache_size = -16000;")
       return native

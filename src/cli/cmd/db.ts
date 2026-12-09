@@ -31,7 +31,6 @@ const QueryCommand = effectCmd({
       yield* Effect.promise(() => new Promise((resolve) => child.on("close", resolve)))
     }
   }),
-  }),
 })
 
 const PathCommand = effectCmd({
