@@ -5,10 +5,16 @@ import { EventV2Bridge } from "@/event-v2-bridge"
 import { SessionID } from "@/session/schema"
 import { Config } from "@/config/config"
 import { PermissionV1 } from "@gyccode/core/v1/permission"
+import { Service as PermissionSavedService } from "@gyccode/core/permission/saved"
 import type { PermissionMode } from "./modes"
 
 const eventsStub = { publish: () => Effect.void, listen: () => Effect.void } as never
 const stubLayer = Layer.succeed(EventV2Bridge.Service, eventsStub)
+const savedStub = Layer.succeed(PermissionSavedService, {
+  list: () => Effect.succeed([]),
+  add: () => Effect.void,
+  remove: () => Effect.void,
+} as never)
 
 // Config.Service 的全部接口方法；仅 get 被 ask() 读取，其余为 no-op 桩。
 function configLayer(requireApproval: boolean) {
@@ -27,7 +33,11 @@ function configLayer(requireApproval: boolean) {
 }
 
 function testLayer(requireApproval: boolean) {
-  return layer.pipe(Layer.provide(stubLayer), Layer.provide(configLayer(requireApproval)))
+  return layer.pipe(
+    Layer.provide(stubLayer),
+    Layer.provide(configLayer(requireApproval)),
+    Layer.provide(savedStub),
+  )
 }
 
 function askInput(overrides: Partial<PermissionV1.AskInput> = {}): PermissionV1.AskInput {

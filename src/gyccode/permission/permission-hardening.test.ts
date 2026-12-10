@@ -8,6 +8,7 @@ import { EventV2Bridge } from "@/event-v2-bridge"
 import { SessionID } from "@/session/schema"
 import { PermissionV1 } from "@gyccode/core/v1/permission"
 import { Database } from "@gyccode/core/database/database"
+import { Service as PermissionSavedService } from "@gyccode/core/permission/saved"
 import { resolveAction } from "./modes"
 import type { PermissionMode } from "./modes"
 import { sql } from "drizzle-orm"
@@ -23,7 +24,12 @@ import { sql } from "drizzle-orm"
 
 const eventsStub = { publish: () => Effect.void, listen: () => Effect.void } as never
 const stubLayer = Layer.succeed(EventV2Bridge.Service, eventsStub)
-const testLayer = layer.pipe(Layer.provide(stubLayer))
+const savedStub = Layer.succeed(PermissionSavedService, {
+  list: () => Effect.succeed([]),
+  add: () => Effect.void,
+  remove: () => Effect.void,
+} as never)
+const testLayer = layer.pipe(Layer.provide(stubLayer), Layer.provide(savedStub))
 
 function askInput(overrides: Partial<PermissionV1.AskInput> = {}): PermissionV1.AskInput {
   return {

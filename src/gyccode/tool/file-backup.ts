@@ -38,6 +38,8 @@ export interface BackupEntry {
   readonly path: string
   /** 备份创建时间（毫秒时间戳） */
   readonly time: number
+  /** 同毫秒内的创建序号（见 entryName）：平局排序的次级键，缺它则同毫秒淘汰方向不定 */
+  readonly seq: number
   /** true 表示「写入前该文件并不存在」，回滚时应删除目标文件 */
   readonly absent: boolean
 }
@@ -59,6 +61,28 @@ const entryDir = (root: string, file: string) => path.join(root, "files", Hash.f
 /** 文件名以零填充时间戳开头，字典序即时间序 */
 const entryName = (time: number, seq: number, absent: boolean) =>
   `${String(time).padStart(16, "0")}-${String(seq).padStart(4, "0")}.${absent ? "absent" : "bak"}`
+
+/** 从备份文件名解析时间戳与同毫秒序号（entryName 的逆运算） */
+const parseEntryName = (name: string): { time: number; seq: number } => {
+  const m = /^(\d+)-(\d+)\./.exec(name)
+  return m ? { time: Number(m[1]) || 0, seq: Number(m[2]) || 0 } : { time: 0, seq: 0 }
+}
+
+/**
+ * 已分配的最大备份时间戳。
+ *
+ * `Date.now()` 的毫秒粒度不足以给备份定序：同一毫秒内对**不同文件**写入备份时，
+ * 各目录的 seq 都从 0 开始，time+seq 完全相同，排序只能退回路径哈希顺序——
+ * 与真实创建先后无关，全局淘汰可能先删掉较新的那份。
+ * 这里把时间戳改成进程内严格递增（同一毫秒内的后续备份 +1ms），
+ * 使 time 单独即可确定全局先后，seq 仅保留为同目录同毫秒的兜底。
+ */
+let lastBackupTime = 0
+const nextBackupTime = () => {
+  const now = Date.now()
+  lastBackupTime = now > lastBackupTime ? now : lastBackupTime + 1
+  return lastBackupTime
+}
 
 const io = <A>(op: () => Promise<A>): Effect.Effect<A, unknown> =>
   Effect.tryPromise<A, unknown>({ try: op, catch: (cause) => cause })
@@ -92,14 +116,17 @@ const listDir = (dir: string) =>
         .filter((name) => name.endsWith(".bak") || name.endsWith(".absent"))
         .map((name) => {
           const absent = name.endsWith(".absent")
-          const stamp = name.split("-")[0] ?? ""
+          const { time, seq } = parseEntryName(name)
           return {
             path: path.join(dir, name),
-            time: Number(stamp) || 0,
+            time,
+            seq,
             absent,
           } satisfies BackupEntry
         })
-        .sort((a, b) => (a.time === b.time ? a.path.localeCompare(b.path) : a.time - b.time)),
+        // 平局按 seq（同毫秒内的真实创建顺序）而非路径字典序：
+        // 目录名是路径哈希，localeCompare 的平局方向与创建顺序无关
+        .sort((a, b) => a.time - b.time || a.seq - b.seq),
     ),
   )
 
@@ -132,6 +159,7 @@ const statOf = (file: string) =>
 interface BackupFile {
   readonly path: string
   readonly time: number
+  readonly seq: number
   readonly size: number
 }
 
@@ -146,7 +174,8 @@ const walkBackups = (dir: string, entries: BackupFile[]): Effect.Effect<void> =>
         continue
       }
       if (!name.endsWith(".bak") && !name.endsWith(".absent")) continue
-      entries.push({ path: full, time: Number(name.split("-")[0] ?? "") || 0, size: stat?.size ?? 0 })
+      const { time, seq } = parseEntryName(name)
+      entries.push({ path: full, time, seq, size: stat?.size ?? 0 })
     }
   })
 
@@ -161,7 +190,8 @@ const collectAll = (root: string) =>
   Effect.gen(function* () {
     const entries: BackupFile[] = []
     yield* walkBackups(root, entries)
-    return entries.sort((a, b) => a.time - b.time)
+    // 平局先按 seq（同毫秒创建顺序）再按路径（跨文件 time+seq 可能重复，兜底确定性）
+    return entries.sort((a, b) => a.time - b.time || a.seq - b.seq || a.path.localeCompare(b.path))
   })
 
 /**
@@ -218,7 +248,7 @@ export const backup = (file: string, options?: Options): Effect.Effect<string | 
     const existing = yield* readNames(dir)
     yield* io(() => NFS.mkdir(dir, { recursive: true })).pipe(Effect.catch(() => Effect.void))
 
-    const time = Date.now()
+    const time = nextBackupTime()
     // 同一毫秒内连续写入时按已有文件名顺延序号，避免互相覆盖
     const taken = new Set(existing)
     let seq = 0

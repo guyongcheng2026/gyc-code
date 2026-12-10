@@ -4,6 +4,7 @@ import { Service, layer } from "./index"
 import { EventV2Bridge } from "@/event-v2-bridge"
 import { SessionID } from "@/session/schema"
 import { PermissionV1 } from "@gyccode/core/v1/permission"
+import { Service as PermissionSavedService } from "@gyccode/core/permission/saved"
 import type { PermissionMode } from "./modes"
 
 /**
@@ -19,11 +20,17 @@ import type { PermissionMode } from "./modes"
  * 另锁定一条保守约束：bypassPermissions 放行**不覆盖**用户显式写下的 deny 规则。
  */
 
-// Permission 的 layer 唯一依赖是 EventV2Bridge；这里给一个只关心 publish 的桩。
+// Permission 的 layer 依赖 EventV2Bridge 与 PermissionSaved（C1 持久化规则目录）；
+// 这里各给一个桩：只关心 publish 的事件桥 + 返回空规则目录的持久化层。
 const eventsStub = { publish: () => Effect.void, listen: () => Effect.void } as never
 
 const stubLayer = Layer.succeed(EventV2Bridge.Service, eventsStub)
-const testLayer = layer.pipe(Layer.provide(stubLayer))
+const savedStub = Layer.succeed(PermissionSavedService, {
+  list: () => Effect.succeed([]),
+  add: () => Effect.void,
+  remove: () => Effect.void,
+} as never)
+const testLayer = layer.pipe(Layer.provide(stubLayer), Layer.provide(savedStub))
 
 function askInput(overrides: Partial<PermissionV1.AskInput> = {}): PermissionV1.AskInput {
   return {

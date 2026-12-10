@@ -1,3 +1,5 @@
 # Prompt 模板文件强制 LF，避免 Windows core.autocrlf 在检出时把 LF 转回 CRLF，
 # 从而导致 composeVariant 基线测试（prompt-baseline.test.ts）的 CRLF 失败复现。
-src/gyccode/session/prompt/*.txt text eol=lf
+# 递归规则：单层 *.txt 盖不住 __baseline__/ 子目录（2026-12-10 实测 13 个基线
+# 文件被检出为 CRLF，13 个用例长期红），基线必须与源模板同为一个行尾世界。
+src/gyccode/session/prompt/**/*.txt text eol=lf

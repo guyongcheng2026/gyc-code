@@ -177,6 +177,23 @@ test("全局容量上限跨文件统一按时间淘汰，不按单文件保份�
   await rm(ctx.dir, { recursive: true, force: true })
 })
 
+test("同一毫秒内跨文件备份也按真实创建顺序淘汰", async () => {
+  const ctx = await makeRoot()
+  const other = path.join(ctx.dir, "work", "b.ts")
+  await writeFile(ctx.file, "a".repeat(30))
+  await writeFile(other, "b".repeat(30))
+  // 连续两次备份落在同一毫秒：各目录的 seq 都从 0 起，time+seq 无法区分先后
+  await Effect.runPromise(backup(ctx.file, { root: ctx.root }))
+  await Effect.runPromise(backup(other, { root: ctx.root }))
+
+  const result = await Effect.runPromise(pruneGlobal({ root: ctx.root, maxBytes: 35 }))
+  expect(result.removed).toBe(1)
+  // 先创建的 ctx.file 必须先被淘汰（不能因路径哈希顺序而删掉较新的 other）
+  expect((await Effect.runPromise(list(ctx.file, { root: ctx.root }))).length).toBe(0)
+  expect((await Effect.runPromise(list(other, { root: ctx.root }))).length).toBe(1)
+  await rm(ctx.dir, { recursive: true, force: true })
+})
+
 test("备份库为空时全局清理不报错", async () => {
   const ctx = await makeRoot()
   const result = await Effect.runPromise(pruneGlobal({ root: path.join(ctx.dir, "missing") }))

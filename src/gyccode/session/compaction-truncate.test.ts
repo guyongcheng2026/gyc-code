@@ -65,7 +65,9 @@ describe("summarizeToolOutput · 截断信息完整性", () => {
   test("接线未被摘掉：compaction 落盘后再截断（先落盘，避免原文丢失）", () => {
     const source = readFileSync(path.join(import.meta.dir, "compaction.ts"), "utf8")
     const spillAt = source.indexOf("truncate")
-    const summarizeAt = source.lastIndexOf("summarizeToolOutput(full, saved, part.tool)")
+    // 锚点用参数前缀而非完整调用：调用点可能带 `saved as string` 之类的类型断言
+    // （2026-12-10 实测），精确全串会让守卫误报「接线被摘掉」
+    const summarizeAt = source.lastIndexOf("summarizeToolOutput(full, saved")
     expect(spillAt).toBeGreaterThan(-1)
     expect(summarizeAt).toBeGreaterThan(-1)
     expect(spillAt).toBeLessThan(summarizeAt)
