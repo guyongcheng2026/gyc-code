@@ -50,7 +50,7 @@ export interface Interface {
 
 export class Service extends Context.Service<Service, Interface>()("@gyccode/v2/Credential") {}
 
-const layer = Layer.effect(
+export const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
     const { db } = yield* Database.Service
