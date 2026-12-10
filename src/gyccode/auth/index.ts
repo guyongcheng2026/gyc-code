@@ -53,7 +53,7 @@ export interface Interface {
 
 export class Service extends Context.Service<Service, Interface>()("@gyccode/Auth") {}
 
-const layer = Layer.effect(
+export const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
     const fsys = yield* FSUtil.Service
