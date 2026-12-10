@@ -2,6 +2,15 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use compose:subagent (recommended) or compose:execute to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **状态（2026-12-10 收尾）：** 本计划主体已实现并提交，但架构与本文档设想不同：
+> 实际采用 Windows DPAPI（`dpapi.v1:`）+ 非 Windows AES-256-GCM（`fallback.v1:`，本机密钥文件），
+> 而非本文档设想的 master.key + scrypt 方案；加密模块位于 `src/core/util/dpapi.ts`
+> （非 `src/core/credential/encryption.ts`）；SQLite credential 字段级加密在
+> `src/core/credential.ts`（非 `credential/sql.ts`，schema 未变）；auth.json 整文件包裹在
+> `src/gyccode/auth/index.ts`。实现落地于 155933b（12-04）与 7f138d1（12-09）。
+> 验收测试补缺、D1 语义对齐与完整收尾记录见《2026-12-10-p0b-credential-encryption-closeout.md》。
+> 下方勾选框保留作历史记录，以收尾档为准。
+
 **Goal:** 给 gyc-code 凭据存储增加静态加密（AES-256-GCM），消除 auth.json 与 SQLite credential 表的明文凭据，对标 Claude Code 凭据走系统密钥链的安全基线。
 
 **Architecture:** 新增 `src/core/credential/encryption.ts` 负责主密钥管理（$GYC_HOME/master.key，不存在则随机生成 32 字节）与 AES-256-GCM 加解密；`auth/index.ts` 在写入/读取 auth.json 时对整体 JSON 密文包裹；`credential/sql.ts` 的 `value` 字段在写入前加密、读取后解密。主密钥本机保护（DPAPI 留后续），本阶段以本地主密钥文件 + 0o600 权限实现。
