@@ -1,4 +1,7 @@
-import { describe, it, expect } from "bun:test"
+import { describe, it, expect, beforeAll, afterAll } from "bun:test"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { platform } from "node:process"
 import { protectSecret, unprotectSecret, DPAPI_PREFIX, FALLBACK_PREFIX } from "./dpapi"
 
@@ -38,5 +41,28 @@ describe("dpapi credential encryption", () => {
     const payload = cipher.slice(DPAPI_PREFIX.length)
     const flipped = (payload[0] === "A" ? "B" : "A") + payload.slice(1)
     expect(() => unprotectSecret(DPAPI_PREFIX + flipped)).toThrow()
+  })
+})
+
+// fallback.v1 语义测试需要隔离密钥目录（gyc-home.ts 读 GYCCODE_MEMORY_HOME），
+// 绝不在真实 ~/.gyc 下生成密钥文件
+describe("fallback.v1 解密失败语义（D1 对齐）", () => {
+  let home: string
+  let prevEnv: string | undefined
+
+  beforeAll(() => {
+    prevEnv = process.env.GYCCODE_MEMORY_HOME
+    home = mkdtempSync(join(tmpdir(), "gyc-dpapi-fallback-"))
+    process.env.GYCCODE_MEMORY_HOME = home
+  })
+
+  afterAll(() => {
+    if (prevEnv === undefined) delete process.env.GYCCODE_MEMORY_HOME
+    else process.env.GYCCODE_MEMORY_HOME = prevEnv
+    rmSync(home, { recursive: true, force: true })
+  })
+
+  it("fallback.v1 坏密文解密抛错（不再把密文当明文返回）", () => {
+    expect(() => unprotectSecret(FALLBACK_PREFIX + "AAAA")).toThrow()
   })
 })

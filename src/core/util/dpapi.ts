@@ -5,7 +5,8 @@
  *
  * 密文格式：`dpapi.v1:` + base64(protected bytes)。读取侧见到前缀即解密；
  * 无前缀的历史明文数据原样返回（平滑迁移：凭据下次被重写时自动加密）。
- * 非 Windows 平台 protect/unprotect 均为恒等函数（保持明文，与旧行为一致）。
+ * 非 Windows 平台走 `fallback.v1:`（AES-256-GCM + 本机密钥文件）。
+ * 两种前缀的密文解密失败均抛错，由调用方丢弃凭据或报错。
  */
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
@@ -53,8 +54,7 @@ function loadFallbackKey(): Buffer | undefined {
       return fallbackKeyCache ?? undefined
     }
     // 新路径没有密钥时必须回退读旧路径，否则存量安装的非 Windows 凭据全部解不开：
-    // unprotectSecret 是 `fallbackUnprotect(value) ?? value`，解不开就会把
-    // `fallback.v1:` 密文原样当明文返回，最终被当作 API key 上送给 provider。
+    // 解密失败如今会抛错并导致凭据条目被丢弃（见 unprotectSecret），重登录即可恢复；
     // 沿用旧密钥（不迁走）是为了让该机器上已有的密文继续可读。
     const legacyFile = legacyFallbackKeyPath()
     if (existsSync(legacyFile)) {
@@ -203,7 +203,17 @@ export function protectSecret(plain: string): string {
  * 凭据）；`fallback.v1:` 前缀用本机密钥解密；无前缀按历史明文原样返回。
  */
 export function unprotectSecret(value: string): string {
-  if (value.startsWith(FALLBACK_PREFIX)) return fallbackUnprotect(value) ?? value
+  if (value.startsWith(FALLBACK_PREFIX)) {
+    // 解密失败必须抛错而非返回原值：否则密文串会被当作明文 API key 上送给
+    // provider（密钥文件丢失/被篡改的典型场景）。调用方各有丢弃/报错路径
+    // （credential.ts stored 丢弃条目、mcp unprotectAll 记入 undecryptable、
+    // auth all 返回 AuthError），与 dpapi.v1 分支的抛错语义一致。
+    const plain = fallbackUnprotect(value)
+    if (plain === undefined) {
+      throw new Error("fallback.v1 cipher decrypt failed (key file missing or tampered); re-login to restore")
+    }
+    return plain
+  }
   if (!value.startsWith(DPAPI_PREFIX)) return value
   const hit = unprotectCache.get(value)
   if (hit !== undefined) {

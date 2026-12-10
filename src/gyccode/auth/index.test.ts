@@ -122,4 +122,24 @@ describe("Auth auth.json 整文件密文包裹（P0-b 验收）", () => {
     if (!entry || entry.type !== "api") throw new Error(`expected legacy api entry, got: ${String(entry?.type)}`)
     expect(entry.key).toBe("sk-old")
   })
+
+  it("密文无法解密时 all() 返回 AuthError（绝不降级空表，防 set 覆写清空其它凭据）", async () => {
+    const h = makeHarness()
+    h.files.set(authFile, "dpapi.v1:garbage-not-a-real-blob")
+    // 守卫失效时这里是缺陷崩溃（runPromise 拒绝）→ outcome.failed 为 false，断言即失败；
+    // 守卫生效时类型化错误被 Effect.catch 捕获为标记值
+    const outcome = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const auth = yield* AuthService
+          return yield* auth.all()
+        }).pipe(
+          Effect.provide(h.testLayer),
+          Effect.catch((error: AuthError) => Effect.succeed({ failed: true as const, error })),
+        ),
+      ),
+    ).catch(() => ({ failed: false as const, defect: "crashed" }))
+    expect(outcome.failed).toBe(true)
+    if (outcome.failed) expect(outcome.error).toBeInstanceOf(AuthError)
+  })
 })

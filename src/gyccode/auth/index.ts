@@ -73,14 +73,17 @@ export const layer = Layer.effect(
         }),
         Effect.orElseSucceed(() => ({})),
       )) as unknown
-      let jsonText: string
-      if (typeof raw === "string") {
+      // 文件存在但密文不可解时绝不降级空表：set/remove 会以「空表 + 新条目」
+      // 覆写整文件，把其它供应商凭据无声清除。返回类型化 AuthError 让调用方
+      // 显式处理（与上方 ENOENT 降级为空表的正常首启路径不同）。
+      let data: Record<string, unknown>
+      try {
         // 密文（dpapi.v1: / fallback.v1:）或历史明文 JSON 字符串：unprotect 对无前缀内容原样返回，平滑迁移。
-        jsonText = unprotectSecret(raw)
-      } else {
-        jsonText = JSON.stringify(raw)
+        const jsonText = typeof raw === "string" ? unprotectSecret(raw) : JSON.stringify(raw)
+        data = JSON.parse(jsonText) as Record<string, unknown>
+      } catch (cause) {
+        return yield* Effect.fail(fail("credential cipher undecryptable; re-login to restore")(cause))
       }
-      const data = JSON.parse(jsonText) as Record<string, unknown>
       const result = Record.filterMap(data, (value) => Result.fromOption(decode(value), () => undefined))
       // 解码失败的条目会被丢掉，而 set/remove 会按这份结果整文件覆写：
       // 先把被丢弃的 key 报出来，避免其它供应商凭据被无声清除。
