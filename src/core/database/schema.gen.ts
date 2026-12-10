@@ -7,6 +7,7 @@ import {
   PERMISSION_DENIALS_TABLE_STATEMENT,
 } from "../session/permission-denial-table"
 import { ERROR_AUDIT_INDEXES, ERROR_AUDIT_TABLE_STATEMENT } from "../observability/error-audit-table"
+import { DECISION_TRACE_INDEXES, DECISION_TRACE_TABLE_STATEMENT } from "../session/decision-trace-table"
 
 export default {
   up(tx) {
@@ -243,6 +244,9 @@ export default {
           CONSTRAINT \`fk_session_share_session_id_session_id_fk\` FOREIGN KEY (\`session_id\`) REFERENCES \`session\`(\`id\`) ON DELETE CASCADE
         );
       `)
+      // E3：建表语句来自 decision-trace-table.ts，与增量迁移共用一份常量
+      yield* tx.run(DECISION_TRACE_TABLE_STATEMENT)
+      for (const index of DECISION_TRACE_INDEXES) yield* tx.run(index)
       // C-05：建表语句来自 cost-ledger-table.ts，与增量迁移共用一份常量
       yield* tx.run(COST_LEDGER_TABLE_STATEMENT)
       for (const index of COST_LEDGER_INDEXES) yield* tx.run(index)

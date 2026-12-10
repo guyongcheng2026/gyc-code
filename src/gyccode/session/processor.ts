@@ -26,6 +26,7 @@ import { EventV2Bridge } from "@/event-v2-bridge"
 import { Database } from "@gyccode/core/database/database"
 import { Usage, type LLMEvent } from "@gyccode/llm"
 import { Usage as UsageBilling } from "@/billing/usage"
+import { sql } from "drizzle-orm"
 import { loadCacheAnchors, persistCacheAnchors, trackCacheDrift } from "./cache-anchor"
 
 // 会话级 cacheRead 锚点：与该会话上一次请求比较（消息内 step 累计口径对单
@@ -548,6 +549,28 @@ const layer = Layer.effect(
                 },
               }),
             )
+            // E3：决策轨迹落库——每一步模型推理各自一条轨迹，关联 costUSD 与 token 明细。
+            yield* database.db.run(sql`INSERT INTO \`decision_trace\` (
+              \`id\`, \`session_id\`, \`step_type\`, \`trace_id\`, \`span_id\`,
+              \`message_id\`, \`tool_name\`, \`cost_usd\`,
+              \`tokens_input\`, \`tokens_output\`, \`tokens_reasoning\`,
+              \`tokens_cache_read\`, \`tokens_cache_write\`, \`time_created\`
+            ) VALUES (
+              ${`dt_${Date.now()}_${Math.random().toString(36).slice(2)}`},
+              ${ctx.sessionID},
+              ${"llm"},
+              ${`trace_${ctx.sessionID}_${ctx.assistantMessage.id}`},
+              ${`span_llm_${ctx.assistantMessage.id}`},
+              ${ctx.assistantMessage.id},
+              ${null},
+              ${usage.cost},
+              ${usage.tokens.input ?? 0},
+              ${usage.tokens.output ?? 0},
+              ${usage.tokens.reasoning ?? 0},
+              ${usage.tokens.cache?.read ?? 0},
+              ${usage.tokens.cache?.write ?? 0},
+              ${Date.now()}
+            )`)
             // 积分上报：后台异步，不阻塞本步；服务端不可达时由 Usage 内部降级
             yield* billing
               .report({

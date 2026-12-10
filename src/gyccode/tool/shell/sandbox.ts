@@ -1,5 +1,6 @@
 import { start as backgroundStart, kill as backgroundKill, get as backgroundGet } from "./background"
 import { jobObjectSandbox } from "./sandbox.win32"
+import { linuxSandbox } from "./sandbox.linux"
 
 /** 沙箱执行接口：默认直通模式与现有 background.start 行为等价，不改动任何现有 shell 调用。 */
 export interface Sandbox {
@@ -28,10 +29,16 @@ export const passthroughSandbox: Sandbox = {
   },
 }
 
-/** 按开关创建沙箱实现。useJobObject 为 true 且平台为 win32 时使用 Job Object，否则直通。
+/** 按开关创建沙箱实现。
+ * - win32：useJobObject 为 true 时使用 Job Object，否则直通。
+ * - linux：useJobObject 为 true 时使用 bwrap (bubblewrap) 命名空间沙箱，不可用则直通。
+ * - 其他平台：始终直通。
  * shell 工具可根据 config.experimental.sandbox 调用此工厂。 */
-export const createSandbox = (useJobObject: boolean): Sandbox =>
-  useJobObject && process.platform === "win32" ? jobObjectSandbox() : passthroughSandbox
+export const createSandbox = (useJobObject: boolean): Sandbox => {
+  if (process.platform === "win32") return useJobObject ? jobObjectSandbox() : passthroughSandbox
+  if (process.platform === "linux") return useJobObject ? linuxSandbox() : passthroughSandbox
+  return passthroughSandbox
+}
 
 /** 当前生效的沙箱实现。默认直通，等价现有行为。 */
 export const sandbox: Sandbox = passthroughSandbox
