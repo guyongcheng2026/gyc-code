@@ -288,6 +288,3 @@ export const Typography: Record<string, string> =
       }
 
 export type CliThemeType = typeof TokyoNight
-
-/** 兼容导出：当前主题（东京夜） */
-export const currentTheme = theme

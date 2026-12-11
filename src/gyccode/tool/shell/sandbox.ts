@@ -40,5 +40,4 @@ export const createSandbox = (useJobObject: boolean): Sandbox => {
   return passthroughSandbox
 }
 
-/** 当前生效的沙箱实现。默认直通，等价现有行为。 */
-export const sandbox: Sandbox = passthroughSandbox
+

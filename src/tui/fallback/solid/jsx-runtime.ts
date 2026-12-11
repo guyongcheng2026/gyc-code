@@ -38,8 +38,6 @@ export function jsx(type: string | ((props: any) => unknown), props: any = {}): 
 	return createIntrinsicElement(type, normalized) as unknown as JSX.Element
 }
 
-export const jsxs = jsx
-
 export function jsxDEV(
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	type: string | ((props: any) => unknown),
