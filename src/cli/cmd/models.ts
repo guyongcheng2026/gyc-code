@@ -27,7 +27,7 @@ export const ModelsCommand = effectCmd({
     const { Provider } = yield* Effect.promise(() => import("@/provider/provider"))
     const provider = yield* Provider.Service
     if (args.refresh) {
-      yield* ModelsDev.Service.use((s) => s.refresh(true))
+      yield* Effect.ignore(ModelsDev.Service.use((s) => s.refresh(true)))
       // Custom endpoints keep their own catalogue; refresh before listing so the
       // output below already contains whatever they publish right now.
       yield* provider.refreshModels()

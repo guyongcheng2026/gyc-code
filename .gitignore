@@ -76,3 +76,6 @@ tsconfig.poc-fallback.json
 __pycache__/
 *.pyc
 
+# learning skill-store 运行时测试数据（本地产物，不入库）
+version-trust-test/
+

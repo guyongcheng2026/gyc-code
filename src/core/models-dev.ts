@@ -314,9 +314,12 @@ const layer = Layer.effect(
           Effect.gen(function* () {
             yield* Effect.sync(() => logError("core.models-dev", new Error("Failed to populate models.dev cache"), { cause: cause }))
             yield* fs.writeFileString(failureMarker, String(Date.now())).pipe(Effect.ignore) // 写失败标记是辅助记录，失败不应再抛出覆盖原错误
-          }),
-        ),
+          })),
+        // 网络不可达且无磁盘缓存/快照时，不抛错：返回 null，下方按空记录处理，
+        // 避免 get() 抛出未处理的 Effect 错误冒泡到 TUI。
+        Effect.catch(() => Effect.succeed(null as unknown as string)),
       )
+      if (text == null) return {}
       return (yield* Effect.try({
         try: () => safeJsonParse<Record<string, Provider>>(text, "models 数据解析"),
         catch: (cause) => new Error(`models 数据解析失败：${String(cause)}`),
