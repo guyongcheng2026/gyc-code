@@ -296,7 +296,6 @@ function isShell(toolName: string) {
   return tool === "bash" || tool === "shell"
 }
 
-export const mapToolKind = toToolKind
 export const extractLocations = toLocations
 export const buildCompletedToolContent = completedToolContent
 export const buildCompletedRawOutput = completedToolRawOutput
