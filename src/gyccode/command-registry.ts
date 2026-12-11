@@ -12,18 +12,22 @@ const AgentCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd
 const AttachCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/attach"), name: "AttachCommand" }
 const ClearCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/clear"), name: "ClearCommand" }
 const CliCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/cli"), name: "CliCommand" }
+const CostCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/cost"), name: "CostCommand" }
 const DbCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/db"), name: "DbCommand" }
 const DebugCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/debug"), name: "DebugCommand" }
 const ExportCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/export"), name: "ExportCommand" }
 const GatewayCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/gateway"), name: "GatewayCommand" }
 const GenerateCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/generate"), name: "GenerateCommand" }
 const GithubCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/github"), name: "GithubCommand" }
+const HooksCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/hooks"), name: "HooksCommand" }
 const ImportCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/import"), name: "ImportCommand" }
 const LearningCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/learning"), name: "LearningCommand" }
+const LoginCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/login"), name: "LoginCommand" }
 const McpCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/mcp"), name: "McpCommand" }
 const MemoryCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/memory"), name: "MemoryCommand" }
 const ModelsCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/models"), name: "ModelsCommand" }
 const PairCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/pair"), name: "PairCommand" }
+const PlanCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/plan"), name: "PlanCommand" }
 const PluginCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/plug"), name: "PluginCommand" }
 const PrCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/pr"), name: "PrCommand" }
 const ProvidersCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/providers"), name: "ProvidersCommand" }
@@ -31,6 +35,7 @@ const RunCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/r
 const SendCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/send"), name: "SendCommand" }
 const ServeCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/serve"), name: "ServeCommand" }
 const SessionCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/session"), name: "SessionCommand" }
+const SkillsCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/skills"), name: "SkillsCommand" }
 const StatsCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/stats"), name: "StatsCommand" }
 const TaskCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/task"), name: "TaskCommand" }
 const TuiThreadCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/tui"), name: "TuiThreadCommand" }
@@ -47,18 +52,22 @@ export const COMMANDS: Record<string, CommandLoader> = {
   attach: AttachCommandLoader,
   clear: ClearCommandLoader,
   cli: CliCommandLoader,
+  cost: CostCommandLoader,
   db: DbCommandLoader,
   debug: DebugCommandLoader,
   export: ExportCommandLoader,
   gateway: GatewayCommandLoader,
   generate: GenerateCommandLoader,
   github: GithubCommandLoader,
+  hooks: HooksCommandLoader,
   import: ImportCommandLoader,
   learning: LearningCommandLoader,
+  login: LoginCommandLoader,
   mcp: McpCommandLoader,
   memory: MemoryCommandLoader,
   models: ModelsCommandLoader,
   pair: PairCommandLoader,
+  plan: PlanCommandLoader,
   plug: PluginCommandLoader,
   pr: PrCommandLoader,
   providers: ProvidersCommandLoader,
@@ -66,6 +75,7 @@ export const COMMANDS: Record<string, CommandLoader> = {
   send: SendCommandLoader,
   serve: ServeCommandLoader,
   session: SessionCommandLoader,
+  skills: SkillsCommandLoader,
   stats: StatsCommandLoader,
   task: TaskCommandLoader,
   tui: TuiThreadCommandLoader,

@@ -52,6 +52,11 @@ const COMMAND_EXPORTS: Record<string, string> = {
   "send": "SendCommand",
   "gateway": "GatewayCommand",
   "pair": "PairCommand",
+  "cost": "CostCommand",
+  "hooks": "HooksCommand",
+  "skills": "SkillsCommand",
+  "plan": "PlanCommand",
+  "login": "LoginCommand",
 }
 
 function generateRegistry(): string {

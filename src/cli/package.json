@@ -45,7 +45,12 @@
     "./ui": "./ui.ts",
     "./error": "./error.ts",
     "./heap": "./heap.ts",
-    "./cmd/send": "./cmd/send.ts"
+    "./cmd/send": "./cmd/send.ts",
+    "./cmd/cost": "./cmd/cost.ts",
+    "./cmd/hooks": "./cmd/hooks.ts",
+    "./cmd/skills": "./cmd/skills.ts",
+    "./cmd/plan": "./cmd/plan.ts",
+    "./cmd/login": "./cmd/login.ts"
   },
   "type": "module"
 }
