@@ -50,7 +50,8 @@
     "./cmd/hooks": "./cmd/hooks.ts",
     "./cmd/skills": "./cmd/skills.ts",
     "./cmd/plan": "./cmd/plan.ts",
-    "./cmd/login": "./cmd/login.ts"
+    "./cmd/login": "./cmd/login.ts",
+    "./cmd/worktree": "./cmd/worktree.ts"
   },
   "type": "module"
 }

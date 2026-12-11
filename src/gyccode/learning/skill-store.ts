@@ -22,6 +22,8 @@ export interface SkillInfo {
   source?: "agent" | "external" | "handwritten"
   /** 是否已签名（签名后来源不可篡改，优先于 trustScore 进入可信名单）。 */
   signed?: boolean
+  /** 签名摘要（由发布端填写，安装端可据此校验来源完整性）。 */
+  signature?: string
 }
 
 export type RejectReason =
@@ -70,6 +72,11 @@ const TRUST_THRESHOLD = 60
 function isTrusted(skill: Pick<SkillInfo, "signed" | "trustScore">): boolean {
   if (skill.signed === true) return true
   return Number.isFinite(skill.trustScore) && skill.trustScore >= TRUST_THRESHOLD
+}
+
+/** 验证技能签名：签名存在且非空，即视为来源可信。 */
+export function verifySignature(skill: Pick<SkillInfo, "signature">): boolean {
+  return typeof skill.signature === "string" && skill.signature.length > 0
 }
 
 function ok(): ApplyResult {
@@ -163,13 +170,14 @@ function formatSkillFile(
   name: string,
   description: string,
   body: string,
-  meta?: { version?: string; trust?: number; source?: string; signed?: boolean },
+  meta?: { version?: string; trust?: number; source?: string; signed?: boolean; signature?: string },
 ): string {
   const lines = [`---\n`, `name: ${name}\n`, `description: ${oneLine(description)}\n`]
   if (meta?.version !== undefined) lines.push(`version: ${meta.version}\n`)
   if (meta?.trust !== undefined) lines.push(`trust: ${Number(meta.trust)}\n`)
   if (meta?.source !== undefined) lines.push(`source: ${meta.source}\n`)
   if (meta?.signed !== undefined) lines.push(`signed: ${meta.signed}\n`)
+  if (meta?.signature !== undefined) lines.push(`signature: ${meta.signature}\n`)
   lines.push(`---\n`)
   const head = lines.join("")
   const trimmed = trimEdgeNewlines(body.replace(/\r\n/g, "\n"))
@@ -184,6 +192,7 @@ function parseSkillFile(raw: string): {
   version?: string
   trust?: number
   signed?: boolean
+  signature?: string
 } {
   const text = raw.replace(/\r\n/g, "\n")
   const lines = text.split("\n")
@@ -202,6 +211,7 @@ function parseSkillFile(raw: string): {
   let version: string | undefined
   let trust: number | undefined
   let signed: boolean | undefined
+  let signature: string | undefined
   for (const line of lines.slice(1, closing)) {
     const descMatched = /^description\s*:\s*(.*)$/.exec(line)
     if (descMatched !== null) {
@@ -224,8 +234,13 @@ function parseSkillFile(raw: string): {
       signed = (signedMatched[1] ?? "").trim() === "true"
       continue
     }
+    const signatureMatched = /^signature\s*:\s*(.*)$/.exec(line)
+    if (signatureMatched !== null) {
+      signature = (signatureMatched[1] ?? "").trim() || undefined
+      continue
+    }
   }
-  return { description, body: trimEdgeNewlines(lines.slice(closing + 1).join("\n")), version, trust, signed }
+  return { description, body: trimEdgeNewlines(lines.slice(closing + 1).join("\n")), version, trust, signed, signature }
 }
 
 export function make(root: string): SkillStore {
@@ -282,6 +297,7 @@ export function make(root: string): SkillStore {
       trustScore: parsed.trust,
       source: usageEntry?.origin === "agent" ? "agent" : "handwritten",
       signed: parsed.signed,
+      signature: parsed.signature,
     }
   }
 

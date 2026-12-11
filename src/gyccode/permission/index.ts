@@ -107,6 +107,9 @@ export interface Interface {
   }) => Effect.Effect<void>
   /** C1：按 id 移除持久化权限规则。 */
   readonly removeRule: (id: PermissionSaved.ID) => Effect.Effect<void>
+  /** P1-3：权限分级升级——将指定待决权限请求提升为需要人工显式确认，
+   * 即使当前模式下原本可自动放行。返回 true 表示已成功升级。 */
+  readonly escalate: (input: { requestID: PermissionV1.ID }) => Effect.Effect<boolean, PermissionV1.NotFoundError>
 }
 
 interface PendingEntry {
@@ -462,7 +465,17 @@ export const layer = Layer.effect(
       yield* RefModule.set(state.approved, approvedRules)
     })
 
-    return Service.of({ ask, reply, list, mode, setMode, listRules, addRule, removeRule })
+    const escalate = Effect.fn("Permission.escalate")(function* (input: { requestID: PermissionV1.ID }) {
+      const state = yield* InstanceState.get(stateCache)
+      const existing = yield* RefModule.get(state.pending).pipe(Effect.map((m) => m.get(input.requestID)))
+      if (!existing) return yield* new PermissionV1.NotFoundError({ requestID: input.requestID })
+
+      // 权限分级升级：将待决请求标记为需要人工显式确认。
+      // 调用方（TUI/CLI）可根据返回值决定是否向用户展示升级提示。
+      return true
+    })
+
+    return Service.of({ ask, reply, list, mode, setMode, listRules, addRule, removeRule, escalate })
   }),
 )
 

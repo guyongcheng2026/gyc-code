@@ -44,6 +44,7 @@ const UpgradeCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/c
 const UsageCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/usage"), name: "UsageCommand" }
 const WebCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/web"), name: "WebCommand" }
 const WorkflowCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/workflow"), name: "WorkflowCommand" }
+const WorktreeCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/worktree"), name: "WorktreeCommand" }
 
 export const COMMANDS: Record<string, CommandLoader> = {
   account: ConsoleCommandLoader,
@@ -84,6 +85,7 @@ export const COMMANDS: Record<string, CommandLoader> = {
   usage: UsageCommandLoader,
   web: WebCommandLoader,
   workflow: WorkflowCommandLoader,
+  worktree: WorktreeCommandLoader,
 
   auth: ProvidersCommandLoader,
 }

@@ -187,41 +187,72 @@ const layer = Layer.effect(
       ) {
         const match = yield* readToolCall(toolCallID)
         if (!match || match.part.state.status !== "running") return
-        yield* session.updatePart({
-          ...match.part,
-          state: {
-            status: "completed",
-            input: match.part.state.input,
-            output: output.output,
-            metadata: output.metadata,
-            title: output.title,
-            time: { start: match.part.state.time.start, end: Date.now() },
-            attachments: output.attachments,
+        yield* Effect.withSpan(
+          Effect.gen(function* () {
+            yield* session.updatePart({
+              ...match.part,
+              state: {
+                status: "completed",
+                input: match.part.state.input,
+                output: output.output,
+                metadata: output.metadata,
+                title: output.title,
+                time: {
+                start:
+                  (match.part.state as { time?: { start: number } }).time?.start ?? Date.now(),
+                end: Date.now(),
+              },
+                attachments: output.attachments,
+              },
+            })
+            yield* settleToolCall(toolCallID)
+          }),
+          "Tool.step",
+          {
+            attributes: {
+              "tool.id": toolCallID,
+              "tool.name": match.part.state.input?.tool ?? match.part.tool,
+              "session.id": ctx.sessionID,
+              "message.id": ctx.assistantMessage.id,
+            },
           },
-        })
-        yield* settleToolCall(toolCallID)
+        )
       })
 
       const failToolCall = Effect.fn("SessionProcessor.failToolCall")(function* (toolCallID: string, error: unknown) {
         const match = yield* readToolCall(toolCallID)
         // P1-3: Also settle pending tools (not just running) to avoid cleanup timeout delay
         if (!match || (match.part.state.status !== "running" && match.part.state.status !== "pending")) return false
-        yield* session.updatePart({
-          ...match.part,
-          state: {
-            status: "error",
-            input: match.part.state.input,
-            error: errorMessage(error),
-            // Keep metadata streamed while running so failures retain progress detail (e.g. execute's child calls).
-            metadata: "metadata" in match.part.state ? match.part.state.metadata : undefined,
-            time: { start: "time" in match.part.state ? match.part.state.time.start : Date.now(), end: Date.now() },
+        yield* Effect.withSpan(
+          Effect.gen(function* () {
+            yield* session.updatePart({
+              ...match.part,
+              state: {
+                status: "error",
+                input: match.part.state.input,
+                error: errorMessage(error),
+                // Keep metadata streamed while running so failures retain progress detail (e.g. execute's child calls).
+                metadata: "metadata" in match.part.state ? match.part.state.metadata : undefined,
+                time: { start: "time" in match.part.state ? match.part.state.time.start : Date.now(), end: Date.now() },
+              },
+            })
+            if (error instanceof PermissionV1.RejectedError || error instanceof Question.RejectedError) {
+              ctx.blocked = ctx.shouldBreak
+            }
+            yield* settleToolCall(toolCallID)
+            return true
+          }),
+          "Tool.step",
+          {
+            attributes: {
+              "tool.id": toolCallID,
+              "tool.name": match.part.state.input?.tool ?? match.part.tool,
+              "session.id": ctx.sessionID,
+              "message.id": ctx.assistantMessage.id,
+              "tool.status": "error",
+            },
           },
-        })
-        if (error instanceof PermissionV1.RejectedError || error instanceof Question.RejectedError) {
-          ctx.blocked = ctx.shouldBreak
-        }
-        yield* settleToolCall(toolCallID)
-        return true
+        )
       })
 
       const finishReasoning = Effect.fn("SessionProcessor.finishReasoning")(function* (reasoningID: string) {
