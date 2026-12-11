@@ -10,6 +10,7 @@ import SidebarInstructions from "./sidebar/instructions"
 import SidebarLsp from "./sidebar/lsp"
 import SidebarMcp from "./sidebar/mcp"
 import SidebarTodo from "./sidebar/todo"
+import CoreCommands from "./system/core-commands"
 import DiffViewer from "./system/diff-viewer"
 import Notifications from "./system/notifications"
 import PluginManager from "./system/plugins"
@@ -34,6 +35,7 @@ export function createBuiltinPlugins(options: { experimentalEventSystem: boolean
     SidebarGoal,
     SidebarFiles,
     SidebarFooter,
+    CoreCommands,
     Notifications,
     PluginManager,
     WhichKey,
