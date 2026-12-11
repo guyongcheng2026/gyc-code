@@ -31,6 +31,7 @@ const COMMAND_EXPORTS: Record<string, string> = {
   "providers": "ProvidersCommand",
   "agent": "AgentCommand",
   "upgrade": "UpgradeCommand",
+  "usage": "UsageCommand",
   "uninstall": "UninstallCommand",
   "serve": "ServeCommand",
   "web": "WebCommand",

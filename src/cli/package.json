@@ -39,6 +39,7 @@
     "./cmd/tui": "./cmd/tui.ts",
     "./cmd/uninstall": "./cmd/uninstall.ts",
     "./cmd/upgrade": "./cmd/upgrade.ts",
+    "./cmd/usage": "./cmd/usage.ts",
     "./cmd/web": "./cmd/web.ts",
     "./cmd/workflow": "./cmd/workflow.ts",
     "./ui": "./ui.ts",

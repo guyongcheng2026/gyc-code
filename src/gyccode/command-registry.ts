@@ -36,6 +36,7 @@ const TaskCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/
 const TuiThreadCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/tui"), name: "TuiThreadCommand" }
 const UninstallCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/uninstall"), name: "UninstallCommand" }
 const UpgradeCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/upgrade"), name: "UpgradeCommand" }
+const UsageCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/usage"), name: "UsageCommand" }
 const WebCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/web"), name: "WebCommand" }
 const WorkflowCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/workflow"), name: "WorkflowCommand" }
 
@@ -70,6 +71,7 @@ export const COMMANDS: Record<string, CommandLoader> = {
   tui: TuiThreadCommandLoader,
   uninstall: UninstallCommandLoader,
   upgrade: UpgradeCommandLoader,
+  usage: UsageCommandLoader,
   web: WebCommandLoader,
   workflow: WorkflowCommandLoader,
 
