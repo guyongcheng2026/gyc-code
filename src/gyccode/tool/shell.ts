@@ -755,6 +755,7 @@ export const ShellTool = Tool.define(
       })
 
       let failure: { error: unknown } | undefined
+      const cfg = yield* config.get()
       const code: number | null = yield* Effect.scoped(
         Effect.gen(function* () {
           yield* Effect.addFinalizer(closeSink)
@@ -764,7 +765,7 @@ export const ShellTool = Tool.define(
           // 计入 Job Object：kill/终结时会把子进程树（含孙进程）一并结束，避免孤儿进程
           // 继续读写工作区。非 win32 或未开启时保持原有行为不动。
           let job: { readonly terminate: () => boolean; readonly close: () => void } | null | undefined
-          if (process.platform === "win32" && process.env.GYCCODE_EXPERIMENTAL_SANDBOX === "1") {
+          if (process.platform === "win32" && cfg.experimental?.sandbox === true) {
             const mod = yield* Effect.promise(() => import("./shell/sandbox.win32"))
             job = yield* Effect.promise(() => Promise.resolve(mod.createJobForPid(handle.pid)))
             if (job) yield* Effect.addFinalizer(() => Effect.sync(() => job.close()))
