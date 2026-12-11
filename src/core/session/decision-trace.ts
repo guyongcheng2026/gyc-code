@@ -20,8 +20,29 @@ export type RecordInput = {
   tokensCacheWrite: number
 }
 
+/** 单条决策轨迹（归因查询返回的扁平结构）。 */
+export type TraceRow = {
+  stepType: "llm" | "tool" | "permission"
+  toolName?: string
+  costUSD: number
+  tokensInput: number
+  tokensOutput: number
+  timeCreated: number
+}
+
+/** 成本归因聚合桶：按 stepType/工具名分组。 */
+export type CostBucket = {
+  group: string
+  costUSD: number
+  count: number
+}
+
 export interface Interface {
   readonly record: (input: RecordInput) => Effect.Effect<void>
+  /** D2 归因查询：按会话读取全部决策轨迹（时间升序）。 */
+  readonly listBySession: (sessionID: string) => Effect.Effect<TraceRow[]>
+  /** D2 成本归因：按会话聚合每类步骤/工具的成本与次数（成本降序）。 */
+  readonly costBySession: (sessionID: string) => Effect.Effect<CostBucket[]>
 }
 
 export class Service extends Context.Service<Service, Interface>()("@gyccode/v2/DecisionTrace") {}
@@ -58,7 +79,72 @@ const layer = Layer.effect(
         .pipe(Effect.orDie)
     })
 
-    return Service.of({ record })
+    const listBySession = Effect.fn("DecisionTrace.listBySession")(function* (sessionID: string) {
+      // 用 SQLite JSON 聚合单行返回，避免依赖驱动的多行查询 API
+      const row = (yield* db
+        .get<{ payload: string }>(sql`
+          SELECT COALESCE(json_group_array(json_object(
+            'stepType', step_type,
+            'toolName', tool_name,
+            'costUSD', cost_usd,
+            'tokensInput', tokens_input,
+            'tokensOutput', tokens_output,
+            'timeCreated', time_created
+          )), '[]') AS payload
+          FROM (
+            SELECT step_type, tool_name, cost_usd, tokens_input, tokens_output, time_created
+            FROM \`decision_trace\`
+            WHERE session_id = ${sessionID}
+            ORDER BY time_created ASC
+          )`)
+        .pipe(Effect.orDie)) as { payload: string } | undefined
+      const rows = JSON.parse(row?.payload ?? "[]") as Array<{
+        stepType: TraceRow["stepType"]
+        toolName: string | null
+        costUSD: number
+        tokensInput: number
+        tokensOutput: number
+        timeCreated: number
+      }>
+      return rows.map((item) => ({
+        stepType: item.stepType,
+        ...(item.toolName ? { toolName: item.toolName } : {}),
+        costUSD: Number(item.costUSD ?? 0),
+        tokensInput: Number(item.tokensInput ?? 0),
+        tokensOutput: Number(item.tokensOutput ?? 0),
+        timeCreated: Number(item.timeCreated ?? 0),
+      }))
+    })
+
+    const costBySession = Effect.fn("DecisionTrace.costBySession")(function* (sessionID: string) {
+      const row = (yield* db
+        .get<{ payload: string }>(sql`
+          SELECT COALESCE(json_group_array(json_object(
+            'group', grp, 'costUSD', total, 'count', cnt
+          )), '[]') AS payload
+          FROM (
+            SELECT COALESCE(tool_name, step_type) AS grp,
+                   SUM(cost_usd) AS total,
+                   COUNT(*) AS cnt
+            FROM \`decision_trace\`
+            WHERE session_id = ${sessionID}
+            GROUP BY COALESCE(tool_name, step_type)
+            ORDER BY total DESC
+          )`)
+        .pipe(Effect.orDie)) as { payload: string } | undefined
+      const buckets = JSON.parse(row?.payload ?? "[]") as Array<{
+        group: string
+        costUSD: number
+        count: number
+      }>
+      return buckets.map((item) => ({
+        group: String(item.group ?? ""),
+        costUSD: Number(item.costUSD ?? 0),
+        count: Number(item.count ?? 0),
+      }))
+    })
+
+    return Service.of({ record, listBySession, costBySession })
   }),
 )
 

@@ -25,6 +25,7 @@ const DESCRIPTION = `打开网页并截图，把渲染后的画面交给模型�
 - 使用本机已安装的 Edge/Chrome/Chromium，通过 CDP 驱动，全程无头，不打开窗口
 - 返回的是真实渲染结果，不是对页面的推测。截图里没有的东西就是没渲染出来
 - 默认只截视口内可见区域；需要整页请传 full_page
+- 传 format: "pdf" 可导出整页 PDF（矢量化，适合存档/打印），默认 png 截图
 - 页面若需要登录，本工具不会替你登录，会截到登录页或空白
 
 结果来源与局限：截图是渲染后的像素，不含 DOM 结构。要分析结构请配合 fetch 或 read。
@@ -54,6 +55,11 @@ export const Parameters = Schema.Struct({
   }),
   timeout: Schema.optional(Schema.Number).annotate({
     description: "整体超时（秒），默认 30",
+  }),
+  format: Schema.optional(
+    Schema.Union([Schema.Literal("png"), Schema.Literal("pdf")]),
+  ).annotate({
+    description: "输出格式：png（默认，返回图片给模型看）或 pdf（整页存档/打印用，返回 PDF 文件）。",
   }),
 });
 
@@ -111,8 +117,9 @@ async function capture(
     wait: number;
     timeout: number;
     dataRoot: string;
+    format: "png" | "pdf";
   },
-): Promise<{ bytes: Buffer; title: string; file: string; fullPage: boolean }> {
+): Promise<{ bytes: Buffer; title: string; file: string; fullPage: boolean; format: "png" | "pdf" }> {
   // 端口与 profile 目录都带随机成分：崩溃或超时退出时上一次留下的 profile 会一直堆积，
 // 而残留的浏览器实例仍占着同一个调试端口，下次可能直接连上旧实例（页面、cookie 全是上次的）。
   // 因此每次都用一次性目录，结束后在 finally 里连目录一起清掉。
@@ -172,11 +179,19 @@ async function capture(
           setTimeout(r, Math.min(options.wait, MAX_WAIT)),
         );
 
-      const shot = (await session.send(
-        "Page.captureScreenshot",
-        { format: "png", captureBeyondViewport: options.fullPage },
-        sessionId,
-      )) as { data: string };
+      // pdf 走 CDP printToPDF（整页矢量化，适合存档/打印）；png 走截图（给模型看渲染效果）
+      const shot =
+        options.format === "pdf"
+          ? ((await session.send(
+              "Page.printToPDF",
+              { printBackground: true, preferCSSPageSize: true },
+              sessionId,
+            )) as { data: string })
+          : ((await session.send(
+              "Page.captureScreenshot",
+              { format: "png", captureBeyondViewport: options.fullPage },
+              sessionId,
+            )) as { data: string });
 
       let title = "";
       try {
@@ -193,9 +208,10 @@ async function capture(
       const bytes = Buffer.from(shot.data, "base64");
       const dir = Browser.screenshotDir(options.dataRoot);
       await mkdir(dir, { recursive: true });
-      const file = path.join(dir, Browser.screenshotName(url));
+      const ext = options.format === "pdf" ? ".pdf" : ".png";
+      const file = path.join(dir, Browser.screenshotName(url).replace(/\.png$/i, ext));
       await writeFile(file, bytes);
-      return { bytes, title, file, fullPage: options.fullPage };
+      return { bytes, title, file, fullPage: options.fullPage, format: options.format };
     } finally {
       session.close();
     }
@@ -214,6 +230,7 @@ type Metadata = {
   file: string;
   viewport: string;
   fullPage: boolean;
+  format: "png" | "pdf";
 };
 
 export const BrowserTool = Tool.define<typeof Parameters, Metadata, never>(
@@ -267,6 +284,7 @@ export const BrowserTool = Tool.define<typeof Parameters, Metadata, never>(
               wait: params.wait ?? DEFAULT_WAIT,
               timeout: Math.min(params.timeout ?? 30, 120) * 1000,
               dataRoot: Global.Path.data,
+              format: params.format ?? "png",
             }),
           ).pipe(
             Effect.mapError(
@@ -279,15 +297,18 @@ export const BrowserTool = Tool.define<typeof Parameters, Metadata, never>(
           );
 
           const viewport = `${params.width ?? DEFAULT_WIDTH}x${params.height ?? DEFAULT_HEIGHT}`;
+          const isPdf = result.format === "pdf";
           return {
-            title: `Screenshot: ${parsed.host}`,
+            title: isPdf ? `PDF: ${parsed.host}` : `Screenshot: ${parsed.host}`,
             output: [
-              `已截图：${params.url}`,
+              isPdf ? `已生成 PDF：${params.url}` : `已截图：${params.url}`,
               `页面标题：${result.title === "" ? "（未取到）" : result.title}`,
               `视口：${viewport}${result.fullPage ? "（整页）" : "（仅可见区域）"}`,
               `文件：${result.file}`,
               ``,
-              `以下为该页面的真实渲染截图。画面异常（错位、空白、缺图）可据此定位。`,
+              isPdf
+                ? `该 PDF 为页面的矢量化整页输出，适合存档、打印与分发。`
+                : `以下为该页面的真实渲染截图。画面异常（错位、空白、缺图）可据此定位。`,
             ].join("\n"),
             metadata: {
               url: params.url,
@@ -295,11 +316,12 @@ export const BrowserTool = Tool.define<typeof Parameters, Metadata, never>(
               file: result.file,
               viewport,
               fullPage: result.fullPage,
+              format: result.format,
             },
             attachments: [
               {
                 type: "file" as const,
-                mime: "image/png",
+                mime: isPdf ? "application/pdf" : "image/png",
                 filename: path.basename(result.file),
                 // 不能拼 `file://${result.file}`：Windows 下绝对路径形如 C:\...\a.png，
                 // 拼出来是 file://C:\...\a.png —— 三斜杠缺失、反斜杠未转义，
