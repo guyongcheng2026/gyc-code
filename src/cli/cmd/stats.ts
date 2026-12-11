@@ -87,6 +87,8 @@ interface SessionStats {
     /** 是否已越过阈值（需人工介入） */
     mismatched: boolean
   }
+  /** 按项目聚合成本：projectID -> { cost, sessions } */
+  projectUsage: Record<string, { cost: number; sessions: number }>
 }
 
 /**
@@ -297,6 +299,7 @@ export const aggregateSessionStats = Effect.fn("Cli.stats.aggregate")(function* 
     compactionCost: 0,
     cacheHitRate: { prefix: 0, steady: 0, pairs: 0 },
     costReconciliation: { fromSessions: 0, fromMessages: 0, drift: 0, driftRatio: 0, mismatched: false },
+    projectUsage: {},
   }
 
   if (filteredSessions.length > 1000) {
@@ -447,6 +450,16 @@ export const aggregateSessionStats = Effect.fn("Cli.stats.aggregate")(function* 
       stats.modelUsage[model].tokens.cache.write += usage.tokens.cache.write
       stats.modelUsage[model].cost += usage.cost
     }
+  }
+
+  // D3: 按项目聚合成本，支持项目维度的成本归因查询。
+  for (const session of filteredSessions) {
+    const pid = session.projectID
+    if (!stats.projectUsage[pid]) {
+      stats.projectUsage[pid] = { cost: 0, sessions: 0 }
+    }
+    stats.projectUsage[pid].cost += session.cost ?? 0
+    stats.projectUsage[pid].sessions += 1
   }
 
   const rangeDays = Math.max(1, Math.ceil((latestTime - earliestTime) / MS_IN_DAY))
