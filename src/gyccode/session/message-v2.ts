@@ -623,7 +623,7 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
               toolCapForOutput(toolCaps, part.callID, part.state.output, part.tool, options?.toolOutputMaxChars),
               part.tool,
             )
-            const attachments = part.state.time.compacted || options?.stripMedia ? [] : (part.state.attachments ?? [])
+            const attachments = part.state.time.compacted || options?.stripMedia ? [] : (part.state.attachments ?? []).filter(Boolean)
 
             // For providers that don't support media in tool results, extract media files
             // (images, PDFs) to be sent as a separate user message

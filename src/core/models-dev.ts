@@ -208,14 +208,12 @@ const layer = Layer.effect(
       // 错误直接抛异常，永远走不到复用缓存分支，导致每次启动全量回源 8.2MB。
       let res = yield* req.pipe(rawHttp.execute, Effect.timeout("10 seconds"))
       if (res.status === 304) {
-        // 服务端未修改，优先复用 readPath 缓存；GYCCODE_MODELS_PATH 分离时缓存缺失或损坏，
-        // 回退默认缓存 filepath，避免每次冷启动都全量回源 8.2MB。
-        const cached = yield* fs.readJson(readPath).pipe(Effect.option)
+        // 服务端未修改，复用 etag 对应的缓存。etag 始终写 filepath（writePath），
+        // 而 readPath（GYCCODE_MODELS_PATH）是用户自管文件、不受 etag 保护，
+        // 因此 304 复用只读 filepath，避免 ETag 路径与缓存路径错配返回脏数据。
+        const cached = yield* fs.readJson(filepath).pipe(Effect.option)
         if (Option.isSome(cached)) return JSON.stringify(cached.value)
-        const fallback = yield* fs.readJson(filepath).pipe(Effect.option)
-        if (Option.isSome(fallback)) return JSON.stringify(fallback.value)
-        // 304 但两处缓存均缺失或损坏：删除失效 etag 并无条件 GET 重取一次，
-        // 避免永久停留在 304-无数据状态；仍返回 304 则显式失败。
+        // filepath 缓存缺失但 etag 仍在：etag 已失效，删除并无条件 GET 重取。
         yield* fs.remove(etagPath, { force: true }).pipe(Effect.ignore)
         res = yield* HttpClientRequest.get(`${source}/api.json`).pipe(
           HttpClientRequest.setHeader("User-Agent", USER_AGENT),

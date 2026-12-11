@@ -163,3 +163,14 @@ test("集成：injectDate 前缀固定模式，只影响第一条 user，其余 
   const noDate = await toModelMessages(msgs as any, model, {})
   expect(findUserTexts(noDate)[0]).toBe("first")
 })
+
+test("集成：tool 结果 attachments 含 undefined 条目不抛出，session.prompt 不会因附件 mime 中断", async () => {
+  resetTruncationDecisions()
+  const badPart = {
+    ...toolPart("call_1", "ok"),
+    state: { ...toolPart("call_1", "ok").state, attachments: [undefined] },
+  } as any
+  const input = messages([badPart])
+  const msgs = await toModelMessages(input, model, {})
+  expect(msgs.length).toBeGreaterThan(0)
+})
