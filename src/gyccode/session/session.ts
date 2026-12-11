@@ -37,6 +37,7 @@ import { Snapshot } from "@/snapshot"
 import { ProjectV2 } from "@gyccode/core/project"
 import { WorkspaceV2 } from "@gyccode/core/workspace"
 import { SessionID, MessageID, PartID } from "./schema"
+import { SessionStatus } from "./status"
 
 import type { Provider } from "@/provider/provider"
 import { Global } from "@gyccode/core/global"
@@ -457,6 +458,10 @@ export interface Interface {
   readonly messages: (input: { sessionID: SessionID; limit?: number }) => Effect.Effect<SessionV1.WithParts[], NotFound>
   readonly children: (parentID: SessionID) => Effect.Effect<Info[]>
   readonly remove: (sessionID: SessionID) => Effect.Effect<void, NotFound>
+  /** A3：暂停会话，停止新工具调用与 LLM 步，保留历史与状态。 */
+  readonly pause: (sessionID: SessionID) => Effect.Effect<void, unknown, never>
+  /** A3：恢复已暂停会话，恢复正常执行。 */
+  readonly resume: (sessionID: SessionID) => Effect.Effect<void, unknown, never>
   readonly updateMessage: <T extends SessionV1.Info>(msg: T) => Effect.Effect<T>
   readonly removeMessage: (input: { sessionID: SessionID; messageID: MessageID }) => Effect.Effect<MessageID>
   readonly removePart: (input: { sessionID: SessionID; messageID: MessageID; partID: PartID }) => Effect.Effect<PartID>
@@ -505,7 +510,7 @@ export type Patch = Omit<Partial<Info>, "time" | "share" | "summary" | "revert" 
 const layer: Layer.Layer<
   Service,
   never,
-  BackgroundJob.Service | RuntimeFlags.Service | Database.Service | EventV2Bridge.Service
+  BackgroundJob.Service | RuntimeFlags.Service | Database.Service | EventV2Bridge.Service | SessionStatus.Service
 > = Layer.effect(
   Service,
   Effect.gen(function* () {
@@ -514,6 +519,7 @@ const layer: Layer.Layer<
     const background = yield* BackgroundJob.Service
     const events = yield* EventV2Bridge.Service
     const flags = yield* RuntimeFlags.Service
+    const status = yield* SessionStatus.Service
 
     const patchLock = makeKeyedLock()
 
@@ -654,6 +660,16 @@ const layer: Layer.Layer<
       } catch (error) {
         yield* Effect.logError("failed to remove session", { sessionID, error })
       }
+    })
+
+    const pause: Interface["pause"] = Effect.fnUntraced(function* (sessionID: SessionID) {
+      yield* get(sessionID).pipe(Effect.orDie)
+      yield* status.set(sessionID, { type: "paused" })
+    })
+
+    const resume: Interface["resume"] = Effect.fnUntraced(function* (sessionID: SessionID) {
+      yield* get(sessionID).pipe(Effect.orDie)
+      yield* status.set(sessionID, { type: "idle" })
     })
 
     const updateMessage = <T extends SessionV1.Info>(msg: T): Effect.Effect<T> =>
@@ -1007,6 +1023,8 @@ const layer: Layer.Layer<
       messages,
       children,
       remove,
+      pause,
+      resume,
       updateMessage,
       removeMessage,
       removePart,
@@ -1094,7 +1112,7 @@ function listByProject(
 export const node = LayerNode.make({
   service: Service,
   layer: layer,
-  deps: [BackgroundJob.node, RuntimeFlags.node, Database.node, EventV2Bridge.node],
+  deps: [BackgroundJob.node, RuntimeFlags.node, Database.node, EventV2Bridge.node, SessionStatus.node],
 })
 
 export * as Session from "./session"

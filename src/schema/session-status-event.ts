@@ -17,6 +17,7 @@ const ActionInfo = Schema.Struct({
 const StatusUnion = Schema.Union([
   Schema.Struct({ type: Schema.Literal("idle") }).annotate({ identifier: "SessionStatusIdle" }),
   Schema.Struct({ type: Schema.Literal("busy") }).annotate({ identifier: "SessionStatusBusy" }),
+  Schema.Struct({ type: Schema.Literal("paused") }).annotate({ identifier: "SessionStatusPaused" }),
   Schema.Struct({
     type: Schema.Literal("retry"),
     attempt: Schema.Number,
