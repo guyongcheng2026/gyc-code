@@ -55,13 +55,13 @@ export const Parameters = Schema.Struct({
 })
 
 /** 将 source 统一为字符串 */
-function sourceToString(source: string | string[] | undefined): string {
+export function sourceToString(source: string | string[] | undefined): string {
   if (!source) return ""
   return Array.isArray(source) ? source.join("") : source
 }
 
 /** 将字符串转为 nbformat 要求的 source 格式（按行拆分数组） */
-function stringToSource(text: string): string[] {
+export function stringToSource(text: string): string[] {
   if (text.length === 0) return []
   // Jupyter 按 lines 存储，每行保留换行符
   const lines = text.split("\n")
@@ -79,7 +79,7 @@ function stringToSource(text: string): string[] {
 }
 
 /** 解析 cell_id：支持 "cell-N" 格式的数字索引 */
-function parseCellId(cellId: string): number | undefined {
+export function parseCellId(cellId: string): number | undefined {
   const match = /^cell-(\d+)$/.exec(cellId)
   const digits = match?.[1]
   if (digits !== undefined) return parseInt(digits, 10)
