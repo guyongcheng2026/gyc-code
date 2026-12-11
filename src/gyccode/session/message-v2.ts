@@ -34,7 +34,9 @@ import { iife } from "@/util/iife"
 import { errorMessage } from "@/util/error"
 import { isMedia } from "@/util/media"
 import { buildMediaNotice, modelAcceptsMedia } from "./media-notice"
+import { scanMessages } from "../security/prompt-injection"
 import type { Provider } from "@/provider/provider"
+import { logWarn } from "@core/observability/log-error"
 import { Cause, Effect, Schema } from "effect"
 
 /** Error shape thrown by Bun's fetch() when gzip/br decompression fails mid-stream */
@@ -757,6 +759,17 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
   }
 
   const tools = Object.fromEntries(Array.from(toolNames).map((toolName) => [toolName, { toModelOutput }]))
+
+  // C4：模型输入侧提示注入扫描——对即将发给模型的每条消息文本扫描，
+  // 检测到即记录警告（不阻断，避免误报中断正常对话）。
+  const injection = scanMessages(result)
+  if (injection.detected) {
+    yield* Effect.sync(() =>
+      logWarn("prompt-injection.model-input", `模型输入检测到提示注入模式：${injection.matched.join(", ")}`, {
+        matched: injection.matched,
+      }),
+    )
+  }
 
   return yield* Effect.promise(() =>
     convertToModelMessages(

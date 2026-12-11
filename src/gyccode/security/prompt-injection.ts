@@ -32,6 +32,35 @@ export function scanPromptInjection(text: string): ScanResult {
   }
 }
 
+/** 扫描即将发给模型的消息数组中的全部文本 parts，检测提示注入模式。 */
+export interface MessageForScan {
+  readonly role: string
+  readonly parts: ReadonlyArray<{ readonly type: string; readonly text?: string }>
+}
+
+export function scanMessages(messages: ReadonlyArray<MessageForScan>): ScanResult {
+  let matched: string[] = []
+  let reason: string | undefined
+  for (const msg of messages) {
+    const texts: string[] = []
+    for (const part of msg.parts) {
+      if (part.type === "text" || part.type === "reasoning") {
+        if (part.text) texts.push(part.text)
+      }
+    }
+    const result = scanPromptInjection(texts.join("\n"))
+    if (result.detected) {
+      matched.push(...result.matched)
+      reason = result.reason
+    }
+  }
+  return {
+    detected: matched.length > 0,
+    reason,
+    matched: Array.from(new Set(matched)),
+  }
+}
+
 /** 扫描多段模式（如权限请求的 patterns 数组）。 */
 export function scanPatterns(patterns: ReadonlyArray<string>): ScanResult {
   let matched: string[] = []
