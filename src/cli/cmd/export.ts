@@ -450,6 +450,32 @@ export function messageRows(
   })
 }
 
+/** 将会话压成人类可读的 Markdown 记录：标题、元信息，再按角色逐条列出文本内容。 */
+export function markdownExport(sessionInfo: Session.Info, messages: readonly { info: SessionV1.Info; parts: readonly SessionV1.Part[] }[]): string {
+  const lines: string[] = []
+  lines.push(`# ${sessionInfo.title ?? "（无标题）"}`)
+  lines.push("")
+  lines.push(`- 会话 ID：${sessionInfo.id}`)
+  lines.push(`- 项目 ID：${sessionInfo.projectID}`)
+  const created = sessionInfo.time?.created
+  if (created) lines.push(`- 创建时间：${new Date(created).toISOString()}`)
+  const updated = sessionInfo.time?.updated
+  if (updated) lines.push(`- 更新时间：${new Date(updated).toISOString()}`)
+  lines.push("")
+  for (const message of messages) {
+    const info = message.info
+    const role = info.role ?? "unknown"
+    const time = info.time?.created ? new Date(info.time.created).toISOString() : ""
+    const text = partText(message.parts)
+    lines.push(`## ${role}${time ? ` （${time}）` : ""}`)
+    lines.push("")
+    if (text) lines.push(text)
+    else lines.push("_（无文本内容）_")
+    lines.push("")
+  }
+  return lines.join("\n")
+}
+
 export const ExportCommand = effectCmd({
   command: "export [sessionID]",
   describe: "以 JSON 或 CSV 格式导出会话数据",
@@ -468,9 +494,9 @@ export const ExportCommand = effectCmd({
         type: "boolean",
       })
       .option("format", {
-        describe: "输出格式：json 导出完整结构；csv 导出平铺表格，配合 --cost 时导出成本流水（cost_ledger）",
+        describe: "输出格式：json 导出完整结构；csv 导出平铺表格；markdown 导出人类可读的会话记录",
         type: "string",
-        choices: ["json", "csv"],
+        choices: ["json", "csv", "markdown"],
         default: "json",
       }),
   handler: Effect.fn("Cli.export")(function* (args) {
@@ -482,6 +508,7 @@ const run = Effect.fn("Cli.export.body")(function* (args: {
   sessionID?: string
   sanitize?: boolean
   cost?: boolean
+  format?: string
 }) {
   const svc = yield* Session.Service
   let sessionID = args.sessionID ? SessionID.make(args.sessionID) : undefined
@@ -534,6 +561,12 @@ const run = Effect.fn("Cli.export.body")(function* (args: {
     // --cost 导出的是真正的成本账。
     if (args.cost) {
       process.stdout.write(JSON.stringify(yield* costLedger(sessionInfo.id), null, 2))
+      process.stdout.write(EOL)
+      return
+    }
+
+    if (args.format === "markdown") {
+      process.stdout.write(markdownExport(sessionInfo, messages))
       process.stdout.write(EOL)
       return
     }

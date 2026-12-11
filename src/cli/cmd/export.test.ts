@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import { EOL } from "os"
-import { csvField, toCSV, messageRows } from "./export"
+import { csvField, markdownExport, toCSV, messageRows } from "./export"
+import type { Session } from "@/session/session"
+import type { SessionV1 } from "@gyccode/core/v1/session"
 
 const lines = (csv: string) => csv.split(EOL)
 
@@ -143,5 +145,62 @@ describe("messageRows（CSV 列取自真实消息字段）", () => {
     expect(header.split(",")).toContain("tokensCacheWrite")
     expect(header.split(",")).toContain("textChars")
     expect(lines(csv)).toHaveLength(2)
+  })
+})
+
+describe("markdownExport（人类可读的会话记录）", () => {
+  const sessionInfo = {
+    id: "ses_1",
+    title: "测试会话",
+    projectID: "proj_1",
+    time: { created: 1700000000000, updated: 1700000001000 },
+  } as Session.Info
+
+  const textMsg = (role: "user" | "assistant", text: string, created?: number) =>
+    ({
+      info: {
+        id: "msg_1",
+        sessionID: "ses_1",
+        role,
+        time: created ? { created } : undefined,
+      },
+      parts: [{ id: "p1", type: "text", text }],
+    }) as unknown as { info: SessionV1.Info; parts: readonly SessionV1.Part[] }
+
+  test("包含标题、会话元信息与逐条角色文本", () => {
+    const md = markdownExport(sessionInfo, [
+      textMsg("user", "你好"),
+      textMsg("assistant", "你好！有什么可以帮你的吗？", 1700000001000),
+    ])
+    expect(md).toContain("# 测试会话")
+    expect(md).toContain("- 会话 ID：ses_1")
+    expect(md).toContain("- 项目 ID：proj_1")
+    expect(md).toContain("## user")
+    expect(md).toContain("你好")
+    expect(md).toContain("## assistant")
+    expect(md).toContain("你好！有什么可以帮你的吗？")
+  })
+
+  test("标题缺失时显示（无标题）", () => {
+    const md = markdownExport({ ...sessionInfo, title: undefined } as Session.Info, [])
+    expect(md).toContain("# （无标题）")
+  })
+
+  test("消息无文本内容时显示占位符", () => {
+    const md = markdownExport(sessionInfo, [
+      {
+        info: { id: "msg_1", sessionID: "ses_1", role: "tool" },
+        parts: [],
+      } as unknown as { info: SessionV1.Info; parts: readonly SessionV1.Part[] },
+    ])
+    expect(md).toContain("## tool")
+    expect(md).toContain("_（无文本内容）_")
+  })
+
+  test("空消息列表只保留标题与元信息", () => {
+    const md = markdownExport(sessionInfo, [])
+    expect(md).toContain("# 测试会话")
+    expect(md).toContain("- 会话 ID：ses_1")
+    expect(md.split("\n").filter(Boolean).length).toBeGreaterThan(0)
   })
 })
