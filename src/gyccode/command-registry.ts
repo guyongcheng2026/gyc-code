@@ -31,6 +31,7 @@ const PlanCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/
 const PluginCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/plug"), name: "PluginCommand" }
 const PrCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/pr"), name: "PrCommand" }
 const ProvidersCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/providers"), name: "ProvidersCommand" }
+const RedoCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/redo"), name: "RedoCommand" }
 const RemoteCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/remote"), name: "RemoteCommand" }
 const RunCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/run"), name: "RunCommand" }
 const SendCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/send"), name: "SendCommand" }
@@ -40,6 +41,7 @@ const SkillsCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cm
 const StatsCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/stats"), name: "StatsCommand" }
 const TaskCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/task"), name: "TaskCommand" }
 const TuiThreadCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/tui"), name: "TuiThreadCommand" }
+const UndoCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/undo"), name: "UndoCommand" }
 const UninstallCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/uninstall"), name: "UninstallCommand" }
 const UpgradeCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/upgrade"), name: "UpgradeCommand" }
 const UsageCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/usage"), name: "UsageCommand" }
@@ -73,6 +75,7 @@ export const COMMANDS: Record<string, CommandLoader> = {
   plug: PluginCommandLoader,
   pr: PrCommandLoader,
   providers: ProvidersCommandLoader,
+  redo: RedoCommandLoader,
   remote: RemoteCommandLoader,
   run: RunCommandLoader,
   send: SendCommandLoader,
@@ -82,6 +85,7 @@ export const COMMANDS: Record<string, CommandLoader> = {
   stats: StatsCommandLoader,
   task: TaskCommandLoader,
   tui: TuiThreadCommandLoader,
+  undo: UndoCommandLoader,
   uninstall: UninstallCommandLoader,
   upgrade: UpgradeCommandLoader,
   usage: UsageCommandLoader,

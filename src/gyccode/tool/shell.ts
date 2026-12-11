@@ -688,6 +688,48 @@ export const ShellTool = Tool.define(
       }
     })
 
+    /**
+     * P1 交互式执行（PTY 直通）：用于 vim/top/REPL 等需要真实 TTY 的命令。
+     * 仅在 CLI 直接运行（stdin/stdout 均为 TTY）时可用；TUI 或管道环境由调用方拒绝并回退。
+     */
+    const runInteractive = (input: {
+      shell: string
+      command: string
+      cwd: string
+      env: NodeJS.ProcessEnv
+      timeout: number
+    }): Promise<{ code: number | null; timedOut: boolean }> => {
+      const args = Shell.ps(input.shell)
+        ? ["-NoLogo", "-NoProfile", "-Command", input.command]
+        : process.platform === "win32"
+          ? ["/c", input.command]
+          : ["-c", input.command]
+      const proc = Bun.spawn({
+        cmd: [input.shell, ...args],
+        cwd: input.cwd,
+        env: input.env,
+        stdin: "inherit",
+        stdout: "inherit",
+        stderr: "inherit",
+      })
+      let timedOut = false
+      const timer =
+        input.timeout > 0
+          ? setTimeout(() => {
+              timedOut = true
+              try {
+                proc.kill("SIGKILL")
+              } catch {
+                // 进程可能已退出，忽略
+              }
+            }, input.timeout)
+          : undefined
+      return proc.exited.then((code) => {
+        if (timer) clearTimeout(timer)
+        return { code, timedOut }
+      })
+    }
+
     const run = Effect.fn("ShellTool.run")(function* (
       input: {
         shell: string
@@ -1005,6 +1047,27 @@ export const ShellTool = Tool.define(
               // P0-4：此前长驻命令（dev server / watch / 隧道）只能阻塞到超时，
               // 模型既拿不回句柄也查不了进度。改为后台启动并立即返回 shell_id，
               // 进度与终止交给 bash_background 工具。
+              // P1 交互式命令（vim/top/REPL）：需要真实 TTY 直通；非 TTY 环境明确拒绝并提示回退
+              if (params.interactive === true) {
+                const tty = process.stdin.isTTY === true && process.stdout.isTTY === true
+                if (!tty) {
+                  return {
+                    title: params.command,
+                    metadata: { output: "", exit: null, truncated: false },
+                    output:
+                      "当前环境没有可用的 TTY（TUI 内或管道模式），交互式命令无法接管终端，已取消执行。请去掉 interactive 参数改用非交互方式（如 vim -c '...' / top -b -n1）。",
+                  }
+                }
+                const outcome = yield* Effect.promise(() =>
+                  runInteractive({ shell, command: params.command, cwd, env, timeout }),
+                )
+                return {
+                  title: params.command,
+                  metadata: { output: "", exit: outcome.code, truncated: false, interactive: true },
+                  output: `交互式命令已结束${outcome.timedOut ? "（超时强杀）" : ""}，退出码 ${outcome.code ?? "未知"}。`,
+                }
+              }
+
               if (params.background) {
                 const job = yield* Effect.sync(() =>
                   ShellBackground.start({ shell, command: params.command, cwd, env }),

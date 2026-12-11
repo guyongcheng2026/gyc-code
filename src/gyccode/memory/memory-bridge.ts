@@ -333,7 +333,17 @@ export function formatMemoriesForPrompt(
   return header + '\n' + lines.join('\n') + footer + '\n' + footer2
 }
 
-/** Search memories by keyword relevance (all query tokens must be scored). */
+/**
+ * E1 时效衰减因子：记忆越旧，检索权重越低（半衰期默认 30 天）。
+ * 通过 GYC_MEMORY_HALF_LIFE_DAYS 配置，<=0 或非法值关闭衰减（返回 1）。
+ */
+export function memoryDecayFactor(ageMs: number, halfLifeDays = 30): number {
+  if (!Number.isFinite(halfLifeDays) || halfLifeDays <= 0) return 1
+  const ageDays = Math.max(0, ageMs) / (24 * 60 * 60 * 1000)
+  return Math.pow(0.5, ageDays / halfLifeDays)
+}
+
+/** Search memories by keyword relevance with time decay (recent memory ranks higher). */
 export async function searchMemories(query: string, limit = 20): Promise<MemoryEntry[]> {
   const trimmed = query.trim()
   if (!trimmed) return []
@@ -349,6 +359,10 @@ export async function searchMemories(query: string, limit = 20): Promise<MemoryE
   if (tokens.length === 0) return []
 
   const entries = await readMemoriesCached()
+  // E1 时效衰减：以记忆文件 mtime 为时间基准，越旧权重越低（同相关度下近期优先）
+  const info = await getMemoryFileInfo().catch(() => null)
+  const configured = Number(process.env.GYC_MEMORY_HALF_LIFE_DAYS ?? "30")
+  const decay = info ? memoryDecayFactor(Date.now() - info.mtimeMs, configured) : 1
   const scored: Array<{ entry: MemoryEntry; score: number }> = []
   for (const entry of entries) {
     const haystack = `${entry.key}\n${stripKeyHeader(entry.value)}`.toLowerCase()
@@ -356,7 +370,7 @@ export async function searchMemories(query: string, limit = 20): Promise<MemoryE
     for (const token of tokens) {
       if (haystack.includes(token)) score++
     }
-    if (score > 0) scored.push({ entry, score })
+    if (score > 0) scored.push({ entry, score: score * decay })
   }
 
   scored.sort((a, b) => b.score - a.score)

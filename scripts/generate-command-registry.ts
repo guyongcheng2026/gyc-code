@@ -59,6 +59,8 @@ const COMMAND_EXPORTS: Record<string, string> = {
   "login": "LoginCommand",
   "worktree": "WorktreeCommand",
   "remote": "RemoteCommand",
+  "undo": "UndoCommand",
+  "redo": "RedoCommand",
 }
 
 function generateRegistry(): string {

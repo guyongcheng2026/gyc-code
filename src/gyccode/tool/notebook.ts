@@ -60,6 +60,21 @@ export function sourceToString(source: string | string[] | undefined): string {
   return Array.isArray(source) ? source.join("") : source
 }
 
+/**
+ * P4 输出渲染辅助：把 notebook 结构压成「一行一 cell」摘要（含 outputs 数量与首行源码），
+ * 让模型在编辑后立即掌握整本 notebook 的形态与已有输出。
+ */
+export function summarizeCells(cells: readonly unknown[]): string {
+  return cells
+    .map((raw, index) => {
+      const cell = raw as { cell_type?: string; source?: string | string[]; outputs?: unknown[] }
+      const first = sourceToString(cell.source).split("\n")[0]?.trim().slice(0, 60) ?? ""
+      const outputs = Array.isArray(cell.outputs) ? cell.outputs.length : 0
+      return `[${index}] ${cell.cell_type ?? "code"}${outputs > 0 ? ` · outputs=${outputs}` : ""}  ${first}`
+    })
+    .join("\n")
+}
+
 /** 将字符串转为 nbformat 要求的 source 格式（按行拆分数组） */
 export function stringToSource(text: string): string[] {
   if (text.length === 0) return []
@@ -262,7 +277,7 @@ export const NotebookEditTool = Tool.define(
               language,
               edit_mode: effectiveEditMode,
             },
-            output: `${modeText} in ${path.basename(filepath)}`,
+            output: `${modeText} in ${path.basename(filepath)}\n\nNotebook 结构：\n${summarizeCells(notebook.cells)}`,
           }
         }).pipe(Effect.orDie),
     } satisfies Tool.DefWithoutID<typeof Parameters>
