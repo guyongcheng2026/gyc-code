@@ -206,6 +206,28 @@ const layer = Layer.effect(
               },
             })
             yield* settleToolCall(toolCallID)
+            // D2：工具步落库决策轨迹，与 LLM 步共享同一 trace_id，step_type 标识为 tool。
+            yield* database.db.run(sql`INSERT INTO \`decision_trace\` (
+              \`id\`, \`session_id\`, \`step_type\`, \`trace_id\`, \`span_id\`,
+              \`message_id\`, \`tool_name\`, \`cost_usd\`,
+              \`tokens_input\`, \`tokens_output\`, \`tokens_reasoning\`,
+              \`tokens_cache_read\`, \`tokens_cache_write\`, \`time_created\`
+            ) VALUES (
+              ${`dt_${Date.now()}_${Math.random().toString(36).slice(2)}`},
+              ${ctx.sessionID},
+              ${"tool"},
+              ${`trace_${ctx.sessionID}_${ctx.assistantMessage.id}`},
+              ${`span_tool_${toolCallID}`},
+              ${ctx.assistantMessage.id},
+              ${match.part.state.input?.tool ?? match.part.tool},
+              ${0},
+              ${0},
+              ${0},
+              ${0},
+              ${0},
+              ${0},
+              ${Date.now()}
+            )`).pipe(Effect.orDie)
           }),
           "Tool.step",
           {
@@ -214,6 +236,7 @@ const layer = Layer.effect(
               "tool.name": match.part.state.input?.tool ?? match.part.tool,
               "session.id": ctx.sessionID,
               "message.id": ctx.assistantMessage.id,
+              "cost.usd": 0,
             },
           },
         )
@@ -240,6 +263,28 @@ const layer = Layer.effect(
               ctx.blocked = ctx.shouldBreak
             }
             yield* settleToolCall(toolCallID)
+            // D2：工具步失败也落库决策轨迹，与 LLM 步共享同一 trace_id，step_type 标识为 tool。
+            yield* database.db.run(sql`INSERT INTO \`decision_trace\` (
+              \`id\`, \`session_id\`, \`step_type\`, \`trace_id\`, \`span_id\`,
+              \`message_id\`, \`tool_name\`, \`cost_usd\`,
+              \`tokens_input\`, \`tokens_output\`, \`tokens_reasoning\`,
+              \`tokens_cache_read\`, \`tokens_cache_write\`, \`time_created\`
+            ) VALUES (
+              ${`dt_${Date.now()}_${Math.random().toString(36).slice(2)}`},
+              ${ctx.sessionID},
+              ${"tool"},
+              ${`trace_${ctx.sessionID}_${ctx.assistantMessage.id}`},
+              ${`span_tool_${toolCallID}`},
+              ${ctx.assistantMessage.id},
+              ${match.part.state.input?.tool ?? match.part.tool},
+              ${0},
+              ${0},
+              ${0},
+              ${0},
+              ${0},
+              ${0},
+              ${Date.now()}
+            )`).pipe(Effect.orDie)
             return true
           }),
           "Tool.step",
@@ -250,6 +295,7 @@ const layer = Layer.effect(
               "session.id": ctx.sessionID,
               "message.id": ctx.assistantMessage.id,
               "tool.status": "error",
+              "cost.usd": 0,
             },
           },
         )
