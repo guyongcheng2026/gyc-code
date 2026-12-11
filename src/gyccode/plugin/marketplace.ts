@@ -1,5 +1,6 @@
 ﻿import path from "path"
 import fs from "fs/promises"
+import { createHash } from "node:crypto"
 
 import { Schema } from "effect"
 import semver from "semver"
@@ -13,6 +14,10 @@ export class PluginEntry extends Schema.Class<PluginEntry>("PluginEntry")({
   author: Schema.String,
   repository: Schema.optional(Schema.String),
   keywords: Schema.optional(Schema.Array(Schema.String)),
+  /** 发布端提供的包体 sha256 摘要；存在则安装前强校验，不一致拒绝安装。 */
+  sha256: Schema.optional(Schema.String),
+  /** 发布端签名（非空即视为已签名，安装时标记 signed 供信任策略使用）。 */
+  signature: Schema.optional(Schema.String),
 }) {}
 
 export interface MarketplaceConfig {
@@ -28,9 +33,32 @@ export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
 
 const REQUEST_TIMEOUT_MS = 10_000
 
+/**
+ * F4 安装前完整性校验：
+ * - 条目带 sha256 时，包体摘要必须一致，否则拒绝安装（fail-closed）；
+ * - 条目带 signature 时标记 signed=true，供上层信任策略分发；
+ * - 两者都缺省时放行（向后兼容旧索引），signed=false 如实上报。
+ */
+export function verifyPackage(
+  bytes: Uint8Array,
+  entry?: Pick<PluginEntry, "sha256" | "signature">,
+): { ok: boolean; signed: boolean } {
+  const signed = typeof entry?.signature === "string" && entry.signature.length > 0
+  const expected = entry?.sha256?.toLowerCase()
+  if (!expected) return { ok: true, signed }
+  const actual = createHash("sha256").update(bytes).digest("hex")
+  return { ok: actual === expected, signed }
+}
+
 export class PluginMarketplace {
   private plugins = new Map<string, PluginEntry>()
   private installed = new Map<string, string>() // name -> version
+  private signed = new Map<string, boolean>() // name -> 是否带发布签名
+
+  /** F4 查询某插件是否为已签名分发（未安装/未签名均为 false）。 */
+  isSigned(name: string): boolean {
+    return this.signed.get(name) === true
+  }
 
   constructor(private config: MarketplaceConfig = DEFAULT_MARKETPLACE_CONFIG) {}
 
@@ -87,11 +115,16 @@ export class PluginMarketplace {
       if (!res.ok) return { success: false, path: "" }
 
       const bytes = new Uint8Array(await res.arrayBuffer())
+      // F4 完整性校验：索引带 sha256 时必须一致，不一致拒绝落盘（fail-closed）
+      const verdict = verifyPackage(bytes, this.plugins.get(name))
+      if (!verdict.ok) return { success: false, path: "" }
+
       const dir = this.cacheDir()
       await fs.mkdir(dir, { recursive: true })
       await fs.writeFile(path.join(dir, `${name}-${target}.tgz`), bytes)
 
       this.installed.set(name, target)
+      this.signed.set(name, verdict.signed)
       return { success: true, path: dir }
     } catch {
       return { success: false, path: "" }
