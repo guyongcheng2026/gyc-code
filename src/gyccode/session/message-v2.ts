@@ -29,6 +29,7 @@ import { lt } from "drizzle-orm"
 import { or } from "drizzle-orm"
 import { MessageTable, PartTable, SessionTable } from "@gyccode/core/session/sql"
 import { ProviderError } from "@/provider/error"
+import { readFile } from "node:fs/promises"
 import { iife } from "@/util/iife"
 import { errorMessage } from "@/util/error"
 import { isMedia } from "@/util/media"
@@ -442,6 +443,20 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
     return false
   }
 
+  // P2-5：附件落盘引用——把会话里存的 content-addressed 文件路径在构建模型消息时
+  // 重新读回为 base64 data URL，模型端透明。不存在/不可读时保持原 url（降级）。
+  const resolveAttachment = (url: string, mime: string): Effect.Effect<string> =>
+    url.startsWith("data:")
+      ? Effect.succeed(url)
+      : Effect.promise(async () => {
+          try {
+            const bytes = await readFile(url)
+            return `data:${mime};base64,${bytes.toString("base64")}`
+          } catch {
+            return url
+          }
+        })
+
   const toModelOutput = (options: { toolCallId: string; input: unknown; output: unknown }) => {
     const output = options.output
     if (typeof output === "string") {
@@ -621,7 +636,13 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
             if (keptMedia.length > 0) {
               media.push(...keptMedia)
             }
-            const finalAttachments = attachments.filter((a) => !isMedia(a.mime) || supportsMediaInToolResult(a))
+            const finalAttachments = yield* Effect.forEach(
+              attachments.filter((a) => !isMedia(a.mime) || supportsMediaInToolResult(a)),
+              (a) =>
+                resolveAttachment(a.url, a.mime).pipe(
+                  Effect.map((url) => ({ ...a, url })),
+                ),
+            )
 
             let outputText = baseText
             if (extractedMedia.length > 0) {
@@ -716,12 +737,18 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
                 type: "text" as const,
                 text: SYNTHETIC_ATTACHMENT_PROMPT,
               },
-              ...media.map((attachment) => ({
-                type: "file" as const,
-                url: attachment.url,
-                mediaType: attachment.mime,
-                filename: attachment.filename,
-              })),
+              ...(yield* Effect.forEach(
+                media,
+                (attachment) =>
+                  resolveAttachment(attachment.url, attachment.mime).pipe(
+                    Effect.map((url) => ({
+                      type: "file" as const,
+                      url,
+                      mediaType: attachment.mime,
+                      filename: attachment.filename,
+                    })),
+                  ),
+              )),
             ],
           })
         }

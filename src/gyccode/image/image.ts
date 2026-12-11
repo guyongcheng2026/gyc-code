@@ -1,11 +1,14 @@
 import { LayerNode } from "@gyccode/core/effect/layer-node"
 import { Config } from "@/config/config"
+import { Global } from "@gyccode/core/global"
+import { blobName } from "@gyccode/core/attachment-store"
 import { SessionV1 } from "@gyccode/core/v1/session"
 import type { MessageV2 } from "@/session/message-v2"
 import photonWasmRaw from "@silvia-odwyer/photon-node/photon_rs_bg.wasm" with { type: "file" }
 import { Context, Effect, Layer, Schema } from "effect"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { mkdir, writeFile } from "node:fs/promises"
 
 // `with { type: "file" }` 运行时为文件路径字符串；TS 的 *.wasm 默认声明是模块类型，显式规整为 string。
 const photonWasm = photonWasmRaw as unknown as string
@@ -87,7 +90,9 @@ const layer = Layer.effect(
         return yield* new InvalidDataUrlError({ url: input.url })
 
       const base64 = input.url.slice(input.url.indexOf(";base64,") + ";base64,".length)
-      const bytes = Buffer.byteLength(base64, "utf8")
+      const byteLength = Buffer.byteLength(base64, "utf8")
+
+      let out: { readonly mime: string; readonly data: string } | null = null
 
       const photon = yield* loadPhoton
 
@@ -99,11 +104,12 @@ const layer = Layer.effect(
       try {
         const originalWidth = decoded.get_width()
         const originalHeight = decoded.get_height()
-        if (originalWidth <= info.maxWidth && originalHeight <= info.maxHeight && bytes <= info.maxBase64Bytes)
-          return input
+        if (originalWidth <= info.maxWidth && originalHeight <= info.maxHeight && byteLength <= info.maxBase64Bytes) {
+          out = { mime: input.mime, data: base64 }
+        }
         if (!info.autoResize)
           return yield* new SizeError({
-            bytes,
+            bytes: byteLength,
             max: info.maxBase64Bytes,
             width: originalWidth,
             height: originalHeight,
@@ -145,24 +151,36 @@ const layer = Layer.effect(
               from: `${originalWidth}x${originalHeight}`,
               to: `${size.width}x${size.height}`,
             })
-            return {
-              ...input,
-              mime: candidate.mime,
-              url: `data:${candidate.mime};base64,${candidate.data}`,
-            }
+            out = { mime: candidate.mime, data: candidate.data }
+            break
           }
         }
 
-        return yield* new SizeError({
-          bytes,
-          max: info.maxBase64Bytes,
-          width: originalWidth,
-          height: originalHeight,
-          max_width: info.maxWidth,
-          max_height: info.maxHeight,
-        })
+          if (out === null) {
+            return yield* new SizeError({
+              bytes: byteLength,
+              max: info.maxBase64Bytes,
+              width: originalWidth,
+              height: originalHeight,
+              max_width: info.maxWidth,
+              max_height: info.maxHeight,
+            })
+          }
       } finally {
         decoded.free()
+      }
+
+      // P2-5：把最终图像字节按内容地址落盘，消息里只留短引用 ref，会话数据库不再随附件原样膨胀。
+      // 模型端在 toModelMessagesEffect 里按需从磁盘重新读回为 data URL，渲染不受影响。
+      const attachmentDir = path.join(Global.Path.data, "attachment")
+      yield* Effect.promise(() => mkdir(attachmentDir, { recursive: true }))
+      const bytes = Buffer.from(out!.data, "base64")
+      const ref = path.join(attachmentDir, blobName(bytes, out!.mime))
+      yield* Effect.promise(() => writeFile(ref, bytes))
+      return {
+        ...input,
+        mime: out!.mime,
+        url: ref,
       }
     })
 

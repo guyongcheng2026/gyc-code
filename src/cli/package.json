@@ -16,6 +16,7 @@
     "./cmd/agent": "./cmd/agent.ts",
     "./cmd/acp": "./cmd/acp.ts",
     "./cmd/attach": "./cmd/attach.ts",
+    "./cmd/clear": "./cmd/clear.ts",
     "./cmd/cli": "./cmd/cli.ts",
     "./cmd/db": "./cmd/db.ts",
     "./cmd/export": "./cmd/export.ts",

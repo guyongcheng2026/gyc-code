@@ -10,6 +10,7 @@ const ConsoleCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/c
 const AcpCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/acp"), name: "AcpCommand" }
 const AgentCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/agent"), name: "AgentCommand" }
 const AttachCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/attach"), name: "AttachCommand" }
+const ClearCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/clear"), name: "ClearCommand" }
 const CliCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/cli"), name: "CliCommand" }
 const DbCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/db"), name: "DbCommand" }
 const DebugCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/debug"), name: "DebugCommand" }
@@ -43,6 +44,7 @@ export const COMMANDS: Record<string, CommandLoader> = {
   acp: AcpCommandLoader,
   agent: AgentCommandLoader,
   attach: AttachCommandLoader,
+  clear: ClearCommandLoader,
   cli: CliCommandLoader,
   db: DbCommandLoader,
   debug: DebugCommandLoader,

@@ -760,6 +760,16 @@ export const ShellTool = Tool.define(
           yield* Effect.addFinalizer(closeSink)
           const handle = yield* spawner.spawn(cmd(input.shell, input.command, input.cwd, input.env))
 
+          // P0-5：Windows 上开启实验性沙箱（GYCCODE_EXPERIMENTAL_SANDBOX=1）时，把子进程
+          // 计入 Job Object：kill/终结时会把子进程树（含孙进程）一并结束，避免孤儿进程
+          // 继续读写工作区。非 win32 或未开启时保持原有行为不动。
+          let job: { readonly terminate: () => boolean; readonly close: () => void } | null | undefined
+          if (process.platform === "win32" && process.env.GYCCODE_EXPERIMENTAL_SANDBOX === "1") {
+            const mod = yield* Effect.promise(() => import("./shell/sandbox.win32"))
+            job = yield* Effect.promise(() => Promise.resolve(mod.createJobForPid(handle.pid)))
+            if (job) yield* Effect.addFinalizer(() => Effect.sync(() => job.close()))
+          }
+
           yield* Effect.forkScoped(
             Stream.runForEach(decodeSubprocessStream(handle.all), (chunk) => {
               const size = Buffer.byteLength(chunk, "utf-8")
@@ -846,6 +856,8 @@ export const ShellTool = Tool.define(
             else expired = true
             // 尽力而为：进程可能刚好自行退出，此时 kill 会失败（proc.kill 返回 false）。
             // 用 orDie 会让这种竞态变成 defect 直接打断工具调用，改为只记警告。
+            // 先终结 Job Object（连同孙进程），再兜底 handle.kill。
+            if (job) yield* Effect.sync(() => job.terminate())
             yield* handle.kill({ forceKillAfter: "3 seconds" }).pipe(
               Effect.catchCause((cause) => Effect.logWarning("failed to kill shell process after abort/timeout", { cause })),
             )

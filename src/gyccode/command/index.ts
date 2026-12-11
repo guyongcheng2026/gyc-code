@@ -55,6 +55,41 @@ export const Default = {
   SKILL_CREATE: "skill-create",
   PLAN: "plan",
   STATUS: "status",
+  TEST: "test",
+  LINT: "lint",
+  TYPECHECK: "typecheck",
+  BUILD: "build",
+  COMMIT: "commit",
+  PR: "pr",
+  BRANCH: "branch",
+  DIFF: "diff",
+  LOG: "log",
+  SESSION: "session",
+  CONTEXT: "context",
+  DOCTOR: "doctor",
+  STATS: "stats",
+  COST: "cost",
+  MEMORY: "memory",
+  AGENT: "agent",
+  MODEL: "model",
+  MCP: "mcp",
+  SKILL: "skill",
+  PLUGIN: "plugin",
+  WORKFLOW: "workflow",
+  TASK: "task",
+  DEBUG: "debug",
+  CONFIG: "config",
+  EXPORT: "export",
+  RESET: "reset",
+  CLEAR: "clear",
+  SHARE: "share",
+  FORK: "fork",
+  CONTINUE: "continue",
+  APPROVE: "approve",
+  REVIEW_CODE: "review-code",
+  SUMMARIZE: "summarize",
+  EXPLAIN: "explain",
+  TODO: "todo",
 } as const
 
 export interface Interface {
@@ -124,6 +159,370 @@ const layer = Layer.effect(
           return PROMPT_STATUS
         },
         hints: hints(PROMPT_STATUS),
+      }
+
+      commands[Default.TEST] = {
+        name: Default.TEST,
+        description: "运行项目测试并报告结果，失败时分析原因并建议修复",
+        source: "command",
+        get template() {
+          return "帮我运行项目的测试（bun test），并把全部结果汇报给我。如有失败，请分析失败原因并给出修复建议。$ARGUMENTS"
+        },
+        subtask: true,
+        hints: hints("帮我运行项目的测试（bun test），并把全部结果汇报给我。如有失败，请分析失败原因并给出修复建议。$ARGUMENTS"),
+      }
+
+      commands[Default.LINT] = {
+        name: Default.LINT,
+        description: "运行代码检查，列出问题并给出修复建议",
+        source: "command",
+        get template() {
+          return "帮我运行代码检查（ESLint/biome），把发现的问题列出来并给出修复建议。$ARGUMENTS"
+        },
+        hints: hints("帮我运行代码检查（ESLint/biome），把发现的问题列出来并给出修复建议。$ARGUMENTS"),
+      }
+
+      commands[Default.TYPECHECK] = {
+        name: Default.TYPECHECK,
+        description: "运行 TypeScript 类型检查，报告类型错误并建议修复",
+        source: "command",
+        get template() {
+          return "帮我运行 TypeScript 类型检查（bun run typecheck），把类型错误汇报并建议修复。$ARGUMENTS"
+        },
+        hints: hints("帮我运行 TypeScript 类型检查（bun run typecheck），把类型错误汇报并建议修复。$ARGUMENTS"),
+      }
+
+      commands[Default.BUILD] = {
+        name: Default.BUILD,
+        description: "运行项目构建并报告结果，失败时分析原因",
+        source: "command",
+        get template() {
+          return "帮我运行项目构建（bun run build），并把构建结果汇报给我。如有失败，请分析原因。$ARGUMENTS"
+        },
+        subtask: true,
+        hints: hints("帮我运行项目构建（bun run build），并把构建结果汇报给我。如有失败，请分析原因。$ARGUMENTS"),
+      }
+
+      commands[Default.COMMIT] = {
+        name: Default.COMMIT,
+        description: "将已暂存的更改提交到 Git，需要提供提交信息",
+        source: "command",
+        get template() {
+          return "帮我把已暂存的更改提交到 Git，提交信息为：$ARGUMENTS"
+        },
+        subtask: true,
+        hints: hints("帮我把已暂存的更改提交到 Git，提交信息为：$ARGUMENTS"),
+      }
+
+      commands[Default.PR] = {
+        name: Default.PR,
+        description: "创建或查看合并请求（Pull Request / MR）",
+        source: "command",
+        get template() {
+          return "帮我创建或查看合并请求（Pull Request / MR）。$ARGUMENTS"
+        },
+        subtask: true,
+        hints: hints("帮我创建或查看合并请求（Pull Request / MR）。$ARGUMENTS"),
+      }
+
+      commands[Default.BRANCH] = {
+        name: Default.BRANCH,
+        description: "Git 分支操作：列出、创建、切换或删除分支",
+        source: "command",
+        get template() {
+          return "帮我进行 Git 分支操作：列出、创建、切换或删除分支。$ARGUMENTS"
+        },
+        hints: hints("帮我进行 Git 分支操作：列出、创建、切换或删除分支。$ARGUMENTS"),
+      }
+
+      commands[Default.DIFF] = {
+        name: Default.DIFF,
+        description: "查看当前工作区与暂存区的文件差异",
+        source: "command",
+        get template() {
+          return "帮我查看当前工作区与暂存区的文件差异。$ARGUMENTS"
+        },
+        subtask: true,
+        hints: hints("帮我查看当前工作区与暂存区的文件差异。$ARGUMENTS"),
+      }
+
+      commands[Default.LOG] = {
+        name: Default.LOG,
+        description: "查看 Git 提交历史",
+        source: "command",
+        get template() {
+          return "帮我查看 Git 提交历史。$ARGUMENTS"
+        },
+        hints: hints("帮我查看 Git 提交历史。$ARGUMENTS"),
+      }
+
+      commands[Default.SESSION] = {
+        name: Default.SESSION,
+        description: "会话管理：列出、创建、切换、重命名或删除会话",
+        source: "command",
+        get template() {
+          return "帮我管理会话：列出、创建、切换、重命名或删除会话。$ARGUMENTS"
+        },
+        hints: hints("帮我管理会话：列出、创建、切换、重命名或删除会话。$ARGUMENTS"),
+      }
+
+      commands[Default.CONTEXT] = {
+        name: Default.CONTEXT,
+        description: "查看当前会话的上下文摘要与已使用令牌",
+        source: "command",
+        get template() {
+          return "帮我查看当前会话的上下文摘要与已使用令牌。$ARGUMENTS"
+        },
+        hints: hints("帮我查看当前会话的上下文摘要与已使用令牌。$ARGUMENTS"),
+      }
+
+      commands[Default.DOCTOR] = {
+        name: Default.DOCTOR,
+        description: "环境健康检查：依赖、端口、配置、网络连通性",
+        source: "command",
+        get template() {
+          return "帮我做环境健康检查：依赖、端口、配置、网络连通性。$ARGUMENTS"
+        },
+        subtask: true,
+        hints: hints("帮我做环境健康检查：依赖、端口、配置、网络连通性。$ARGUMENTS"),
+      }
+
+      commands[Default.STATS] = {
+        name: Default.STATS,
+        description: "查看令牌用量与成本统计（gyc stats）",
+        source: "command",
+        get template() {
+          return "帮我查看令牌用量与成本统计（gyc stats）。$ARGUMENTS"
+        },
+        hints: hints("帮我查看令牌用量与成本统计（gyc stats）。$ARGUMENTS"),
+      }
+
+      commands[Default.COST] = {
+        name: Default.COST,
+        description: "查看任务级成本账本与对账（gyc task list / gyc stats --cost）",
+        source: "command",
+        get template() {
+          return "帮我查看任务级成本账本与对账（gyc task list / gyc stats --cost）。$ARGUMENTS"
+        },
+        hints: hints("帮我查看任务级成本账本与对账（gyc task list / gyc stats --cost）。$ARGUMENTS"),
+      }
+
+      commands[Default.MEMORY] = {
+        name: Default.MEMORY,
+        description: "读取/写入跨会话记忆（gyc memory read/write）",
+        source: "command",
+        get template() {
+          return "帮我读取或写入跨会话记忆（gyc memory read/write）。$ARGUMENTS"
+        },
+        hints: hints("帮我读取或写入跨会话记忆（gyc memory read/write）。$ARGUMENTS"),
+      }
+
+      commands[Default.AGENT] = {
+        name: Default.AGENT,
+        description: "切换或查看可用智能体（build/plan/general/explore/verification）",
+        source: "command",
+        get template() {
+          return "帮我切换或查看可用智能体（build/plan/general/explore/verification）。$ARGUMENTS"
+        },
+        hints: hints("帮我切换或查看可用智能体（build/plan/general/explore/verification）。$ARGUMENTS"),
+      }
+
+      commands[Default.MODEL] = {
+        name: Default.MODEL,
+        description: "列出或切换可用模型与服务商（gyc models）",
+        source: "command",
+        get template() {
+          return "帮我列出或切换可用模型与服务商（gyc models）。$ARGUMENTS"
+        },
+        hints: hints("帮我列出或切换可用模型与服务商（gyc models）。$ARGUMENTS"),
+      }
+
+      commands[Default.MCP] = {
+        name: Default.MCP,
+        description: "管理 MCP 服务器：列出、安装、授权、调试（gyc mcp）",
+        source: "command",
+        get template() {
+          return "帮我管理 MCP 服务器：列出、安装、授权、调试（gyc mcp）。$ARGUMENTS"
+        },
+        hints: hints("帮我管理 MCP 服务器：列出、安装、授权、调试（gyc mcp）。$ARGUMENTS"),
+      }
+
+      commands[Default.SKILL] = {
+        name: Default.SKILL,
+        description: "管理技能：列出、创建、启用、归档（gyc skill / gyc learning）",
+        source: "command",
+        get template() {
+          return "帮我管理技能：列出、创建、启用、归档（gyc skill / gyc learning）。$ARGUMENTS"
+        },
+        hints: hints("帮我管理技能：列出、创建、启用、归档（gyc skill / gyc learning）。$ARGUMENTS"),
+      }
+
+      commands[Default.PLUGIN] = {
+        name: Default.PLUGIN,
+        description: "管理插件：列出、安装、卸载（gyc plugin）",
+        source: "command",
+        get template() {
+          return "帮我管理插件：列出、安装、卸载（gyc plugin）。$ARGUMENTS"
+        },
+        hints: hints("帮我管理插件：列出、安装、卸载（gyc plugin）。$ARGUMENTS"),
+      }
+
+      commands[Default.WORKFLOW] = {
+        name: Default.WORKFLOW,
+        description: "运行或查看工作流（gyc workflow defs/start/status/abort）",
+        source: "command",
+        get template() {
+          return "帮我运行或查看工作流（gyc workflow defs/start/status/abort）。$ARGUMENTS"
+        },
+        subtask: true,
+        hints: hints("帮我运行或查看工作流（gyc workflow defs/start/status/abort）。$ARGUMENTS"),
+      }
+
+      commands[Default.TASK] = {
+        name: Default.TASK,
+        description: "派发子智能体执行独立任务并等待返回结果",
+        source: "command",
+        get template() {
+          return "帮我派发一个子智能体执行独立任务并等待返回结果。$ARGUMENTS"
+        },
+        subtask: true,
+        hints: hints("帮我派发一个子智能体执行独立任务并等待返回结果。$ARGUMENTS"),
+      }
+
+      commands[Default.DEBUG] = {
+        name: Default.DEBUG,
+        description: "启动排错命令（gyc debug config/info/paths/startup/skill/agent/lsp/rg/snapshot/v2）",
+        source: "command",
+        get template() {
+          return "帮我启动排错命令（gyc debug config/info/paths/startup/skill/agent/lsp/rg/snapshot/v2）。$ARGUMENTS"
+        },
+        subtask: true,
+        hints: hints("帮我启动排错命令（gyc debug config/info/paths/startup/skill/agent/lsp/rg/snapshot/v2）。$ARGUMENTS"),
+      }
+
+      commands[Default.CONFIG] = {
+        name: Default.CONFIG,
+        description: "读取或修改系统配置项（gyc config）",
+        source: "command",
+        get template() {
+          return "帮我读取或修改系统配置项（gyc config）。$ARGUMENTS"
+        },
+        hints: hints("帮我读取或修改系统配置项（gyc config）。$ARGUMENTS"),
+      }
+
+      commands[Default.EXPORT] = {
+        name: Default.EXPORT,
+        description: "导出会话（JSON/CSV）或成本账本（gyc export）",
+        source: "command",
+        get template() {
+          return "帮我导出会话（JSON/CSV）或成本账本（gyc export）。$ARGUMENTS"
+        },
+        subtask: true,
+        hints: hints("帮我导出会话（JSON/CSV）或成本账本（gyc export）。$ARGUMENTS"),
+      }
+
+      commands[Default.RESET] = {
+        name: Default.RESET,
+        description: "重置当前会话状态或清理临时状态",
+        source: "command",
+        get template() {
+          return "帮我重置当前会话状态或清理临时状态。$ARGUMENTS"
+        },
+        hints: hints("帮我重置当前会话状态或清理临时状态。$ARGUMENTS"),
+      }
+
+      commands[Default.CLEAR] = {
+        name: Default.CLEAR,
+        description: "清空当前输入或屏幕内容",
+        source: "command",
+        get template() {
+          return "帮我清空当前输入框或屏幕内容。$ARGUMENTS"
+        },
+        hints: hints("帮我清空当前输入框或屏幕内容。$ARGUMENTS"),
+      }
+
+      commands[Default.SHARE] = {
+        name: Default.SHARE,
+        description: "将当前会话或结果导出为可分享的形式",
+        source: "command",
+        get template() {
+          return "帮我把当前会话或结果导出为可分享的形式。$ARGUMENTS"
+        },
+        hints: hints("帮我把当前会话或结果导出为可分享的形式。$ARGUMENTS"),
+      }
+
+      commands[Default.FORK] = {
+        name: Default.FORK,
+        description: "从当前会话派生一个子会话",
+        source: "command",
+        get template() {
+          return "帮我从当前会话派生一个子会话。$ARGUMENTS"
+        },
+        subtask: true,
+        hints: hints("帮我从当前会话派生一个子会话。$ARGUMENTS"),
+      }
+
+      commands[Default.CONTINUE] = {
+        name: Default.CONTINUE,
+        description: "继续上一轮被中断的任务",
+        source: "command",
+        get template() {
+          return "帮我继续上一轮被中断的任务。$ARGUMENTS"
+        },
+        subtask: true,
+        hints: hints("帮我继续上一轮被中断的任务。$ARGUMENTS"),
+      }
+
+      commands[Default.APPROVE] = {
+        name: Default.APPROVE,
+        description: "批准待处理的工具调用或权限请求",
+        source: "command",
+        get template() {
+          return "帮我批准待处理的工具调用或权限请求。$ARGUMENTS"
+        },
+        hints: hints("帮我批准待处理的工具调用或权限请求。$ARGUMENTS"),
+      }
+
+      commands[Default.REVIEW_CODE] = {
+        name: Default.REVIEW_CODE,
+        description: "审查指定文件或更改的代码质量，给出问题与建议",
+        source: "command",
+        get template() {
+          return "帮我审查指定文件或更改的代码质量，给出问题与建议。$ARGUMENTS"
+        },
+        subtask: true,
+        hints: hints("帮我审查指定文件或更改的代码质量，给出问题与建议。$ARGUMENTS"),
+      }
+
+      commands[Default.SUMMARIZE] = {
+        name: Default.SUMMARIZE,
+        description: "将长文本或当前会话摘要为要点",
+        source: "command",
+        get template() {
+          return "帮我把长文本或当前会话摘要为要点。$ARGUMENTS"
+        },
+        subtask: true,
+        hints: hints("帮我把长文本或当前会话摘要为要点。$ARGUMENTS"),
+      }
+
+      commands[Default.EXPLAIN] = {
+        name: Default.EXPLAIN,
+        description: "解释指定代码或概念的工作原理",
+        source: "command",
+        get template() {
+          return "帮我解释指定代码或概念的工作原理。$ARGUMENTS"
+        },
+        hints: hints("帮我解释指定代码或概念的工作原理。$ARGUMENTS"),
+      }
+
+      commands[Default.TODO] = {
+        name: Default.TODO,
+        description: "维护任务清单：新增、更新或查看任务进度",
+        source: "command",
+        get template() {
+          return "帮我维护任务清单：新增、更新或查看任务进度。$ARGUMENTS"
+        },
+        hints: hints("帮我维护任务清单：新增、更新或查看任务进度。$ARGUMENTS"),
       }
 
       for (const [name, command] of Object.entries(cfg.command ?? {})) {

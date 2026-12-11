@@ -1,0 +1,43 @@
+{
+  "name": "gyccode-vscode",
+  "displayName": "gyccode",
+  "description": "VS Code 客户端：通过 gyccode ACP（Agent Client Protocol）编辑器协议连接 gyccode 服务端，在 VS Code 内使用会话、消息与 diff。",
+  "version": "0.1.0",
+  "publisher": "gyccode",
+  "license": "MIT",
+  "engines": { "vscode": "^1.80.0" },
+  "extensionKind": ["ui", "workspace"],
+  "activationEvents": ["onCommand:gyccode.connect", "onCommand:gyccode.send"],
+  "contributes": {
+    "commands": [
+      { "command": "gyccode.connect", "title": "gyccode: 连接 ACP 服务器", "category": "gyccode" },
+      { "command": "gyccode.send", "title": "gyccode: 发送消息", "category": "gyccode" }
+    ],
+    "configuration": [
+      {
+        "title": "gyccode 配置",
+        "properties": {
+          "gyccode.acpUrl": {
+            "type": "string",
+            "default": "ws://localhost:4096",
+            "description": "gyccode ACP 服务器地址（先在终端运行 `gyc acp --port 4096`）"
+          }
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc --watch -p ./",
+    "test": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.80.0",
+    "@types/node": "^20.x",
+    "typescript": "^5.x"
+  },
+  "dependencies": {
+    "ws": "^8.x"
+  }
+}

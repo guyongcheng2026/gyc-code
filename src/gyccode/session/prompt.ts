@@ -63,7 +63,13 @@ import { SessionTools } from "./tools"
 import { Hook } from "../hook/service"
 import { parseTokenBudgetNL, checkTokenBudget, budgetContinuationMessage, type BudgetState } from "./token-budget"
 import { readMemories, writeMemoryFile, syncMemories } from "../memory/memory-bridge"
-import { formatExtractionPrompt, parseExtractionResult } from "../memory/extract"
+import {
+  formatExtractionPrompt,
+  parseExtractionResult,
+  shouldExtract,
+  persistExtractedMemories,
+  DEFAULT_EXTRACTION_CONFIG,
+} from "../memory/extract"
 import { runExtraction, memorySink, type Extractor } from "../memory/extraction-runner"
 import { maybeDream, readDreamState, writeDreamState, type DreamSynthesizer } from "../memory/dream-runner"
 import { runReview } from "../learning/runner"
@@ -1253,6 +1259,8 @@ const layer = Layer.effect(
         // token 预算续跑）会在同一条 assistant 消息上反复回到循环顶部，不去重会把
         // 同一批工具反复累加、让阈值提前达成。
         let countedAssistantID: string | undefined
+        // P0-2 goal 闭环：记录上一次已回灌的判官 fail 理由，按 reason 去重。
+        let injectedGoalFeedback: string | undefined
         const session = yield* sessions.get(sessionID).pipe(Effect.orDie)
 
         while (true) {
@@ -1958,23 +1966,98 @@ const layer = Layer.effect(
               })
               break
             }
+            // P0-2 goal 闭环：fail 裁决此前只发 TUI 事件、模型不可见（裁决不生效）。
+            // 将理由作为合成 text part 挂到本轮 assistant 消息尾部（对齐 reminders.ts
+            // 的 assistant 尾注范式），下一轮请求随消息重建进入上下文。按 reason 去重，
+            // 防 judge 慢返回时旧裁决重复刷屏。
+            const goalState = goal.get(sessionID)
+            const verdict = goalState?.lastVerdict
+            if (
+              verdict &&
+              !verdict.ok &&
+              !verdict.error &&
+              verdict.reason &&
+              injectedGoalFeedback !== verdict.reason
+            ) {
+              injectedGoalFeedback = verdict.reason
+              yield* sessions
+                .updatePart({
+                  id: PartID.ascending(),
+                  messageID: handle.message.id,
+                  sessionID,
+                  type: "text",
+                  text: `[goal 判官复核] 目标「${goalState.condition}」尚未达成。理由：${verdict.reason}`,
+                  synthetic: true,
+                })
+                .pipe(
+                  Effect.catchCause((cause) =>
+                    Effect.logWarning("goal feedback injection failed", { cause }).pipe(Effect.asVoid),
+                  ),
+                )
+            }
+          }
+          // P1-6 会话结束自动记忆：对话结束时萃取关键事实写入跨会话记忆，失败不影响主流程。
+          const shouldExtractMemory = shouldExtract(step, DEFAULT_EXTRACTION_CONFIG)
+          if (shouldExtractMemory) {
+            yield* (
+            (Effect.gen(function* () {
+              const recent = msgs
+                  .slice(-10)
+                  .map(
+                  (m) =>
+                    `${String(m.info.role)}: ${(m.parts ?? [])
+                      .filter((p) => p.type === "text")
+                      .map((p) => (p as { readonly text?: string }).text ?? "")
+                      .join("")}`,
+                )
+                .join("\n")
+              if (!recent.trim()) return
+              const existing = yield* Effect.promise(() => readMemories())
+              const extractionPrompt = formatExtractionPrompt(recent, existing)
+              const [providerID, modelID] = DEFAULT_EXTRACTION_CONFIG.model.split("/")
+              const model = yield* provider
+                .getModel(ProviderV2.ID.make(providerID), ModelV2.ID.make(modelID))
+                .pipe(Effect.orDie)
+              let raw = ""
+              yield* (Stream.runForEach as any)(
+                llm.stream({
+                  user: { role: "user" as const, parts: [{ type: "text" as const, text: extractionPrompt }] } as any,
+                  agent: (session as { readonly agent?: unknown }).agent as any,
+                  sessionID,
+                  parentSessionID: undefined,
+                  system: [],
+                  messages: [] as SessionV1.WithParts[],
+                  tools: {},
+                  model,
+                  toolChoice: undefined,
+                } as any),
+                (event: any) => {
+                  if (event.type === "text-delta") raw += event.text
+                },
+              )
+              const memories = parseExtractionResult(raw)
+              const count = yield* persistExtractedMemories(memories)
+              if (count > 0) {
+                yield* Effect.logInfo("auto memory extracted", { "session.id": sessionID, count })
+              }
+            })) as unknown as Effect.Effect<void, never, never>).pipe(Effect.catch(() => Effect.void))
           }
           if (outcome === "break") break
           continue
         }
 
-        yield* compaction.prune({ sessionID }).pipe(Effect.ignore, Effect.forkIn(scope))
+          yield* compaction.prune({ sessionID }).pipe(Effect.ignore, Effect.forkIn(scope))
         // 任务结束自动快照：在影子仓库生成一个不碰 HEAD 的可回滚 commit。
         // 失败或无变更时 commitTaskEnd 返回 undefined，忽略即可，绝不影响任务收尾。
         yield* snapshot.commitTaskEnd("任务结束自动快照").pipe(Effect.ignore)
-        return yield* lastAssistant(sessionID)
+        return yield* (lastAssistant(sessionID) as Effect.Effect<SessionV1.WithParts, never, never>)
       },
     )
 
     const loop: (input: LoopInput) => Effect.Effect<SessionV1.WithParts> = Effect.fn("SessionPrompt.loop")(function* (
       input: LoopInput,
     ) {
-      return yield* state.ensureRunning(input.sessionID, lastAssistant(input.sessionID), runLoop(input.sessionID))
+      return yield* state.ensureRunning(input.sessionID, lastAssistant(input.sessionID), runLoop(input.sessionID) as Effect.Effect<SessionV1.WithParts, never, never>)
     })
 
     const shell: (input: ShellInput) => Effect.Effect<SessionV1.WithParts, Session.BusyError> = Effect.fn(

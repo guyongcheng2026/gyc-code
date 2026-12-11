@@ -20,6 +20,7 @@ const HIDDEN_COMMANDS = new Set(["tui", "db"])
 // Known command name mapping (filename -> export name)
 const COMMAND_EXPORTS: Record<string, string> = {
   "cli": "CliCommand",
+  "clear": "ClearCommand",
   "acp": "AcpCommand",
   "mcp": "McpCommand",
   "attach": "AttachCommand",

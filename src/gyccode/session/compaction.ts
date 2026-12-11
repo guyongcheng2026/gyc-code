@@ -4,7 +4,7 @@ import { ConfigV1 } from "@gyccode/core/v1/config/config"
 import { Session } from "./session"
 import { SessionID, MessageID, PartID } from "./schema"
 import { Provider } from "@/provider/provider"
-import { MessageV2 } from "./message-v2"
+import { CACHE_FRIENDLY_TOOL_CHARS_LARGE, MessageV2 } from "./message-v2"
 import { Token, estimateWithAPI } from "@/util/token"
 import { SessionProcessor } from "./processor"
 import { Agent } from "@/agent/agent"
@@ -756,9 +756,12 @@ const layer = Layer.effect(
       }
 
       const agent = yield* agents.get("compaction")
+      // P0-3：压缩摘要属低强度任务（manual 十一章），compaction agent 未显式配置
+      // 模型时优先 small_model，无可用小模型再回退主对话模型，避免摘要占用主力模型。
       const model = agent.model
         ? yield* provider.getModel(agent.model.providerID, agent.model.modelID).pipe(Effect.orDie)
-        : yield* provider.getModel(userMessage.model.providerID, userMessage.model.modelID).pipe(Effect.orDie)
+        : ((yield* provider.getSmallModel(userMessage.model.providerID)) ??
+          (yield* provider.getModel(userMessage.model.providerID, userMessage.model.modelID).pipe(Effect.orDie)))
       const cfg = yield* config.get()
       const history = compactionPart && messages.at(-1)?.info.id === input.parentID ? messages.slice(0, -1) : messages
       const prior = completedCompactions(history)
@@ -842,7 +845,11 @@ const layer = Layer.effect(
         yield* plugin.trigger("experimental.chat.messages.transform", {}, { messages: msgs })
         const modelMessages = yield* MessageV2.toModelMessagesEffect(msgs, model, {
           stripMedia: true,
-          toolOutputMaxChars: TOOL_OUTPUT_MAX_CHARS,
+          // P0-3（H-03 收尾）：基线取大窗口预算 8K，使 read/grep/glob 命中
+          // TOOL_TYPE_CAPS 的 4K 证据上限（原扁平 2K 会把 4K 压回 2K，判官/摘要
+          // 看到的证据比主循环更少）。TOOL_OUTPUT_MAX_CHARS 常量本身语义不变，
+          // 仍用于摘要头部与落盘失败分支。
+          toolOutputMaxChars: CACHE_FRIENDLY_TOOL_CHARS_LARGE,
         })
         const processor = yield* processors.create({
           assistantMessage: msg,

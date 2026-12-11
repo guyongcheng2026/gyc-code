@@ -8,7 +8,7 @@ gyc-code：高效、安全、全栈的编码智能体 CLI。
 - **记忆桥**: 跨会话记忆持久化与检索
 - **Compose 编排**: Plan→TDD→Execute→Review→Debug→Verify→Merge 工作流
 - **多提供商支持**: DeepSeek / OpenRouter / SiliconFlow / 商汤 等 6+ 提供商
-- **20 项能力基准**: 通过 `bun test` 20/20 验证
+- **20 项能力基准**: 17 项常跑验证，3 项低内存环境按条件跳过（`GYC_BENCHMARK_SMOKE=1` 启用）
 
 ## 环境要求
 
@@ -27,15 +27,9 @@ node bin/gyc --help
 
 ## 配置 API Key
 
-在 `~/.gyc/.env` 中配置：
+服务商密钥通过 `gyc providers login` 配置，或通过环境变量设置（如 `DEEPSEEK_API_KEY`、`OPENROUTER_API_KEY`、`SILICONFLOW_API_KEY`）。
 
-```env
-DEEPSEEK_API_KEY=sk-xxx
-OPENROUTER_API_KEY=sk-or-xxx
-SILICONFLOW_API_KEY=sk-xxx
-```
-
-gyc 启动时自动加载该文件。
+`~/.gyc/.env` 仅用于即时通讯网关凭据，不存储服务商模型密钥。
 
 ## 用法
 
@@ -48,27 +42,21 @@ gyc run --model deepseek/deepseek-chat "你好"
 
 # 查看模型
 gyc models deepseek
-
-# 生成 compose 计划
-gyc compose plan "实现用户登录功能"
 ```
 
 ## 支持的命令
 
 ```
-gyc completion          generate shell completion script
 gyc acp                 start ACP (Agent Client Protocol) server
 gyc mcp                 manage MCP servers
 gyc [project]           start TUI
 gyc attach <url>        attach to a running server
 gyc run [message..]     run with a message
-gyc debug               debugging and troubleshooting tools
 gyc providers           manage AI providers and credentials
 gyc agent               manage agents
 gyc models [provider]   list available models
 gyc serve               starts a headless server
 gyc web                 start server and open web interface
-gyc compose plan        generate a compose workflow plan
 gyc memory read         read memories
 gyc memory write        write to memory
 ```
@@ -80,7 +68,7 @@ gyc memory write        write to memory
 ```bash
 gyc web                 # 启动 server 并自动打开浏览器（默认本机）
 gyc web --port 4100     # 指定端口
-gyc web --password xxx  # 启用鉴权
+# 访问鉴权：在服务端启动时通过 -p 设置密码，或设置环境变量 GYCCODE_SERVER_PASSWORD
 ```
 
 > 注：`gyc --mini` 已废弃（保留短期兼容并提示迁移），请使用 `gyc web`（Web IDE）或 `gyc tui`（终端全屏 TUI）。
