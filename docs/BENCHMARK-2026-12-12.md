@@ -1,0 +1,105 @@
+# gyccode vs Claude Code 32 维度对标报告（2026-12-12 · 最新代码复核）
+
+> 基线：`31bd5b0`（含第一、二梯队 20 项改进）。口径：0–10 分，0=缺失，10=持平或超越；证据均可在本仓库复现。
+> 结论：**gyccode 7.12 / 10，标杆 7.15 / 10——差距 0.03，基本追平**。仅 5 项微差（1 项 -3、4 项 -1）。
+
+## 一、总分与大类
+
+| 大类 | gyccode | 标杆 | 差 | 状态 |
+|---|---|---|---|---|
+| A 核心交互 | 34 | 29 | **+5** | 超越（命令体系与中文合规） |
+| B 工具能力 | 43 | 48 | -5 | 接近（Shell PTY 为主要缺口） |
+| C 权限安全 | 39 | 39 | 0 | 持平（三平台沙箱+签名） |
+| D 可观测成本 | 32 | 32 | 0 | 持平（OTLP/归因/导出齐备） |
+| E 记忆上下文 | 23 | 24 | -1 | 接近（检索衰减） |
+| F 技能插件 | 29 | 29 | 0 | 持平（审计/签名/卸载全链） |
+| G 多代理 | 24 | 24 | 0 | 持平（actor/A2A/回执/远程环境） |
+| H 平台部署 | 18 | 18 | 0 | 持平（驻留白皮书/worktree/桌面方案） |
+| **合计** | **242** | **243** | **-1** | 均值 7.12 vs 7.15 |
+
+## 二、34 维度明细（最新证据）
+
+| 维度 | 分/标杆 | 证据 | 差 |
+|---|---|---|---|
+| A1 斜杠命令 | 9/9 | 40 个内建（init/review/plan/status/test/lint/typecheck/build/commit/pr/branch/diff/log/session/context/doctor/stats/cost/memory/agent/model/mcp/skill/plugin/workflow/task/debug/config/export 等）+ 技能/MCP/插件三类动态源 | 0 |
+| A2 CLI 子命令 | 8/5 | 30+ 子命令；6 个命令支持 --json 机器可读 | +3 |
+| A3 会话管理 | 8/9 | session tag/list/delete + pause/resume + rewind + share；缺 undo/redo 细粒度 | -1 |
+| A4 中文合规 | 9/6 | 6 处文案中文化 + AGENTS.md 语言铁律 | +3 |
+| B1 文件读写 | 8/9 | read/write/edit（多候选相似度匹配）/glob/grep/find-references；缺 read 分页参数 | -1 |
+| B2 Shell 执行 | 5/8 | 前台/后台/分段/超时强杀齐备；缺 PTY 交互式会话 | -3 |
+| B3 浏览器 | 7/7 | 截图 + 整页 PDF（CDP printToPDF）+ 元素探测 | 0 |
+| B4 LSP | 7/7 | lsp 工具按条件注册（悬停/引用/定义） | 0 |
+| B5 Notebook | 6/7 | notebook.ts 支持 cell 读写/插入/删除；输出渲染较浅 | -1 |
+| B6 定时任务 | 6/6 | cron.ts + tool/cron.ts（register/list/remove/enable/disable） | 0 |
+| B7 远程触发 | 4/4 | server.ts Webhook 端点；无 HMAC 签名（与标杆持平） | 0 |
+| C1 权限细粒度 | 9/9 | 五模式 + 按工具/路径规则目录 + 持久化 approved | 0 |
+| C2 沙箱 | 9/9 | win32 Job Object + Linux bubblewrap + macOS seatbelt 三平台 | 0 |
+| C3 凭据加密 | 8/8 | DPAPI/keychain + protectSecret，3 测试 | 0 |
+| C4 提示注入 | 5/5 | security/prompt-injection.ts 输入侧规则扫描（无输出侧） | 0 |
+| C5 审批升级 | 8/8 | escalate dangerous/blocked 强确认 + 审计 | 0 |
+| D1 OTLP | 9/9 | traces/logs/metrics + Prometheus 文本导出 + 5MB 轮转 | 0 |
+| D2 步跨度 | 9/9 | cost.usd + decision_trace 落库 + listBySession/costBySession 归因查询 | 0 |
+| D3 成本归因 | 8/8 | stats/usage CLI + projectUsage 项目聚合 + --reconcile 对账 | 0 |
+| D4 会话导出 | 6/6 | export 支持 json/csv/markdown | 0 |
+| E1 跨会话记忆 | 8/9 | 画像+会话记忆+梦境压缩+关键词相关性排序；缺时效衰减 | -1 |
+| E2 作用域隔离 | 8/8 | agentID/projectID 隔离，3 测试 | 0 |
+| E3 决策轨迹 | 7/7 | decision-trace 表 + record/query | 0 |
+| F1 技能发现/存档 | 8/8 | provenance 闸门 + 读写审计入账（read 事件） | 0 |
+| F2 技能版本/信任 | 7/7 | version/trustScore/source + 签名与阈值分发 | 0 |
+| F3 插件生命周期 | 7/7 | install/uninstall（本轮新增）/search/list | 0 |
+| F4 外部技能目录 | 7/7 | marketplace sha256 强校验 + signed 标记 | 0 |
+| G1 subagent/actor | 8/8 | actor 操作 Schema 契约 + fork 语义 | 0 |
+| G2 A2A | 3/3 | a2a.ts（AgentCard/Task/Interface 轻量定义） | 0 |
+| G3 Team 管理 | 8/8 | swarm 规划 + SwarmMessage/MessageAck 回执语义 | 0 |
+| G4 远程环境 | 5/5 | gyc remote add/list/remove/setup + 终端片段 | 0 |
+| H1 主权云/驻留 | 6/6 | docs/DATA-RESIDENCY.md 白皮书 + 私有端点模式 | 0 |
+| H2 工作树 | 7/7 | worktree_enter/exit/list 三工具 | 0 |
+| H3 桌面/移动 | 5/5 | docs/DESKTOP-MVP.md + launcher 骨架（Tauri 2 路线） | 0 |
+
+## 三、改进计划（第三梯队 · 追平剩余 5 项）
+
+按投入产出排序，目标：**34/34 维度 ≥ 标杆（均值 ≥ 7.15）**。
+
+### P1：B2 Shell PTY（-3，最高优先）
+
+- **方案**：集成 PTY（Bun 原生或 node-pty）；`bash` 工具增加 `interactive: true` 模式，支持 vim/top/REPL 类交互；超时强杀与沙箱复用现有链路。
+- **验收**：交互式命令可读写；非 TTY 环境自动回退管道模式；沙箱三平台下 PTY 可用。
+- **预期**：5 → 8。
+
+### P2：A3 会话 undo/redo（-1）
+
+- **方案**：`/undo` `/redo` 会话级命令——回退最近一轮消息 + 关联文件改动（复用 file-backup 快照）；SQLite 记录可逆点。
+- **验收**：连续 undo/redo 状态一致；文件改动可恢复。
+- **预期**：8 → 9。
+
+### P3：B1 read 分页（-1）
+
+- **方案**：`read` 工具增加 `offset`/`limit` 参数与二进制/超大文件检测（返回摘要+分页提示）。
+- **验收**：10MB 文件可按页读取；二进制文件不炸上下文。
+- **预期**：8 → 9。
+
+### P4：B5 Notebook 输出渲染（-1）
+
+- **方案**：cell 执行结果（文本/图片/错误）解析与渲染；支持按 cell id 读取输出。
+- **验收**：读写含输出的 ipynb 不丢数据。
+- **预期**：6 → 7。
+
+### P5：E1 记忆时效衰减（-1）
+
+- **方案**：searchMemories 评分加入时间衰减因子（半衰期可配置），近期记忆优先。
+- **验收**：同相关度下新记忆排序靠前；单测覆盖。
+- **预期**：8 → 9。
+
+### 执行节奏
+
+- 冲刺一（1 周）：P1 PTY + P3 read 分页（B 类两项）。
+- 冲刺二（1 周）：P2 undo/redo + P4 Notebook + P5 衰减（A/E 三项）。
+- 冲刺三：全量回归 + 逐维度复核，出「34/34 达标」终版报告。
+
+## 四、风险
+
+| 风险 | 应对 |
+|---|---|
+| PTY 跨平台差异 | Windows ConPTY / Unix pty 分支实现，无 PTY 环境回退管道 |
+| undo 与外部编辑冲突 | 仅回退本工具产生的改动（file-backup 快照比对） |
+| 衰减参数影响召回 | 半衰期默认保守（30 天），可配置关闭 |
