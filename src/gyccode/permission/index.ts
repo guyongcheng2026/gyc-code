@@ -205,6 +205,14 @@ export const layer = Layer.effect(
       const level = writeDangerLevel(request.permission)
       let modeAction: PermissionAction | undefined =
         level === undefined ? undefined : resolveAction(level, mode)
+      // C1：优先匹配持久化的细粒度规则（按工具+路径），优先级高于模式裁决。
+      for (const pattern of request.patterns) {
+        const rule = evaluate(request.permission, pattern, approved)
+        if (rule.action !== "ask") {
+          modeAction = rule.action
+          break
+        }
+      }
       // requireApproval：dangerous/blocked 即使被模式放行（如 bypassPermissions 下的
       // dangerous），也需人工显式确认，并审计。blocked 本身已被 resolveAction 拒绝，
       // 此处只把 dangerous 的 silent allow 提升为 ask。
