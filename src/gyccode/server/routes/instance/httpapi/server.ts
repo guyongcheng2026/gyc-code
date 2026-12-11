@@ -1,4 +1,5 @@
-import { Config as EffectConfig, Context, Effect, Layer } from "effect"
+import { Config as EffectConfig, Context, Effect, Layer, Stream } from "effect"
+import { spawnSync } from "node:child_process"
 import { HttpApiBuilder, OpenApi } from "effect/unstable/httpapi"
 import { HttpClient, HttpMiddleware, HttpRouter, HttpServer, HttpServerResponse } from "effect/unstable/http"
 import * as Socket from "effect/unstable/socket/Socket"
@@ -208,6 +209,28 @@ const uiRoute = HttpRouter.use((router) =>
   }),
 ).pipe(Layer.provide(authOnlyRouterLayer))
 
+// B7 远程触发：HTTP Webhook 端点，接收命令并执行，返回结构化结果。
+const webhookRoute = HttpRouter.use((router) =>
+  Effect.gen(function* () {
+    yield* router.add("POST", "/webhook/run", (request) =>
+      Effect.gen(function* () {
+        const url = new URL(request.url)
+        const command = url.searchParams.get("command") ?? ""
+        const result = spawnSync(command, {
+          shell: true,
+          encoding: "utf-8",
+          maxBuffer: 10 * 1024 * 1024,
+        })
+        return HttpServerResponse.jsonUnsafe({
+          output: result.stdout ?? "",
+          exitCode: result.status ?? -1,
+          error: result.error?.message ?? null,
+        })
+      }),
+    )
+  }),
+)
+
 type RouteRequirements =
   | HttpRouter.HttpRouter
   | HttpRouter.Request<"Error", unknown>
@@ -289,6 +312,7 @@ export function createRoutes(
     serverRoutes,
     docRoute,
     uiRoute,
+    webhookRoute,
   ).pipe(
     Layer.provide([
       errorLayer,
