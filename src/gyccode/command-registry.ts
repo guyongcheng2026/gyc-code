@@ -31,6 +31,7 @@ const PlanCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/
 const PluginCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/plug"), name: "PluginCommand" }
 const PrCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/pr"), name: "PrCommand" }
 const ProvidersCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/providers"), name: "ProvidersCommand" }
+const RemoteCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/remote"), name: "RemoteCommand" }
 const RunCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/run"), name: "RunCommand" }
 const SendCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/send"), name: "SendCommand" }
 const ServeCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/serve"), name: "ServeCommand" }
@@ -72,6 +73,7 @@ export const COMMANDS: Record<string, CommandLoader> = {
   plug: PluginCommandLoader,
   pr: PrCommandLoader,
   providers: ProvidersCommandLoader,
+  remote: RemoteCommandLoader,
   run: RunCommandLoader,
   send: SendCommandLoader,
   serve: ServeCommandLoader,

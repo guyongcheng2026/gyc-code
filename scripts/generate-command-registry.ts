@@ -58,6 +58,7 @@ const COMMAND_EXPORTS: Record<string, string> = {
   "plan": "PlanCommand",
   "login": "LoginCommand",
   "worktree": "WorktreeCommand",
+  "remote": "RemoteCommand",
 }
 
 function generateRegistry(): string {

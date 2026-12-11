@@ -32,6 +32,7 @@
     "./cmd/plug": "./cmd/plug.ts",
     "./cmd/pr": "./cmd/pr.ts",
     "./cmd/providers": "./cmd/providers.ts",
+    "./cmd/remote": "./cmd/remote.ts",
     "./cmd/serve": "./cmd/serve.ts",
     "./cmd/session": "./cmd/session.ts",
     "./cmd/stats": "./cmd/stats.ts",
