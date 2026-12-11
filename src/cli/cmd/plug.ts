@@ -3,7 +3,7 @@ import { Effect } from "effect"
 
 import { ConfigPaths } from "@/config/paths"
 import { Global } from "@gyccode/core/global"
-import { installPlugin, patchPluginConfig, readPluginManifest } from "@/plugin/install"
+import { installPlugin, patchPluginConfig, readPluginManifest, uninstallPlugin } from "@/plugin/install"
 import { resolvePluginTarget } from "@/plugin/shared"
 import { errorMessage } from "@/util/error"
 import { Filesystem } from "@/util/filesystem"
@@ -178,7 +178,7 @@ export function createPlugTask(input: PlugInput, dep: PlugDeps = defaultPlugDeps
 export const PluginCommand = effectCmd({
   command: "plugin [module] [query]",
   aliases: ["plug"],
-  describe: "管理插件：install <module> / search <query> / list",
+  describe: "管理插件：install <module> / uninstall <module> / search <query> / list",
   builder: (yargs) =>
     yargs
       .positional("module", {
@@ -245,8 +245,36 @@ export const PluginCommand = effectCmd({
       return
     }
 
+    // 子命令：gyc plugin uninstall <module> —— 从配置中移除插件
+    if (mod === "uninstall") {
+      const spec = String(args.query ?? "").trim()
+      if (!spec) {
+        UI.error("用法：gyc plugin uninstall <module>")
+        process.exitCode = 1
+        return
+      }
+      const ctx = yield* InstanceRef
+      if (!ctx) return
+      const result = yield* Effect.promise(() =>
+        uninstallPlugin({
+          spec,
+          worktree: ctx.worktree,
+          directory: ctx.directory,
+          global: Boolean(args.global),
+          config: defaultPlugDeps.global,
+        }),
+      )
+      if (!result.ok) {
+        UI.error(`未在配置中找到插件：${spec}`)
+        process.exitCode = 1
+        return
+      }
+      UI.println(`已移除 ${spec}（${result.removed} 条配置，文件：${result.file}）`)
+      return
+    }
+
     if (!mod) {
-      UI.error("用法：gyc plugin <module> 安装 / gyc plugin search <query> 搜索 / gyc plugin list 列表")
+      UI.error("用法：gyc plugin <module> 安装 / gyc plugin uninstall <module> 卸载 / gyc plugin search <query> 搜索 / gyc plugin list 列表")
       process.exitCode = 1
       return
     }

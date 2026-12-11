@@ -286,6 +286,15 @@ export function make(root: string): SkillStore {
       return undefined
     }
     markRead(file)
+    // F1 读写审计：技能正文读取入账（遥测，失败吞掉，不阻断读取）
+    await appendEntry(root, {
+      actor: ACTOR,
+      action: "read",
+      skill: name,
+      sessionId: "unknown",
+      before: [] satisfies FileSnapshot[],
+      after: [] satisfies FileSnapshot[],
+    })
     const parsed = parseSkillFile(raw)
     const usageEntry = (await readUsage(root))[name]
     return {

@@ -455,6 +455,82 @@ async function patchOne(dir: string, target: Target, spec: string, force: boolea
   }
 }
 
+// ---------------------------------------------------------------------------
+// F3 插件卸载：从配置 plugin 列表移除匹配项（完整 spec 相等或同包名）
+// ---------------------------------------------------------------------------
+
+export type UninstallInput = {
+  spec: string
+  worktree: string
+  directory: string
+  global?: boolean
+  config?: string
+}
+
+export type UninstallResult =
+  | Ok<{ removed: number; file: string }>
+  | Err<"not_found", { spec: string }>
+
+function removeFromPluginList(
+  text: string,
+  list: unknown[] | undefined,
+  spec: string,
+): { removed: number; text: string } {
+  const pkg = parsePluginSpecifier(spec).pkg
+  const hits: number[] = []
+  ;(list ?? []).forEach((item, i) => {
+    const current = pluginSpec(item)
+    if (!current) return
+    const sameSpec = current === spec
+    const samePkg = !current.startsWith("file://") && parsePluginSpecifier(current).pkg === pkg
+    if (sameSpec || samePkg) hits.push(i)
+  })
+  let out = text
+  for (const i of hits.sort((a, b) => b - a)) {
+    out = patch(out, ["plugin", i], undefined)
+  }
+  return { removed: hits.length, text: out }
+}
+
+/** 卸载插件：从项目/全局 gyccode 配置的 plugin 列表中移除对应条目。 */
+export async function uninstallPlugin(
+  input: UninstallInput,
+  dep: PatchDeps = defaultPatchDeps,
+): Promise<UninstallResult> {
+  const dir = patchDir({ ...input, targets: [] })
+  const name = "gyccode" as const
+  await using _ = await Flock.acquire(`plug-config:${Filesystem.resolve(path.join(dir, name))}`)
+
+  const files = dep.files(dir, name)
+  let cfg: string | undefined
+  for (const file of files) {
+    if (await dep.exists(file)) {
+      cfg = file
+      break
+    }
+  }
+  if (!cfg) return { ok: false, code: "not_found", spec: input.spec }
+
+  const src = await dep.readText(cfg).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "ENOENT") return "{}"
+    return err
+  })
+  if (src instanceof Error) return { ok: false, code: "not_found", spec: input.spec }
+
+  const text = src.trim() ? src : "{}"
+  const errs: JsoncParseError[] = []
+  const data = parseJsonc(text, errs, { allowTrailingComma: true })
+  if (errs[0]) return { ok: false, code: "not_found", spec: input.spec }
+
+  const out = removeFromPluginList(text, pluginList(data), input.spec)
+  if (out.removed === 0) return { ok: false, code: "not_found", spec: input.spec }
+
+  const write = await dep.write(cfg, out.text).catch((error: unknown) => error)
+  if (write instanceof Error) return { ok: false, code: "not_found", spec: input.spec }
+
+  return { ok: true, removed: out.removed, file: cfg }
+}
+
 export async function patchPluginConfig(input: PatchInput, dep: PatchDeps = defaultPatchDeps): Promise<PatchResult> {
   const dir = patchDir(input)
   const items: PatchItem[] = []

@@ -355,11 +355,13 @@ describe("learning/skill-store 记账", () => {
     expect(entries[0]?.before).toEqual([])
     expect(entries[0]?.after.map((snap) => snap.path)).toEqual(["SKILL.md"])
 
+    // F1 读审计：read 也入账（遥测），故此后每次操作长度 +1
     await store.read("ledger-demo")
     await store.patch({ name: "ledger-demo", body: "第二版", sessionId: "s-1" })
     entries = await readLedger(root)
-    expect(entries).toHaveLength(2)
-    expect(entries[1]?.action).toBe("patch")
+    expect(entries).toHaveLength(3)
+    expect(entries[1]?.action).toBe("read")
+    expect(entries[2]?.action).toBe("patch")
 
     await store.writeSupportFile({
       name: "ledger-demo",
@@ -368,30 +370,30 @@ describe("learning/skill-store 记账", () => {
       sessionId: "s-1",
     })
     entries = await readLedger(root)
-    expect(entries).toHaveLength(3)
-    expect(entries[2]?.action).toBe("write_file")
-    expect(entries[2]?.after.map((snap) => snap.path)).toEqual(["SKILL.md", "references/x.md"])
+    expect(entries).toHaveLength(4)
+    expect(entries[3]?.action).toBe("write_file")
+    expect(entries[3]?.after.map((snap) => snap.path)).toEqual(["SKILL.md", "references/x.md"])
 
     await store.archive({ name: "ledger-demo", sessionId: "s-1", reason: "演示归档" })
     entries = await readLedger(root)
-    expect(entries).toHaveLength(4)
-    expect(entries[3]?.action).toBe("archive")
+    expect(entries).toHaveLength(5)
+    expect(entries[4]?.action).toBe("archive")
 
     await store.restore({ name: "ledger-demo", sessionId: "s-1" })
     entries = await readLedger(root)
-    expect(entries).toHaveLength(5)
-    expect(entries[4]?.action).toBe("restore")
+    expect(entries).toHaveLength(6)
+    expect(entries[5]?.action).toBe("restore")
 
     // 被拒绝的操作不留账：换一个本轮从未读过的技能，触发 read-before-write
     // （ledger-demo 上面已 read 过，readMark 命中，patch 不会被拒）
     await store.create({ name: "gate-demo", description: "闸门演示", body: "第一版", sessionId: "s-1" })
     entries = await readLedger(root)
-    expect(entries).toHaveLength(6)
-    expect(entries[5]?.action).toBe("create")
+    expect(entries).toHaveLength(7)
+    expect(entries[6]?.action).toBe("create")
 
     const rejected = await store.patch({ name: "gate-demo", body: "第三版", sessionId: "s-1" })
     expect(rejected.ok).toBe(false)
     if (!rejected.ok) expect((rejected as { ok: false; reason: string }).reason).toBe("read-before-write")
-    expect(await readLedger(root)).toHaveLength(6)
+    expect(await readLedger(root)).toHaveLength(7)
   })
 })
