@@ -202,3 +202,27 @@
 文档同步：PPT 41→**42 页**（新增第 29 页「微信 clawbot 绑定——手机端随时随地会话」，PDF 同步）；
 特性页编号三套矛盾（`x/5`、`x/8`、`x/6`）统一为无编号，第 22 页「六大特性」改「核心特性」；
 操作手册追加「十四、微信 clawbot 网关（绑定与会话）」。
+
+
+## 十一、PDCA 自我循环与持久性记忆（2026-12-12）
+
+产品介绍新增特性页（第 28 页「主要特性：PDCA 自我循环与持久性记忆」），把「持久性记忆 + 自我进化」
+整合为一条 PDCA 闭环叙事，并明确标注借鉴 Hermes Agent 机制。以下均为源码事实，非规划：
+
+| 能力 | 代码位置 | 关键机制 |
+|---|---|---|
+| 持久性记忆 | `src/gyccode/memory/` | `gyccode_memory.md`（§ 分隔、FIFO 200 条、去重、原子写、跨进程文件锁）+ `USER.md` 画像层（1400 字符，对齐 Hermes） |
+| 自动抽取 | `memory/extract.ts`、`session/prompt.ts` | 每 8 轮异步 fork 提炼事实/决策/教训，非阻塞；带幻觉措辞条目不入库 |
+| 梦境压缩 | `memory/dream.ts`、`dream-runner.ts` | ≥10 条且 ≥24h/5 会话触发，五维评分 ≥70 才写回 |
+| 检索注入 | `memory/memory-bridge.ts`、`session/system.ts` | 关键词检索 + 30 天半衰期衰减，4000 字符预算注入 `<memories>` |
+| 自我进化 | `src/gyccode/learning/` | 工具迭代 ≥10 次后台复盘沉淀 `SKILL.md`；三道闸门 + sha256 账本可回滚 + 30/90 天老化 |
+| PDCA 循环 | plan/todo + agent 主循环 + 判官 + 记忆/技能沉淀 | Plan 规划 → Do 执行 → Check 验证 → Act 沉淀 |
+
+借鉴 Hermes Agent：记忆注入预算（2200 字符量级）、USER.md 限额（1375→1400）、
+curator/background-review 机制、两段式老化时钟（30/90 天）、类级命名约定；
+微信 iLink 协议逆向自 hermes v0.20.5。
+
+验证：memory / learning / gateway 相关测试全绿；typecheck 0 错误。
+
+文档同步：PPT 42→**43 页**（新增第 28 页，PDF 同步）；目录「04 主要特性」页码 22-32→22-33、
+「05 未来发展」33-38→34-39、附录 39-41→40-42；操作手册追加「十五、PDCA 自我循环与持久性记忆」。
