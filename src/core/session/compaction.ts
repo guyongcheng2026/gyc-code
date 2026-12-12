@@ -5,6 +5,7 @@ import { DateTime, Effect, Stream } from "effect"
 import type { Config } from "../config"
 import type { EventV2 } from "../event"
 import { SessionEvent } from "./event"
+import { buildCompactionSnapshot } from "./compaction-snapshot"
 import { SessionMessage } from "./message"
 import { SessionSchema } from "./schema"
 import { Token } from "../util/token"
@@ -231,6 +232,12 @@ export const make = (dependencies: Dependencies) => {
       )
     const summary = chunks.join("")
     if (!summarized || failed || !summary.trim()) return false
+    // 压缩边界的 system prompt + 工具状态快照：压缩后用同一份快照重建请求前缀，
+    // system/tools 字节保持不变 → 服务商缓存断点仍命中（对齐 pi 的 CompactionEntry.systemMessage）。
+    const systemSnapshot = buildCompactionSnapshot({
+      system: input.request.system,
+      tools: input.request.tools.map((tool) => ({ name: tool.name, description: tool.description })),
+    })
     yield* dependencies.events.publish(SessionEvent.Compaction.Ended, {
       sessionID: input.sessionID,
       messageID,
@@ -238,6 +245,7 @@ export const make = (dependencies: Dependencies) => {
       reason: "auto",
       text: summary,
       recent: selected.recent,
+      systemMessage: systemSnapshot,
     })
     return true
   })

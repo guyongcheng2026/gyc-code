@@ -467,6 +467,11 @@ export namespace Compaction {
       reason: Started.data.fields.reason,
       text: Schema.String,
       recent: Schema.String,
+      /**
+       * 压缩边界的 system prompt + 工具状态快照。
+       * 压缩后用同一份快照重建前缀 → system/tools 字节不变 → 缓存断点仍命中。
+       */
+      systemMessage: Schema.optional(Schema.String),
     },
   })
   export type Ended = typeof Ended.Type

@@ -387,6 +387,8 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
             reason: event.data.reason,
             summary: event.data.text,
             recent: event.data.recent,
+            // 压缩边界的 system + tools 快照：供恢复前缀时复用（保住缓存断点）。
+            systemMessage: event.data.systemMessage,
             time: { created: event.data.timestamp },
           }),
         )

@@ -194,6 +194,12 @@ export const Compaction = Schema.Struct({
   reason: Schema.Literals(["auto", "manual"]),
   summary: Schema.String,
   recent: Schema.String,
+  /**
+   * 压缩边界的 system prompt + 工具状态快照。
+   * 压缩后用同一份快照重建请求前缀 → system/tools 字节不变 → 缓存断点仍命中
+   * （对齐 pi 的 CompactionEntry.systemMessage）。缺省时按当前实现重建（缓存会重算）。
+   */
+  systemMessage: Schema.optional(Schema.String),
   ...Base,
 }).annotate({ identifier: "Session.Message.Compaction" })
 
