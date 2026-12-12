@@ -689,9 +689,6 @@ title: "打开编辑器",
     // 而 JSX 里 `on*` 前缀会被 reconciler 当**事件监听器**绑定（addEventListener），
     // 导致 JSX 的 onContentChange 可能永不触发——斜杠面板因此静默不弹。
     // 这里直接给 renderable 赋值，确保内容变化能驱动 autocomplete。
-    const el = input as unknown as {
-      onContentChange?: ((event: unknown) => void) | undefined
-    }
     const handler = () => {
       const value = input.plainText
       diag("prompt.elContentChange", { value, hasAuto: auto() !== undefined })
@@ -700,9 +697,24 @@ title: "打开编辑器",
       syncExtmarksWithPromptParts()
       setCursorVersion((version) => version + 1)
     }
-    el.onContentChange = handler
+    // 时序保护：Solid 的 ref 回调可能晚于 onMount 执行，此时 input 仍是 undefined，
+    // 直接赋值会静默抛错。这里立即尝试 + 下一轮事件循环重试。
+    const bindContentChange = (): boolean => {
+      if (!input) return false
+      const el = input as unknown as { onContentChange?: ((event: unknown) => void) | undefined }
+      el.onContentChange = handler
+      diag("prompt.bindContentChange", { ok: true, hasOnContentChange: typeof el.onContentChange === "function" })
+      return true
+    }
+    diag("prompt.onMount", { hasInput: input !== undefined })
+    if (!bindContentChange()) {
+      setTimeout(() => {
+        bindContentChange()
+      }, 0)
+    }
     onCleanup(() => {
-      el.onContentChange = undefined
+      if (!input) return
+      ;(input as unknown as { onContentChange?: unknown }).onContentChange = undefined
     })
 
     // 无 sessionID（如新会话）时不参与暂存，避免不同会话共用同一槽位
