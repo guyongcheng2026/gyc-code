@@ -175,6 +175,7 @@
 - `DEPENDENCY-UPGRADE-RUNBOOK.md` —— 依赖升级手册。
 
 ### 6.4 审查与评估
+- `REVIEW-2026-12-12.md` —— 全仓代码审查（架构/安全/等保/资源，0 高危 + 依赖巡检等 5 项待办）。
 - `BUG-REVIEW-2026-08-14-round3.md`、`REALRUN-REVIEW-2026-08-28.md` —— 缺陷/实跑审查。
 - `EVALUATION-2026-08-14-opencode2-内存升级评估.md`、`FEASIBILITY-2026-08-14-三项决策评估.md` —— 评估。
 - `compose/reports/` —— 全仓审计、性能/成本审计、对标指标等报告（按日期）。
