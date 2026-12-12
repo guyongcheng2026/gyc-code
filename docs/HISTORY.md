@@ -11,10 +11,10 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 1229 |
+| 总提交数 | 1230 |
 | 首个提交日期 | 2026-07-02 |
 | 最近提交日期 | 2026-12-12 |
-| 当前 HEAD | `6e40d4b4` |
+| 当前 HEAD | `b7666fd2` |
 
 > 采集时间：2026-12-12。
 <!-- AUTO:HISTORY_STATS:END -->
@@ -36,6 +36,7 @@
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
+| 2026-12-12 | `b7666fd2` | docs: PPT 新增特性页「PDCA 自我循环与持久性记忆」(42->43 页, 借鉴 Hermes)+手册第十五章+对标报告第十一章 |
 | 2026-12-12 | `6e40d4b4` | docs: REVIEW 状态表更新 Issue4/5 已落地+网关核查结论, HISTORY 补 junk 检查与构建互斥教训, ATLAS/HISTORY 数据区刷新 |
 | 2026-12-12 | `6ebab0f8` | fix: Issue4 eval收敛(最小tokenizer替代new Function)+Issue5 junk增强+build重试清理; 网关send缺配置错误路径修复(config kind) |
 | 2026-12-12 | `ed234de2` | docs: 更新 REVIEW 修复结果(36419cd3)+HISTORY drizzle漂移教训+ATLAS/HISTORY 数据区刷新 |
@@ -50,7 +51,6 @@
 | 2026-12-12 | `d8501765` | fix: 第 9 轮审查 5 项修复（存量凭据保护 / PRAGMA key 修正 / audit 分窗 / msg 已读 / sqlcipher 探测） |
 | 2026-12-12 | `8cba1a8f` | docs: 全仓审查修复后同步数据（2757 测试 / 339 文件 / 1800 TS 文件）+ 手册新增审计链与跨会话消息章节 |
 | 2026-12-12 | `01726f2b` | fix: 全仓审查 8 项修复（沙箱能力门禁 / 审计哈希链 / 库加密 fail-closed / 空闲超时 / 原子写 / 命令接线） |
-| 2026-12-12 | `d8c2be9c` | docs: 7 天审查复核数据同步（2748 测试 / 335 文件 / 1793 TS 文件 / 68 秒）+ 手册新增供应链校验与子代理预算章节 |
 
 > 完整历史：`git log --oneline`。阶段叙事见「三、阶段叙事」。
 <!-- AUTO:MILESTONES:END -->
