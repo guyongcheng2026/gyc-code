@@ -1,5 +1,5 @@
 import { cmd } from "./cmd"
-import { readMemories, writeMemoryFile, syncMemories } from "@/memory/memory-bridge"
+import { readMemories, writeMemoryFile, syncMemories, MEMORY_INJECTION_BUDGET } from "@/memory/memory-bridge"
 
 export const MemoryCommand = cmd({
   command: "memory",
@@ -15,7 +15,12 @@ export const MemoryCommand = cmd({
             console.log("未找到任何记忆。")
             return
           }
-          console.log(`Memories (${memories.length}):`)
+          // 字符预算显示：记忆索引每会话注入，总量与注入预算的对比是 token 成本信号。
+          const totalChars = memories.reduce((sum, m) => sum + m.key.length + m.value.length, 0)
+          const ratio = ((totalChars / MEMORY_INJECTION_BUDGET) * 100).toFixed(0)
+          console.log(
+            `Memories (${memories.length}) — ${totalChars.toLocaleString()} chars / ${MEMORY_INJECTION_BUDGET.toLocaleString()} 注入预算（${ratio}%）:`,
+          )
           for (const m of memories) {
             console.log(`\n${m.key}:`)
             console.log(m.value.slice(0, 200))

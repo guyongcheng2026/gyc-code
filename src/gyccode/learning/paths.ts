@@ -73,6 +73,19 @@ export function learningStatePath(root?: string): string {
   return path.join(skillsRoot(root), ".learning-state.json")
 }
 
+/** 技能 description 字符上限。技能索引每会话全量注入系统提示，超长描述是持续的
+ *  token 成本；与 Hermes 的 60 字符约定一致（Hermes 侧还会被索引截断，gyccode 不截断，
+ *  但同样需要这条纪律来控制每轮固定开销）。 */
+export const MAX_SKILL_DESCRIPTION_CHARS = 60
+
+/** description 合规：非空、压成单行后不超过上限。 */
+export function isValidSkillDescription(text: unknown): text is string {
+  if (typeof text !== "string") return false
+  const single = text.replace(/\r?\n/g, " ").trim()
+  if (single.length === 0) return false
+  return single.length <= MAX_SKILL_DESCRIPTION_CHARS
+}
+
 /**
  * 技能名合法：kebab-case、非空，且不是一次性动作或临时命名。
  * 之所以要挡住这些，是为了杜绝把「某次修复的速记」沉淀成技能，污染可复用的能力库。

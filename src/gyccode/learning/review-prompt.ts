@@ -35,6 +35,7 @@ export function buildReviewPrompt(input: ReviewPromptInput): string {
    ④ 才允许新建类级技能。
 3. 禁止捕获：一次性报错串、环境偶然现象、与本次任务绑定的临时做法，都不许写进技能。
 4. 谷总的偏好归处：风格 / 流程偏好应写进治理该类任务的 SKILL.md 正文，而不只是写进记忆。
+5. 描述纪律：description 用一句话说清「何时用这个技能」，**不超过 60 字符**（技能索引每会话全量注入，超长会被 store 直接拒绝）；不要重复技能名，不要营销词，写完先数一遍字符。
 
 ## 当前技能库
 
@@ -53,7 +54,7 @@ ${loadedBlock}
 
 允许的 action 与字段要求：
 
-- create：需要 name / description / body，用于新建类级技能。
+- create：需要 name / description / body，用于新建类级技能。description 必须不超过 60 字符。
 - patch：需要 name，可选 description / body，用于改写已有技能。
 - write_file：需要 name / file_path / content；file_path 必须以 references/ 、templates/ 或 scripts/ 开头。
 

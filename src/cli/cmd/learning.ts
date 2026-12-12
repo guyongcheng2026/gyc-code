@@ -3,6 +3,7 @@ import { readUsage } from "@/learning/usage"
 import { readLedger, rollbackEntry } from "@/learning/ledger"
 import { make as makeSkillStore } from "@/learning/skill-store"
 import { applyTransitions, planTransitions } from "@/learning/lifecycle"
+import { backupSkills } from "@/learning/backup"
 import { gycSkillsHome, skillsRoot } from "@/learning/paths"
 import { logError } from "@core/observability/log-error"
 
@@ -105,10 +106,25 @@ export const LearningCommand = cmd({
         },
       })
       .command({
+        command: "backup",
+        describe: "备份技能库（保留最近 5 份）",
+        handler: async () => {
+          const dest = await backupSkills(gycSkillsHome())
+          if (dest === undefined) {
+            console.log("技能库为空或不存在，跳过备份。")
+            return
+          }
+          console.log(`已备份到 ${dest}`)
+        },
+      })
+      .command({
         command: "tick",
-        describe: "按闲置时长推进生命周期（stale 30 天 / archive 90 天）",
+        describe: "备份技能库并按闲置时长推进生命周期（stale 30 天 / archive 90 天）",
         handler: async () => {
           const root = gycSkillsHome()
+          // 先备份再动状态：自动转换前留一份可回滚的快照（失败只告警，不阻断）。
+          const backup = await backupSkills(root)
+          if (backup !== undefined) console.log(`已备份技能库到 ${backup}`)
           const transitions = planTransitions(await readUsage(root), { now: Date.now() })
           if (transitions.length === 0) {
             console.log("无需变更。")

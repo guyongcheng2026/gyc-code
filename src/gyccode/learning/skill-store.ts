@@ -6,7 +6,15 @@ import { mkdir, readFile, readdir, rename, stat, writeFile } from "fs/promises"
 import path from "path"
 import { appendEntry, snapshotSkill } from "./ledger"
 import type { FileSnapshot } from "./ledger"
-import { archiveRoot, isValidSkillName, isValidSupportPath, skillDir, skillFile, skillsRoot } from "./paths"
+import {
+  archiveRoot,
+  isValidSkillName,
+  isValidSupportPath,
+  MAX_SKILL_DESCRIPTION_CHARS,
+  skillDir,
+  skillFile,
+  skillsRoot,
+} from "./paths"
 import { bumpPatch, isWritable, readUsage, resetCreated, setState } from "./usage"
 
 export interface SkillInfo {
@@ -34,6 +42,7 @@ export type RejectReason =
   | "read-before-write"
   | "invalid-support-path"
   | "invalid-content"
+  | "description-too-long"
 
 export type ApplyResult = { ok: true } | { ok: false; reason: RejectReason; message: string }
 
@@ -333,6 +342,13 @@ export function make(root: string): SkillStore {
       if (!isValidSkillName(name)) {
         return reject("invalid-name", `技能名 ${name} 不是可复用的类级 kebab-case 命名`)
       }
+      const descLength = String(description ?? "").replace(/\r?\n/g, " ").trim().length
+      if (descLength === 0 || descLength > MAX_SKILL_DESCRIPTION_CHARS) {
+        return reject(
+          "description-too-long",
+          `description 必须是一句话能力描述且不超过 ${MAX_SKILL_DESCRIPTION_CHARS} 字符（当前 ${descLength}），请压缩后重试`,
+        )
+      }
       const dir = skillDir(root, name)
       if (await pathExists(dir)) return reject("already-exists", `技能 ${name} 已经存在，改用 patch`)
 
@@ -375,6 +391,15 @@ export function make(root: string): SkillStore {
       }
       if (input.description === undefined && input.body === undefined) {
         return reject("invalid-content", "description 与 body 至少要给一个")
+      }
+      if (input.description !== undefined) {
+        const descLength = String(input.description).replace(/\r?\n/g, " ").trim().length
+        if (descLength === 0 || descLength > MAX_SKILL_DESCRIPTION_CHARS) {
+          return reject(
+            "description-too-long",
+            `description 必须是一句话能力描述且不超过 ${MAX_SKILL_DESCRIPTION_CHARS} 字符（当前 ${descLength}），请压缩后重试`,
+          )
+        }
       }
 
       const current = parseSkillFile(await readFile(file, "utf-8"))
