@@ -1,3 +1,4 @@
+﻿import { resolveTriggerOffset } from "./autocomplete-offset"
 import type { BoxRenderable, TextareaRenderable, ScrollBoxRenderable } from "@opentui/core"
 import { displayWidth } from "../../../core/util/display-width"
 import { pathToFileURL } from "node:url"
@@ -740,7 +741,7 @@ export function Autocomplete(props: {
         // 首次输入 "/" 会被静默吞掉——斜杠面板永远不弹且没有任何报错。
         // 因此当 offset 为 0 而文本非空时，用 value.length 作为兜底偏移。
         const rawOffset = props.input().cursorOffset
-        const offset = rawOffset === 0 && value.length > 0 ? value.length : rawOffset
+        const offset = resolveTriggerOffset(rawOffset, value.length)
         if (offset === 0) return
 
         // Check for "/" at position 0 - reopen slash commands
