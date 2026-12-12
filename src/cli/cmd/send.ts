@@ -4,7 +4,7 @@ import { Effect } from "effect"
 import { effectCmd, fail } from "../effect-cmd"
 import type { GatewaySendResult } from "@/gateway/adapter"
 import { GatewayError } from "@/gateway/errors"
-import { resolveWeixinConfig, WeixinAdapter } from "@/gateway/weixin"
+import { resolveWeixinConfig, WeixinAdapter, type WeixinConfig } from "@/gateway/weixin"
 
 interface SendArgs {
   message?: string
@@ -71,7 +71,14 @@ export const SendCommand = effectCmd({
     if (!text.trim()) return yield* fail("消息内容为空：请传入文本或经 stdin 管道输入")
 
     const target = parseTarget(args.to)
-    const config = resolveWeixinConfig()
+    // 尽早解析配置：缺凭据时给明确指引（否则 GatewayError 会漏到外层被
+    // 兜底成 "Unexpected error"，误导排查方向）
+    let config: WeixinConfig
+    try {
+      config = resolveWeixinConfig()
+    } catch (cause) {
+      return yield* fail(cause instanceof GatewayError ? cause.message : String(cause))
+    }
     const chatId = target.chatId ?? config.homeChannel ?? ""
     if (!chatId) return yield* fail("未指定目标会话：请使用 --to weixin:<chat_id> 或配置 GYC_WEIXIN_HOME_CHANNEL")
 

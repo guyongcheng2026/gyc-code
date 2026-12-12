@@ -52,7 +52,8 @@ const acquireSendSlot = async (accountId: string): Promise<() => void> => {
 
 export const WEIXIN_DATA_DIR = join(homedir(), ".gyc", "data", "weixin")
 
-interface WeixinConfig {
+/** 微信网关注册凭据：从 ~/.gyc/.env 或环境变量解析。 */
+export interface WeixinConfig {
   token: string
   accountId: string
   baseUrl: string
@@ -100,7 +101,7 @@ interface IlinkSendRequest {
 }
 
 const configError = () =>
-  new GatewayError("unknown", "请在 ~/.gyc/.env 配置 GYC_WEIXIN_TOKEN 与 GYC_WEIXIN_ACCOUNT_ID 后重试")
+  new GatewayError("config", "微信网关未配置：缺少 GYC_WEIXIN_TOKEN 或 GYC_WEIXIN_ACCOUNT_ID")
 
 /** 读取 ~/.gyc/.env 文件本体；文件缺失时返回空表，交由调用方回落纯环境变量。 */
 function loadEnvFile(): Record<string, string> {

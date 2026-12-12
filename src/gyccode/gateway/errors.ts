@@ -3,6 +3,7 @@
 // 若笼统归为限流会误导排查方向，故按 errmsg 细分。
 
 export type GatewayErrorKind =
+  | "config"
   | "credential_stale"
   | "session_expired"
   | "rate_limited"
@@ -10,6 +11,7 @@ export type GatewayErrorKind =
   | "unknown"
 
 const KIND_HINTS: Record<GatewayErrorKind, string> = {
+  config: "网关凭据未配置。请运行 gyc pair 完成配对，或手动写入 ~/.gyc/.env 后重试。",
   credential_stale: "回复凭证已失效。请在微信里给机器人发一条消息以刷新凭证，然后重试。",
   session_expired: "bot 会话已过期。请重新扫码登录配对后重试。",
   rate_limited: "触发服务端频率限制。请稍候约 1 分钟再试。",

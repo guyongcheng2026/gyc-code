@@ -10,7 +10,6 @@ import type { MessageV2 } from "@/session/message-v2"
 import { MessageID, PartID } from "@/session/schema"
 import { ToolRegistry } from "@/tool/registry"
 import { Permission } from "@/permission"
-import { iife } from "@/util/iife"
 import { fail } from "../../effect-cmd"
 import { InstanceRef } from "@/effect/instance-ref"
 import type { InstanceContext } from "@/project/instance-context"
@@ -121,35 +120,157 @@ function isDangerous(input: string): boolean {
   return DANGEROUS_PATTERNS.some((pattern) => pattern.test(input))
 }
 
+/**
+ * 最小对象字面量解析器：支持 JSON 超集（未加引号 key、单引号字符串、尾随逗号）。
+ * 从解析层消除 `new Function` 表达式求值：不经过任何求值器，输入只可能被
+ * 解析为 值/对象/数组，无法触发代码执行、原型污染或 getter 副作用。
+ */
+const LITERAL = (() => {
+  let src = ""
+  let pos = 0
+
+  const err = () => new SyntaxError(`第 ${pos} 字符处语法错误（仅支持 JSON 或简单对象字面量）：${src.slice(pos, pos + 40)}`)
+  const ws = () => { while (pos < src.length && /\s/.test(src[pos]!)) pos++ }
+  const peek = () => src[pos]
+
+  function parseValue(): unknown {
+    ws()
+    const c = peek()
+    if (c === "{") return parseObject()
+    if (c === "[") return parseArray()
+    if (c === '"' || c === "'") return parseString()
+    if (c === "-" || (c !== undefined && c >= "0" && c <= "9")) return parseNumber()
+    if (src.startsWith("true", pos)) { pos += 4; return true }
+    if (src.startsWith("false", pos)) { pos += 5; return false }
+    if (src.startsWith("null", pos)) { pos += 4; return null }
+    throw err()
+  }
+
+  function parseString(): string {
+    const quote = peek()
+    pos++
+    let out = ""
+    for (;;) {
+      const c = peek()
+      if (c === undefined) throw err()
+      if (c === quote) { pos++; return out }
+      if (c === "\\") {
+        pos++
+        const e = peek()
+        if (e === "n") out += "\n"
+        else if (e === "t") out += "\t"
+        else if (e === "r") out += "\r"
+        else if (e === "b") out += "\b"
+        else if (e === "f") out += "\f"
+        else if (e === "u") {
+          const hex = src.slice(pos + 1, pos + 5)
+          if (!/^[0-9a-fA-F]{4}$/.test(hex)) throw err()
+          out += String.fromCharCode(parseInt(hex, 16))
+          pos += 4
+        } else if (e !== undefined) out += e
+        else throw err()
+        pos++
+      } else {
+        out += c!
+        pos++
+      }
+    }
+  }
+
+  function parseNumber(): number {
+    ws()
+    const start = pos
+    if (peek() === "-") pos++
+    while (pos < src.length && /[\d.eE+-]/.test(src[pos]!)) pos++
+    const num = Number(src.slice(start, pos))
+    if (Number.isNaN(num)) throw err()
+    return num
+  }
+
+  function parseArray(): unknown[] {
+    pos++
+    const out: unknown[] = []
+    ws()
+    if (peek() === "]") { pos++; return out }
+    for (;;) {
+      out.push(parseValue())
+      ws()
+      const c = peek()
+      if (c === ",") { pos++; continue }
+      if (c === "]") { pos++; return out }
+      throw err()
+    }
+  }
+
+  function parseObject(): Record<string, unknown> {
+    pos++
+    const out: Record<string, unknown> = {}
+    ws()
+    if (peek() === "}") { pos++; return out }
+    for (;;) {
+      ws()
+      let key: string
+      const c = peek()
+      if (c === '"' || c === "'") key = parseString()
+      else {
+        const ks = pos
+        while (pos < src.length && /[A-Za-z0-9_$]/.test(src[pos]!)) pos++
+        if (pos === ks) throw err()
+        key = src.slice(ks, pos)
+      }
+      ws()
+      if (peek() !== ":") throw err()
+      pos++
+      out[key] = parseValue()
+      ws()
+      const n = peek()
+      if (n === ",") { pos++; ws(); if (peek() === "}") { pos++; return out }; continue }
+      if (n === "}") { pos++; return out }
+      throw err()
+    }
+  }
+
+  return (input: string): Record<string, unknown> => {
+    src = input
+    pos = 0
+    ws()
+    const result = parseValue()
+    ws()
+    if (pos !== src.length) throw err()
+    if (result === null || typeof result !== "object" || Array.isArray(result)) throw new SyntaxError("工具参数必须是对象")
+    return result as Record<string, unknown>
+  }
+})()
+
+/** 供单测直接验证（导出仅测试用；生产入口不变）。 */
+export { parseToolParams }
+
 function parseToolParams(input?: string) {
   if (!input) return {}
   const trimmed = input.trim()
   if (trimmed.length === 0) return {}
 
-  // P1 安全修复：优先 JSON，仅在明确安全时使用 Function 求值
-  const parsed = iife(() => {
-    try {
-      return JSON.parse(trimmed)
-    } catch (jsonError) {
-      // 仅在输入不包含危险模式时尝试 JS 表达式求值
-      if (isDangerous(trimmed)) {
-        throw new Error(`在 --params 中检测到可疑模式。请使用 JSON 格式。`)
-      }
-      try {
-        return new Function(`return (${trimmed})`)()
-      } catch (evalError) {
-        throw new Error(
-          `--params 解析失败。请使用 JSON 或简单的 JS 对象字面量。JSON 错误：${jsonError}。求值错误：${evalError}。`,
-          { cause: evalError },
-        )
-      }
+  try {
+    const parsed = JSON.parse(trimmed) as unknown
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("工具参数必须是对象")
     }
-  })
-
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("工具参数必须是对象。")
+    return parsed as Record<string, unknown>
+  } catch {
+    // JSON 失败后尝试兼容「未加引号 key / 单引号」的简单对象字面量。
+    // 命中危险模式（如 ${}、process、Function）或解析失败时给出明确指引。
+    if (isDangerous(trimmed)) {
+      throw new Error("在 --params 中检测到可疑模式。请使用 JSON 格式。")
+    }
+    try {
+      return LITERAL(trimmed)
+    } catch (literalError) {
+      throw new Error(
+        `--params 解析失败。请使用 JSON 或简单的 JS 对象字面量（支持未引号 key 与单引号字符串）。JSON 错误：${(literalError as Error).message}。`,
+        { cause: literalError },
+      )
+    }
   }
-  return parsed as Record<string, unknown>
 }
 
 const createToolContext = Effect.fn("Cli.debug.agent.createToolContext")(function* (

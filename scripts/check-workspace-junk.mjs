@@ -12,7 +12,13 @@ import { join, relative } from "node:path"
 // 残留后缀：备份、补丁残留、编辑器临时文件
 const JUNK_SUFFIX = [".bak", ".bak2", ".orig", ".rej", ".old", ".swp", ".swo", "~", ".tmp", ".log"]
 
-// 应整体视为垃圾的目录（解释器缓存）——注意不含 dist.tmp（构建中间产物，build 后合法存在）
+// 应整体视为垃圾的目录（解释器缓存）。刻意不含 dist.tmp：它是 build.mjs 的
+// 临时构建目录，Windows 下 renameSync 失败回退 cpSync 后，bun 进程句柄会占用
+// 使其残留（同进程内无法可靠清理）——它是固定的单一构建中间目录（非累积型
+// 未知垃圾），build.mjs 已做重试清理 + 残留告警。若在此硬拦截，会让
+// 「bun run build → git commit」的铁律流程自相矛盾地失败（2026-12-12 实测）。
+// models-mirror 是 sync-models.mjs 的功能产物（自托管模型镜像站数据，非垃圾），
+// 保留在 SKIP_DIRS。
 const JUNK_DIRS = new Set(["__pycache__", ".pyc"])
 
 // 不扫描的目录：依赖、构建产物、VCS 元数据、模型镜像

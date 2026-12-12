@@ -195,7 +195,23 @@ async function buildOnce(targetRuntime, outdir) {
     // Windows 下 bun 进程可能持有 tmpOutdir 文件句柄导致 rename EPERM（-4048），回退到逐文件复制
     cpSync(tmpOutdir, outdir, { recursive: true })
   }
-  rmSync(tmpOutdir, { recursive: true, force: true })
+  // 清理临时目录。rename 成功时 tmpOutdir 已不存在（rmSync 无害）；
+  // cpSync 回退后 tmpOutdir 可能残留大量构建产物（曾实测 25MB/23 文件），
+  // 且 Windows 句柄占用会吞掉 rmSync（不抛错但仍残留），故重试式清理：
+  // 最多 3 轮，期间短暂退避让持有句柄的进程释放；仍失败则告警提示，
+  // 由 check-workspace-junk 兜底拦截（dist.tmp 属 junk 目录）。
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      rmSync(tmpOutdir, { recursive: true, force: true })
+      if (!existsSync(tmpOutdir)) break
+    } catch {
+      /* 句柄未释放，等待后重试 */
+    }
+    await new Promise((r) => setTimeout(r, 300))
+  }
+  if (existsSync(tmpOutdir)) {
+    console.warn(`[build] 提示：${tmpOutdir} 残留未清（Windows 句柄占用），运行 check-workspace-junk 可识别`)
+  }
   console.log(`build done: ${outdir} (${targetRuntime})`)
 }
 
