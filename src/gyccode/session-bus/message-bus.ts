@@ -1,7 +1,7 @@
 // P2-2 跨会话消息（对标 Claude Code ListAgents / SendMessage）：
 // 基于 <root>/session-bus/<agent>.jsonl 的轻量消息总线——跨进程、跨会话可用，
 // 不依赖常驻服务；每个会话一个 append-only 收件箱文件。
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, appendFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, appendFileSync } from "node:fs"
 import path from "node:path"
 
 export type SessionMessage = {
@@ -57,6 +57,12 @@ export function createSessionBus(root: string) {
         writeFileSync(lock, String(process.pid), { flag: "wx" })
         acquired = true
       } catch {
+        // 审查修复：stale lock 清理——持锁超过 30s 视为进程崩溃残留，直接回收重试
+        try {
+          if (Date.now() - statSync(lock).mtimeMs > 30_000) rmSync(lock, { force: true })
+        } catch {
+          // 锁已被其他进程释放
+        }
         sleep(10)
       }
     }
@@ -73,6 +79,25 @@ export function createSessionBus(root: string) {
   }
 
   return {
+    /**
+     * 审查修复：回收超期/超量消息（默认保留 30 天、单箱 2000 条），
+     * 避免 JSONL 收件箱无上限增长拖慢读取与占用磁盘。
+     */
+    prune(agent: string, options?: { maxMessages?: number; maxAgeMs?: number }): number {
+      assertId(agent, "agent")
+      const maxMessages = options?.maxMessages ?? 2000
+      const maxAgeMs = options?.maxAgeMs ?? 30 * 24 * 60 * 60 * 1000
+      return withLock(agent, () => {
+        const all = readAll(agent)
+        if (all.length === 0) return 0
+        const cutoff = Date.now() - maxAgeMs
+        const kept = all.filter((message) => message.createdAt >= cutoff).slice(-maxMessages)
+        const removed = all.length - kept.length
+        if (removed > 0) writeAll(agent, kept)
+        return removed
+      })
+    },
+
     /** 列出总线中存在的会话（有收件箱或发过消息者）。 */
     listAgents(): string[] {
       if (!existsSync(dir)) return []

@@ -1,5 +1,5 @@
 import { Config as EffectConfig, Context, Effect, Layer, Stream } from "effect"
-import { spawnSync } from "node:child_process"
+
 import { HttpApiBuilder, OpenApi } from "effect/unstable/httpapi"
 import { HttpClient, HttpMiddleware, HttpRouter, HttpServer, HttpServerResponse } from "effect/unstable/http"
 import * as Socket from "effect/unstable/socket/Socket"
@@ -231,16 +231,35 @@ const webhookRoute = HttpRouter.use((router) =>
             { status: 400 },
           )
         }
+        // 异步执行 + 硬超时：避免长任务（typecheck/test 约 40-100 秒）阻塞 Bun.serve 事件循环
         const [file, ...args] = argv
-        const result = spawnSync(file!, args, {
-          encoding: "utf-8",
-          maxBuffer: 10 * 1024 * 1024,
+        const outcome = yield* Effect.promise(async () => {
+          const proc = Bun.spawn({ cmd: [file!, ...args], stdout: "pipe", stderr: "pipe", env: process.env })
+          const timer = setTimeout(() => {
+            try {
+              proc.kill("SIGKILL")
+            } catch {
+              // 进程可能已退出
+            }
+          }, 120_000)
+          const [stdout, stderrText, exitCode] = await Promise.all([
+            new Response(proc.stdout).text(),
+            new Response(proc.stderr).text(),
+            proc.exited,
+          ])
+          clearTimeout(timer)
+          return { stdout, stderrText, exitCode }
+        })
+        // 合规：远程触发必须留痕（任务与退出码；来源地址由网关层记录）
+        yield* Effect.logInfo("webhook.run", {
+          task,
+          exitCode: outcome.exitCode,
         })
         return HttpServerResponse.jsonUnsafe({
           task,
-          output: result.stdout ?? "",
-          exitCode: result.status ?? -1,
-          error: result.error?.message ?? null,
+          output: outcome.stdout,
+          exitCode: outcome.exitCode,
+          error: outcome.stderrText || null,
         })
       }),
     )

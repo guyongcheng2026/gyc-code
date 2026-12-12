@@ -186,18 +186,12 @@ function patchPluginList(
   next: unknown,
   force = false,
 ): { mode: Mode; text: string } {
-  const pkg = parsePluginSpecifier(spec).pkg
   const rows = (list ?? []).map((item, i) => ({
     item,
     i,
     spec: pluginSpec(item),
   }))
-  const dup = rows.filter((item) => {
-    if (!item.spec) return false
-    if (item.spec === spec) return true
-    if (item.spec.startsWith("file://")) return false
-    return parsePluginSpecifier(item.spec).pkg === pkg
-  })
+  const dup = rows.filter((item) => item.spec !== undefined && isSamePlugin(item.spec, spec))
 
   if (!dup.length) {
     if (!list) {
@@ -472,19 +466,26 @@ export type UninstallResult =
   | Ok<{ removed: number; file: string }>
   | Err<"not_found", { spec: string }>
 
+/**
+ * 审查修复：统一「同一插件」判定——安装去重与卸载匹配必须使用同一规则，
+ * 避免两处逻辑漂移（同 spec 相等，或同包名且非 file://）。
+ */
+function isSamePlugin(left: string, right: string): boolean {
+  if (left === right) return true
+  if (left.startsWith("file://") || right.startsWith("file://")) return false
+  return parsePluginSpecifier(left).pkg === parsePluginSpecifier(right).pkg
+}
+
 function removeFromPluginList(
   text: string,
   list: unknown[] | undefined,
   spec: string,
 ): { removed: number; text: string } {
-  const pkg = parsePluginSpecifier(spec).pkg
   const hits: number[] = []
   ;(list ?? []).forEach((item, i) => {
     const current = pluginSpec(item)
     if (!current) return
-    const sameSpec = current === spec
-    const samePkg = !current.startsWith("file://") && parsePluginSpecifier(current).pkg === pkg
-    if (sameSpec || samePkg) hits.push(i)
+    if (isSamePlugin(current, spec)) hits.push(i)
   })
   let out = text
   for (const i of hits.sort((a, b) => b - a)) {

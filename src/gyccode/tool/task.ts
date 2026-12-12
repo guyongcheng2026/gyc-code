@@ -15,8 +15,29 @@ import { EffectBridge } from "@/effect/bridge"
 import { RuntimeFlags } from "@/effect/runtime-flags"
 import { Database } from "@gyccode/core/database/database"
 
-// 审查修复：同会话子代理总数计数（进程内），防止 5 层递归分支指数放大成本
-const subagentCounts = new Map<string, number>()
+// 审查修复：同会话子代理派发的滑动窗口配额（5 分钟窗口），防止 5 层递归分支指数放大成本。
+// 采用窗口而非永久计数：无需依赖执行完成回调归还，窗口过期自动重置，
+// 不会出现「累计 32 次后永久失败」与 Map 无界增长的问题。
+const subagentWindows = new Map<string, { count: number; windowStart: number }>()
+const SUBAGENT_WINDOW_MS = 5 * 60 * 1000
+const SUBAGENT_WINDOW_MAX_KEYS = 1024
+
+function acquireSubagentSlot(sessionID: string, budget: number): { ok: boolean; used: number } {
+  const now = Date.now()
+  if (subagentWindows.size > SUBAGENT_WINDOW_MAX_KEYS) {
+    for (const [key, value] of subagentWindows) {
+      if (now - value.windowStart > SUBAGENT_WINDOW_MS) subagentWindows.delete(key)
+    }
+  }
+  const entry = subagentWindows.get(sessionID)
+  if (!entry || now - entry.windowStart > SUBAGENT_WINDOW_MS) {
+    subagentWindows.set(sessionID, { count: 1, windowStart: now })
+    return { ok: true, used: 1 }
+  }
+  if (entry.count >= budget) return { ok: false, used: entry.count }
+  entry.count += 1
+  return { ok: true, used: entry.count }
+}
 
 export interface TaskPromptOps {
   cancel(sessionID: SessionID): Effect.Effect<void>
@@ -122,14 +143,15 @@ export const TaskTool = Tool.define(
         )
       }
 
-      // 审查修复：同会话子代理总数预算（默认 32，可用 GYC_SUBAGENT_BUDGET 覆盖），
-      // 与层数限制共同防止指数级放大
+      // 审查修复：同会话子代理滑动窗口预算（默认 5 分钟内 32 次，GYC_SUBAGENT_BUDGET 可覆盖），
+      // 与层数限制共同防止指数级放大；窗口过期自动重置，不会永久耗尽。
       const budget = Math.max(1, Number(process.env.GYC_SUBAGENT_BUDGET ?? 32) || 32)
-      const used = subagentCounts.get(ctx.sessionID) ?? 0
-      if (used >= budget) {
-        return yield* Effect.fail(new Error(`子代理预算已用尽（${used}/${budget}），请合并任务后重试`))
+      const slot = acquireSubagentSlot(ctx.sessionID, budget)
+      if (!slot.ok) {
+        return yield* Effect.fail(
+          new Error(`子代理预算已用尽（${slot.used}/${budget}，5 分钟窗口），请合并任务或稍后重试`),
+        )
       }
-      subagentCounts.set(ctx.sessionID, used + 1)
 
       // fork 语义：省略 subagent_type 时 fork 当前 agent（继承当前 agent 的工具与
       // 权限），而非要求模型显式指定一个不同的 agent 类型。

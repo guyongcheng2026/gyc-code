@@ -3,6 +3,7 @@
 import { Context, Effect, Layer } from "effect"
 import { sql } from "drizzle-orm"
 import { Database } from "../database/database"
+import { parseJsonPayload } from "./json-payload"
 import { makeGlobalNode } from "../effect/app-node"
 
 export type RecordInput = {
@@ -98,14 +99,14 @@ const layer = Layer.effect(
             ORDER BY time_created ASC
           )`)
         .pipe(Effect.orDie)) as { payload: string } | undefined
-      const rows = JSON.parse(row?.payload ?? "[]") as Array<{
+      const rows = parseJsonPayload<{
         stepType: TraceRow["stepType"]
         toolName: string | null
         costUSD: number
         tokensInput: number
         tokensOutput: number
         timeCreated: number
-      }>
+      }>(row?.payload)
       return rows.map((item) => ({
         stepType: item.stepType,
         ...(item.toolName ? { toolName: item.toolName } : {}),
@@ -132,11 +133,11 @@ const layer = Layer.effect(
             ORDER BY total DESC
           )`)
         .pipe(Effect.orDie)) as { payload: string } | undefined
-      const buckets = JSON.parse(row?.payload ?? "[]") as Array<{
+      const buckets = parseJsonPayload<{
         group: string
         costUSD: number
         count: number
-      }>
+      }>(row?.payload)
       return buckets.map((item) => ({
         group: String(item.group ?? ""),
         costUSD: Number(item.costUSD ?? 0),

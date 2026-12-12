@@ -1,6 +1,7 @@
 // P2 会话级撤销/重做：基于 file-backup 的备份链实现逐级 undo/redo。
 // 与 file-backup.rollback（只回最近一份）不同：本模块维护每文件在备份链上的
 // 当前位置（undo-state.json），支持连续 undo 逐级回退、redo 逐级前进。
+import { existsSync } from "node:fs"
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { Effect } from "effect"
@@ -30,7 +31,11 @@ async function loadState(root: string): Promise<StateFile> {
 
 async function saveState(root: string, state: StateFile): Promise<void> {
   await mkdir(root, { recursive: true })
-  await writeFile(statePath(root), JSON.stringify(state, null, 2), "utf8")
+  // 审查修复：清理死键（目标文件已不存在）并限制条目总数，避免状态文件无限膨胀
+  const entries = Object.entries(state)
+    .filter(([file]) => existsSync(file))
+    .slice(-2000)
+  await writeFile(statePath(root), JSON.stringify(Object.fromEntries(entries), null, 2), "utf8")
 }
 
 /**

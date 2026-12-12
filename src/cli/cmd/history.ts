@@ -4,6 +4,7 @@ import { EOL } from "os"
 import { Effect } from "effect"
 import { sql } from "drizzle-orm"
 import { Database } from "@gyccode/core/database/database"
+import { parseJsonPayload } from "@gyccode/core/session/json-payload"
 import { effectCmd } from "../effect-cmd"
 
 type HistoryRow = {
@@ -34,6 +35,8 @@ export const HistoryCommand = effectCmd({
     // 审查修复：转义 LIKE 元字符，避免用户输入中的 % / _ 退化为通配符
     const escaped = query.replace(/[\\%_]/g, (ch) => `\\${ch}`)
     const like = `%${escaped}%`
+    // 审查修复：限定时间窗（默认近 90 天）缩小全表扫描范围
+    const since = Date.now() - 90 * 24 * 60 * 60 * 1000
     const row = (yield* db
       .get<{ payload: string }>(sql`
         SELECT COALESCE(json_group_array(json_object(
@@ -42,14 +45,14 @@ export const HistoryCommand = effectCmd({
         )), '[]') AS payload
         FROM (
           SELECT session_id, time_created, data FROM part
-          WHERE data LIKE ${like}
+          WHERE data LIKE ${like} AND time_created > ${since}
           ORDER BY time_created DESC LIMIT ${limit}
         ) p
         LEFT JOIN session s ON s.id = p.session_id
       `)
       .pipe(Effect.orDie)) as { payload: string } | undefined
 
-    const rows = JSON.parse(row?.payload ?? "[]") as HistoryRow[]
+    const rows = parseJsonPayload<HistoryRow>(row?.payload)
     if (rows.length === 0) {
       process.stdout.write(`未找到包含 "${query}" 的历史消息` + EOL)
       return

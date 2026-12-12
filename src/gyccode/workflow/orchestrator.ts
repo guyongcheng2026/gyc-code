@@ -12,6 +12,8 @@ export type WorkflowStep = {
   dependsOn?: readonly string[]
   /** 最大尝试次数（默认 1，即失败不重试） */
   maxAttempts?: number
+  /** 单步超时毫秒（默认 10 分钟），超时按失败处理并进入重试/失败分支 */
+  timeoutMs?: number
 }
 
 export type StepState = { status: StepStatus; attempts: number; error?: string }
@@ -117,7 +119,17 @@ export async function runWorkflow(input: {
           self.status = "running"
           self.attempts += 1
           try {
-            const result = await execute(step)
+            // 单步超时（默认 10 分钟）：防止挂起步骤永久阻塞整条工作流
+            const timeoutMs = step.timeoutMs ?? 10 * 60 * 1000
+            let timer: ReturnType<typeof setTimeout> | undefined
+            const result = await Promise.race([
+              execute(step),
+              new Promise<StepResult>((resolve) => {
+                timer = setTimeout(() => resolve({ ok: false, error: `步骤超时（${timeoutMs}ms）` }), timeoutMs)
+              }),
+            ]).finally(() => {
+              if (timer) clearTimeout(timer)
+            })
             if (result.ok) {
               self.status = "done"
               delete self.error
