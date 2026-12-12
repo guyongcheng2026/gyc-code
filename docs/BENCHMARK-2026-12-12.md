@@ -141,3 +141,20 @@
 验证：typecheck CLEAN；全量 **2748 测试（2738 通过 + 10 跳过，0 失败）**；规模 335 测试文件 / 2659 静态用例 / 573 测试组；代码 268,337 行 / 1793 个 TS 文件。
 
 经验教训：`src/gyccode/session/todo.ts` 曾被误判死代码删除，实际经 `@/session/todo` 别名被多处引用——判死代码必须同时检索相对路径、别名（@/、@core/、@gyccode/）与包 exports。
+
+
+## 七、全仓审查（2026-12-12）修复记录
+
+| # | 问题 | 处理 |
+|---|---|---|
+| 1 | 沙箱工厂零调用 + auto 自动放行 dangerous | 新增 `sandboxStatus()` 能力门禁，权限层只信 `enforcing`；未隔离时回退询问并告警 |
+| 2 | 审计无防篡改、留存零执行 | 哈希链列 + 链式写入 + `gyc audit verify/archive`（legacy 行单独计数） |
+| 3 | 会话库明文 + 合规假象 | `GYCCODE_DB_KEY` → PRAGMA key + cipher_version 校验，非 SQLCipher 拒绝启动；等保模式强制 |
+| 4 | 5 项能力未接线 | `gyc msg`、`gyc audit` 已接线；`gyc workflow` 为既有 core WorkflowV2；orchestrator/mcp-skills/credential-mask/sso 待接线（已标注） |
+| 5 | 空闲超时未调用 | `Auth.get` 接入 `isOauthIdleExpired`（超时清凭据） |
+| 6 | 两套 SessionTodo | 核实共用同一 Info schema，加守卫测试；Service 双适配器保留 |
+| 7 | 生成物与源双入库 | `gen-compose-bundle.mjs --check` 漂移检测 + 测试 |
+| 8 | undo 状态非原子 | 临时文件 + rename 原子写 |
+
+验证：typecheck CLEAN；全量 **2757 测试（2745 通过 + 10 跳过）**，2 例账号服务失败为外部网络依赖；
+规模 339 测试文件 / 2668 静态用例 / 577 测试组。
