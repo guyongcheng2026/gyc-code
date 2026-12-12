@@ -11,10 +11,10 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 1248 |
+| 总提交数 | 1250 |
 | 首个提交日期 | 2026-07-02 |
 | 最近提交日期 | 2026-12-12 |
-| 当前 HEAD | `468c240c` |
+| 当前 HEAD | `8302e374` |
 
 > 采集时间：2026-12-12。
 <!-- AUTO:HISTORY_STATS:END -->
@@ -30,12 +30,14 @@
 | 2026-09 | `f30dd748` | feat(tui): 斜杠命令补全改为英文名+中文注释并按使用频率置顶 |
 | 2026-10 | `78b14d43` | feat: 简化 Ctrl+P 连接提供商为一键自动连接 |
 | 2026-11 | `60f13f49` | feat: 吸收上游可适用修复（P0-P1） |
-| 2026-12 | `468c240c` | feat(tool): P0-3 子项 tool_search 引入 BM25 词级相关度 |
+| 2026-12 | `8302e374` | feat(tool): P0-3 工具暴露分层机制(direct/model-only/codemode/deferred/hidden, 默认全 direct 行为零变化)+tool_search 分层检索 |
 
 ### 2.2 最近 15 条提交
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
+| 2026-12-12 | `8302e374` | feat(tool): P0-3 工具暴露分层机制(direct/model-only/codemode/deferred/hidden, 默认全 direct 行为零变化)+tool_search 分层检索 |
+| 2026-12-12 | `8500cfb0` | docs: pi 借鉴计划落地记录(12项完成10项+4项未完成原因与分阶段方案)+ATLAS/HISTORY 刷新 |
 | 2026-12-12 | `468c240c` | feat(tool): P0-3 子项 tool_search 引入 BM25 词级相关度 |
 | 2026-12-12 | `bb0c57d5` | feat(cache): P0-1 预热调度器(与宿主解耦:决策/TTL/重放选项/失败静默)+config cache.warming/retention |
 | 2026-12-12 | `7109f8d1` | feat(cache): pi 借鉴 P1-1 压缩边界保存 system+tools 快照(压缩后前缀字节不变,缓存断点继续命中) |
@@ -49,8 +51,6 @@
 | 2026-12-12 | `33a7414c` | feat: P1-5a 压缩前记忆抽取(on_pre_compress) + P2-7 学习图谱(gyc learning graph) + P2-8 profile 隔离(GYCCODE_PROFILE) |
 | 2026-12-12 | `876561ed` | feat(learning): P1-4 技能 description<=60 硬校验 + P2-6 技能库备份(保留5份) + P2-10 记忆字符预算显示 |
 | 2026-12-12 | `c4b4c008` | docs: ATLAS 数据区刷新（源码 1803 文件/工具 58，含 verify 与 memory 工具） |
-| 2026-12-12 | `f9c9c7c7` | docs: P0-1/2/3 落地记录（验证账本+收尾守卫/记忆工具/寒暄跳过）+ 既有 flaky 说明 |
-| 2026-12-12 | `d583b080` | feat(memory): P0-3 寒暄跳过（isTrivialPrompt，含中文高频词；预取已由 query 键控 LRU+TTL 承担） |
 
 > 完整历史：`git log --oneline`。阶段叙事见「三、阶段叙事」。
 <!-- AUTO:MILESTONES:END -->

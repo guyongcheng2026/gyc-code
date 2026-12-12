@@ -11,12 +11,12 @@
 <!-- AUTO:STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 源码文件（.ts + .tsx，排除 node_modules/dist/gen） | 1828 |
-| 源码总行数 | 259,772 |
+| 源码文件（.ts + .tsx，排除 node_modules/dist/gen） | 1830 |
+| 源码总行数 | 259,908 |
 
 | 模块 | 文件数 | 行数 |
 |---|---|---|
-| `src/gyccode/` | 612 | 100,439 |
+| `src/gyccode/` | 614 | 100,575 |
 | `src/tui/` | 332 | 50,890 |
 | `src/core/` | 426 | 47,102 |
 | `src/cli/` | 110 | 20,457 |
@@ -56,25 +56,25 @@
 ## 三、工具全景（自动）
 
 <!-- AUTO:TOOLS:BEGIN -->
-共 **58** 个工具实现文件（src/gyccode/tool/，非测试）。
+共 **59** 个工具实现文件（src/gyccode/tool/，非测试）。
 
 | 工具 | 工具 | 工具 | 工具 |
 |---|---|---|---|
 | `actor` | `apply_patch` | `background` | `bash-background` |
 | `brief` | `browser` | `browser-screenshot` | `code-mode` |
 | `command` | `config` | `cron` | `describe-image` |
-| `edit` | `external-directory` | `file-backup` | `find-references` |
-| `git` | `glob` | `grep` | `id` |
-| `invalid` | `json-schema` | `lsp` | `lsp_gitignore` |
-| `mcp-auth` | `mcp-websearch` | `memory` | `notebook` |
-| `peer` | `plan` | `prompt` | `question` |
-| `read` | `read-cache` | `read-compaction` | `registry` |
-| `sandbox` | `sandbox.linux` | `sandbox.macos` | `sandbox.win32` |
-| `schema` | `security` | `shell` | `skill` |
-| `sleep` | `summarize` | `swarm` | `task` |
-| `task-manage` | `todo` | `tool` | `toolsearch` |
-| `truncate` | `truncation-dir` | `webfetch` | `websearch` |
-| `worktree` | `write` | `` | `` |
+| `edit` | `exposure` | `external-directory` | `file-backup` |
+| `find-references` | `git` | `glob` | `grep` |
+| `id` | `invalid` | `json-schema` | `lsp` |
+| `lsp_gitignore` | `mcp-auth` | `mcp-websearch` | `memory` |
+| `notebook` | `peer` | `plan` | `prompt` |
+| `question` | `read` | `read-cache` | `read-compaction` |
+| `registry` | `sandbox` | `sandbox.linux` | `sandbox.macos` |
+| `sandbox.win32` | `schema` | `security` | `shell` |
+| `skill` | `sleep` | `summarize` | `swarm` |
+| `task` | `task-manage` | `todo` | `tool` |
+| `toolsearch` | `truncate` | `truncation-dir` | `webfetch` |
+| `websearch` | `worktree` | `write` | `` |
 
 > 工具执行链唯一入口：`src/gyccode/session/tools.ts` 的 `SessionTools.resolve()`。
 <!-- AUTO:TOOLS:END -->
@@ -82,11 +82,11 @@
 ## 四、测试规模（自动）
 
 <!-- AUTO:TESTS:BEGIN -->
-测试文件共 **360** 个（全仓 *.test.ts(x)，含 webapp）。
+测试文件共 **361** 个（全仓 *.test.ts(x)，含 webapp）。
 
 | 模块 | 测试文件数 |
 |---|---|
-| `src/gyccode/` | 179 |
+| `src/gyccode/` | 180 |
 | `src/tui/` | 84 |
 | `src/core/` | 63 |
 | `src/webapp/` | 16 |
