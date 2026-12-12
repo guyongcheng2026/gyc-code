@@ -11,10 +11,10 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 1234 |
+| 总提交数 | 1239 |
 | 首个提交日期 | 2026-07-02 |
 | 最近提交日期 | 2026-12-12 |
-| 当前 HEAD | `d583b080` |
+| 当前 HEAD | `e30450ad` |
 
 > 采集时间：2026-12-12。
 <!-- AUTO:HISTORY_STATS:END -->
@@ -30,12 +30,17 @@
 | 2026-09 | `f30dd748` | feat(tui): 斜杠命令补全改为英文名+中文注释并按使用频率置顶 |
 | 2026-10 | `78b14d43` | feat: 简化 Ctrl+P 连接提供商为一键自动连接 |
 | 2026-11 | `60f13f49` | feat: 吸收上游可适用修复（P0-P1） |
-| 2026-12 | `d583b080` | feat(memory): P0-3 寒暄跳过（isTrivialPrompt，含中文高频词；预取已由 query 键控 LRU+TTL 承担） |
+| 2026-12 | `e30450ad` | feat: P1-1 记忆Provider抽象 + P1-2a 沉淀双触发 + P1-3 /review 已验证vs仅读过 + P1-5b 委派钩子 + P2-9 记忆写审批门 |
 
 ### 2.2 最近 15 条提交
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
+| 2026-12-12 | `e30450ad` | feat: P1-1 记忆Provider抽象 + P1-2a 沉淀双触发 + P1-3 /review 已验证vs仅读过 + P1-5b 委派钩子 + P2-9 记忆写审批门 |
+| 2026-12-12 | `33a7414c` | feat: P1-5a 压缩前记忆抽取(on_pre_compress) + P2-7 学习图谱(gyc learning graph) + P2-8 profile 隔离(GYCCODE_PROFILE) |
+| 2026-12-12 | `876561ed` | feat(learning): P1-4 技能 description<=60 硬校验 + P2-6 技能库备份(保留5份) + P2-10 记忆字符预算显示 |
+| 2026-12-12 | `c4b4c008` | docs: ATLAS 数据区刷新（源码 1803 文件/工具 58，含 verify 与 memory 工具） |
+| 2026-12-12 | `f9c9c7c7` | docs: P0-1/2/3 落地记录（验证账本+收尾守卫/记忆工具/寒暄跳过）+ 既有 flaky 说明 |
 | 2026-12-12 | `d583b080` | feat(memory): P0-3 寒暄跳过（isTrivialPrompt，含中文高频词；预取已由 query 键控 LRU+TTL 承担） |
 | 2026-12-12 | `e2649c91` | feat(memory): P0-2 agent 可调用记忆工具 memory_search/memory_read（只读，复用 memory-bridge 检索） |
 | 2026-12-12 | `3bba52f8` | feat(verify): P0-1 验证证据账本+收尾守卫（被动记录 typecheck/test/build/lint 结果；改完代码无新鲜证据时一次有界追问，纯文档豁免） |
@@ -46,11 +51,6 @@
 | 2026-12-12 | `ed234de2` | docs: 更新 REVIEW 修复结果(36419cd3)+HISTORY drizzle漂移教训+ATLAS/HISTORY 数据区刷新 |
 | 2026-12-12 | `36419cd3` | fix: 修复 REVIEW-2026-12-12 五项 - 依赖 CVE(cross-spawn 7.1.2)+drizzle-orm 恢复铁律锁定版(修复258类型错误)+乱码注释+opentui 补丁锚点适配0.9.17+junk检查增强 |
 | 2026-12-12 | `100217d8` | docs: 全仓代码审查报告 REVIEW-2026-12-12（0高危+5项待办，清理34MB残留）+ ATLAS/HISTORY 同步 |
-| 2026-12-12 | `6aa4e327` | docs: HISTORY 数据区追平（记录知识库整理提交 8e26b87a） |
-| 2026-12-12 | `8e26b87a` | docs: 新增知识库单一事实源 ATLAS(代码全景)+HISTORY(建设历程) 与 gen-atlas.mjs 自动同步脚本 |
-| 2026-12-12 | `4a5e6a6e` | docs: 总结页主要特性补微信网关，PDF 同步 |
-| 2026-12-12 | `4212ba19` | docs: PPT 新增微信 clawbot 绑定特性页（42 页）+ 手册新增微信网关章节 + 特性页编号统一 |
-| 2026-12-12 | `fd84bbdb` | feat: gyc obsidian 贯通命令 + PPT 新增 LLM 战略差距与 Obsidian 页（商业价值→产品价值，41 页） |
 
 > 完整历史：`git log --oneline`。阶段叙事见「三、阶段叙事」。
 <!-- AUTO:MILESTONES:END -->

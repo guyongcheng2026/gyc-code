@@ -174,3 +174,36 @@
 ### 遗留（未在本轮处理）
 
 - **`services/account/server.test.ts` 为既有 flaky**：随机端口起 HTTP 服务 + fetch 健康检查，全量 331 文件并发下偶发 `The socket connection was closed unexpectedly`/超时；单独跑 16/16 全过。与 P0 改动无关（未触及 `services/account`）。
+
+---
+
+## 八、P1 / P2 落地记录（2026-12-12）
+
+### P1（5 项，全部落地）
+
+| 项 | 提交 | 实现 |
+|---|---|---|
+| **P1-1 记忆 Provider 抽象** | `e30450ad` | 新建 `src/gyccode/memory/provider.ts`：`MemoryProvider` 接口（`isAvailable` / `systemPromptBlock` / `prefetch` / `onPreCompress` / `onDelegation`）+ `builtinMemoryProvider`（包装 memory-bridge）+ `getMemoryProvider/setMemoryProvider`。`session/system.ts` 的注入改走 `provider.prefetch`（LRU+TTL 缓存保留在宿主）。钩子用「宿主注入 `ExtractFn`」形式，provider 不需要知道 LLM 怎么接。 |
+| **P1-2a 沉淀双触发** | `e30450ad` | 抽出 `forkLearningReview(msgs,lastUser,cfg)`；循环顶部「阈值中途达成」立即触发一次，会话退出兜底（`markReviewed` 保证同会话只一次）。 |
+| **P1-2b 前台优先取消握手** | 免实现 | **结构性不需要**：`markReviewed()` 保证每个会话最多一次复盘，且 `Effect.forkIn(scope)` 在会话结束自动中断——不存在堆积，无需额外取消。 |
+| **P1-2c pinned 后台写保护** | 已存在 | `skill-store.ts` 的 `patch/writeSupportFile/archive/restore/setTrust` 全部过 `isWritable(entry) = origin==="agent" && !entry.pinned`（`usage.ts:229`）；后台复盘走同一 store，自动受保护。 |
+| **P1-3 `/review` 独立评审** | `e30450ad` | `/review` 本就 `subtask: true`（独立子代理）；补强 `command/template/review.txt`：新增 **Verified vs. Only Read（MANDATORY）** 章节 + 结构化 verdict（Summary / Defects(file:line+severity+verified?) / Verification performed / Verdict）。 |
+| **P1-4 description ≤60** | `876561ed` | `paths.ts` 加 `MAX_SKILL_DESCRIPTION_CHARS=60` + `isValidSkillDescription`；`skill-store.ts` 的 create/patch 硬拒（新 `RejectReason: description-too-long`）；`review-prompt.ts` 加第 5 条硬约束。 |
+| **P1-5a on_pre_compress** | `33a7414c` + `e30450ad` | 抽出 `makeMemoryExtractor` 工厂；`captureBeforeCompress` 在三处压缩触发点（`task.type==="compaction"` / overflow / `result==="compact"`）前 fork 抽取，经 `provider.onPreCompress` 落地；冷却期跳过、失败静默。 |
+| **P1-5b on_delegation** | `e30450ad` | 子代理完成后调 `provider.onDelegation`；内置实现有 **200 字符门槛**（一句话回执不写），抽取失败静默。 |
+
+### P2（5 项，全部落地）
+
+| 项 | 提交 | 实现 |
+|---|---|---|
+| **P2-6 curator 备份** | `876561ed` | 新建 `learning/backup.ts`：`backupSkills`（`skills/` → `skills-backups/<ts>/`，默认保留 5 份，`pruneBackups` 清理最旧）；`gyc learning backup` 手动触发；`gyc learning tick` 转换前自动备份。 |
+| **P2-7 learning_graph 可视化** | `33a7414c` | 新建 `learning/graph.ts`（`buildLearningGraph` 技能+记忆节点、记忆→技能词面重叠边（≥2 token，去虚词，每记忆最多 3 边）；`formatLearningGraph` 文本渲染）；`gyc learning graph` 命令。 |
+| **P2-8 多 profile 隔离** | `33a7414c` | `gyc-home.ts` 加 `gycProfile()` + `gycHome()` 支持 `GYCCODE_PROFILE`（`~/.gyc/profiles/<name>`）；profile 名走白名单正则防路径穿越；未设置时行为零变化；`GYCCODE_MEMORY_HOME` 仍最高优先。 |
+| **P2-9 记忆写审批门** | `e30450ad` | 新建 `memory/pending.ts`（待审区 `pending.json`：`stagePending` / `readPending` / `approvePending` / `rejectPending`）；`GYC_MEMORY_WRITE_APPROVAL=1` 时 `memorySink` 先暂存不直达记忆；CLI `gyc memory pending / approve <id> / reject <id>`。默认关闭，行为零影响。 |
+| **P2-10 字符预算显示** | `876561ed` | `gyc memory read` 输出 `X chars / 4000 注入预算（Y%）`。 |
+
+### 验证链（P1/P2 全部完成后）
+- `bun run typecheck`：**0 错误**
+- 全量测试：**2836 pass / 10 skip / 0 fail**（2846 例，较 P0 后新增 36 例）
+- `bun run build` 通过；pre-commit 六检全过
+- 提交：`876561ed`（P1-4/P2-6/P2-10）→ `33a7414c`（P1-5a/P2-7/P2-8）→ `e30450ad`（P1-1/P1-2a/P1-3/P1-5b/P2-9）
