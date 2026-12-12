@@ -4,6 +4,7 @@ import { Effect } from "effect"
 import { ConfigPaths } from "@/config/paths"
 import { Global } from "@gyccode/core/global"
 import { installPlugin, patchPluginConfig, readPluginManifest, uninstallPlugin } from "@/plugin/install"
+import { formatEvalReport, parseTestSummary } from "@/plugin/plugin-eval"
 import { resolvePluginTarget } from "@/plugin/shared"
 import { errorMessage } from "@/util/error"
 import { Filesystem } from "@/util/filesystem"
@@ -178,7 +179,7 @@ export function createPlugTask(input: PlugInput, dep: PlugDeps = defaultPlugDeps
 export const PluginCommand = effectCmd({
   command: "plugin [module] [query]",
   aliases: ["plug"],
-  describe: "管理插件：install <module> / uninstall <module> / search <query> / list",
+  describe: "管理插件：install <module> / uninstall <module> / eval <path> / search <query> / list",
   builder: (yargs) =>
     yargs
       .positional("module", {
@@ -242,6 +243,25 @@ export const PluginCommand = effectCmd({
       }
       UI.empty()
       for (const f of tgzs) UI.println(f)
+      return
+    }
+
+    // 子命令：gyc plugin eval <path> —— 对插件跑测试集并评分（P2-3）
+    if (mod === "eval") {
+      const target = String(args.query ?? "").trim()
+      if (!target) {
+        UI.error("用法：gyc plugin eval <插件路径>")
+        process.exitCode = 1
+        return
+      }
+      const proc = Bun.spawnSync({
+        cmd: ["bun", "test", target],
+        stdout: "pipe",
+        stderr: "pipe",
+        env: process.env,
+      })
+      const output = `${proc.stdout.toString()}\n${proc.stderr.toString()}`
+      UI.println(formatEvalReport(target, parseTestSummary(output)))
       return
     }
 

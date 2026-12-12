@@ -41,3 +41,28 @@ export function isHealthy(payload: unknown): boolean {
 
 /** 桌面壳退出时的清理顺序（供壳工程按序调用）。 */
 export const SHUTDOWN_STEPS = ["stop-serve", "flush-state", "release-single-instance"] as const
+
+/**
+ * P2-6 启动编排：轮询健康检查直到就绪或超时。
+ * check 抛错视为"尚未就绪"继续重试——serve 启动瞬间连接被拒是常态。
+ */
+export async function pollHealth(
+  check: () => Promise<boolean>,
+  options?: { timeoutMs?: number; intervalMs?: number; now?: () => number },
+): Promise<{ ready: boolean; attempts: number }> {
+  const timeoutMs = options?.timeoutMs ?? 10_000
+  const intervalMs = options?.intervalMs ?? 250
+  const now = options?.now ?? Date.now
+  const started = now()
+  let attempts = 0
+  for (;;) {
+    attempts += 1
+    try {
+      if (await check()) return { ready: true, attempts }
+    } catch {
+      // serve 尚未监听，继续重试
+    }
+    if (now() - started >= timeoutMs) return { ready: false, attempts }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs))
+  }
+}

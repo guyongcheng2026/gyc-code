@@ -1,0 +1,99 @@
+// P2-2 跨会话消息（对标 Claude Code ListAgents / SendMessage）：
+// 基于 <root>/session-bus/<agent>.jsonl 的轻量消息总线——跨进程、跨会话可用，
+// 不依赖常驻服务；每个会话一个 append-only 收件箱文件。
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, appendFileSync } from "node:fs"
+import path from "node:path"
+
+export type SessionMessage = {
+  id: string
+  from: string
+  to: string
+  content: string
+  createdAt: number
+  readAt?: number
+}
+
+const SAFE_ID = /^[A-Za-z0-9_.-]{1,128}$/
+
+export function createSessionBus(root: string) {
+  const dir = path.join(root, "session-bus")
+  const inboxFile = (agent: string) => path.join(dir, `${agent}.jsonl`)
+
+  const assertId = (value: string, label: string) => {
+    if (!SAFE_ID.test(value)) throw new Error(`${label} 非法：${value}`)
+  }
+
+  const readAll = (agent: string): SessionMessage[] => {
+    const file = inboxFile(agent)
+    if (!existsSync(file)) return []
+    const out: SessionMessage[] = []
+    for (const line of readFileSync(file, "utf8").split("\n")) {
+      if (!line.trim()) continue
+      try {
+        const parsed = JSON.parse(line) as SessionMessage
+        if (parsed && typeof parsed.id === "string" && typeof parsed.content === "string") out.push(parsed)
+      } catch {
+        // 单行损坏不影响其余消息
+      }
+    }
+    return out
+  }
+
+  const writeAll = (agent: string, messages: SessionMessage[]): void => {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(inboxFile(agent), messages.map((m) => JSON.stringify(m)).join("\n") + "\n", "utf8")
+  }
+
+  return {
+    /** 列出总线中存在的会话（有收件箱或发过消息者）。 */
+    listAgents(): string[] {
+      if (!existsSync(dir)) return []
+      return readdirSync(dir)
+        .filter((f) => f.endsWith(".jsonl"))
+        .map((f) => f.slice(0, -6))
+        .sort()
+    },
+
+    /** 发送一条消息到目标会话收件箱（append-only）。 */
+    send(input: { from: string; to: string; content: string; id?: string }): SessionMessage {
+      assertId(input.from, "from")
+      assertId(input.to, "to")
+      const message: SessionMessage = {
+        id: input.id ?? `msg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+        from: input.from,
+        to: input.to,
+        content: input.content,
+        createdAt: Date.now(),
+      }
+      mkdirSync(dir, { recursive: true })
+      appendFileSync(inboxFile(input.to), JSON.stringify(message) + "\n", "utf8")
+      return message
+    },
+
+    /** 读取收件箱（默认全部；unreadOnly 只看未读）。 */
+    inbox(agent: string, options?: { unreadOnly?: boolean }): SessionMessage[] {
+      assertId(agent, "agent")
+      const all = readAll(agent)
+      return options?.unreadOnly ? all.filter((m) => m.readAt === undefined) : all
+    },
+
+    /** 标记已读，返回标记条数。 */
+    markRead(agent: string, ids: readonly string[]): number {
+      assertId(agent, "agent")
+      const all = readAll(agent)
+      const wanted = new Set(ids)
+      let count = 0
+      const now = Date.now()
+      for (const message of all) {
+        if (message.readAt === undefined && wanted.has(message.id)) {
+          message.readAt = now
+          count += 1
+        }
+      }
+      if (count > 0) writeAll(agent, all)
+      return count
+    },
+  }
+}
+
+export type SessionBus = ReturnType<typeof createSessionBus>
