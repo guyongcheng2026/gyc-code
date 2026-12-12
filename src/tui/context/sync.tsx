@@ -1032,8 +1032,10 @@ export const {
         },
       },
       bootstrap,
-      // 键盘输入抢占：立即排空待刷的流式增量，不等 30ms 攒批窗口
-      // （对齐 pi-tui 的 requestImmediateRender：取消节流定时器直接渲染）。
+      // 立即排空待刷的流式增量（对齐 pi-tui 的 requestImmediateRender）。
+      // 注意：**不得在输入框 onKeyDown 里同步调用**——它会写 solid store 并触发重渲染，
+      // 打断 Textarea 的按键处理，表现为「按键被吞、输入 / 不弹斜杠命令」（已实测回归）。
+      // 需要抢占时请挂到输入内容变更后的 queueMicrotask，或渲染前的安全时机。
       flushPendingDeltas: () => deltaFlush.flushNow(),
     }
     return result

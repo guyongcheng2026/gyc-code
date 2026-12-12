@@ -53,6 +53,7 @@ function shellDisplayName(name: string) {
 function powershellNotes(name: string) {
   if (name === "pwsh") {
     return `# PowerShell (7+) shell notes
+- This is **PowerShell on Windows**, NOT bash/sh. Unix idioms do not work: \`2>/dev/null\`, \`| head\`, \`head\`/\`tail\`/\`grep\`/\`sed\`/\`awk\`/\`cat\`/\`find /\`/\`ls -la\` are unavailable or behave differently. Use \`2>$null\`, \`Select-Object -First N\`, \`Select-Object -Last N\`, \`Select-String\`, \`Get-Content\`, \`Get-ChildItem\` instead.
 - This cross-platform shell supports pipeline chain operators (\`&&\` and \`||\`).
 - Use double quotes for interpolated strings (\`"Hello $name"\`), single quotes for verbatim strings.
 - Prefer full cmdlet names like \`Get-ChildItem\`, \`Set-Content\`, \`Remove-Item\`, and \`New-Item\` over aliases.
@@ -62,6 +63,7 @@ function powershellNotes(name: string) {
   }
   if (name === "powershell") {
     return `# Windows PowerShell (5.1) shell notes
+- This is **Windows PowerShell**, NOT bash/sh. Unix idioms fail here: \`2>/dev/null\` (causes "未能找到路径 C:\\dev\\null"), \`| head\`, \`head\`/\`tail\`/\`grep\`/\`sed\`/\`awk\`/\`cat\`/\`find /\`/\`ls -la\` are unavailable or behave differently. Use \`2>$null\`, \`Select-Object -First N\`, \`Select-Object -Last N\`, \`Select-String\`, \`Get-Content\`, \`Get-ChildItem\` instead.
 - Use \`cmd1; if ($?) { cmd2 }\` to chain dependent commands.
 - Use double quotes for interpolated strings (\`"Hello $name"\`), single quotes for verbatim strings.
 - Prefer full cmdlet names like \`Get-ChildItem\`, \`Set-Content\`, \`Remove-Item\`, and \`New-Item\` over aliases.
