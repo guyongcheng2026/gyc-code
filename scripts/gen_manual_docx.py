@@ -12,7 +12,9 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+# 手册内容模块收敛在 scripts/manual/ 子目录（2026-12 审查整理，避免与 TS 脚本混放）
+MANUAL_DIR = os.path.join(HERE, "manual")
+sys.path.insert(0, MANUAL_DIR)
 REPO = os.path.dirname(HERE)
 OUT = os.path.join(REPO, "docs", "gyccode操作手册.docx")
 

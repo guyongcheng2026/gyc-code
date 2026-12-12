@@ -352,6 +352,11 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
               // 自动降级通道：原生层初始化失败时进入纯 JS 安全模式，
               // 变「黑屏退出」为可用保底；用户退出后仍抛出原错误走报错路径。
               // GYC_TUI_BACKEND=opentui 可禁用降级。
+              //
+              // 维护边界（2026-12 审查约定）：fallback（src/tui/fallback，约 9.4k 行）
+              // 仅承接「OpenTUI 初始化失败」与「GYC_TUI_BACKEND=fallback」两种场景，
+              // 以「可用」为唯一目标、不承接新功能；所有新增交互只在 OpenTUI 主路径实现，
+              // 避免双渲染语义长期分叉。
               if (shouldUseFallback(config()?.renderer)) {
                 // S0 G5 可观测：降级事件带 renderer 归因（T3 触发条件的监测数据源）
                 writeCrashLogSync(

@@ -78,24 +78,29 @@ export function createSessionBus(root: string) {
     }
   }
 
+  // 内部裁剪（锁内执行）：调用方必须确保不在 withLock 内调用，锁不可重入。
+  const pruneInbox = (agent: string, options?: { maxMessages?: number; maxAgeMs?: number }): number => {
+    assertId(agent, "agent")
+    const maxMessages = options?.maxMessages ?? 2000
+    const maxAgeMs = options?.maxAgeMs ?? 30 * 24 * 60 * 60 * 1000
+    return withLock(agent, () => {
+      const all = readAll(agent)
+      if (all.length === 0) return 0
+      const cutoff = Date.now() - maxAgeMs
+      const kept = all.filter((message) => message.createdAt >= cutoff).slice(-maxMessages)
+      const removed = all.length - kept.length
+      if (removed > 0) writeAll(agent, kept)
+      return removed
+    })
+  }
+
   return {
     /**
      * 审查修复：回收超期/超量消息（默认保留 30 天、单箱 2000 条），
      * 避免 JSONL 收件箱无上限增长拖慢读取与占用磁盘。
      */
     prune(agent: string, options?: { maxMessages?: number; maxAgeMs?: number }): number {
-      assertId(agent, "agent")
-      const maxMessages = options?.maxMessages ?? 2000
-      const maxAgeMs = options?.maxAgeMs ?? 30 * 24 * 60 * 60 * 1000
-      return withLock(agent, () => {
-        const all = readAll(agent)
-        if (all.length === 0) return 0
-        const cutoff = Date.now() - maxAgeMs
-        const kept = all.filter((message) => message.createdAt >= cutoff).slice(-maxMessages)
-        const removed = all.length - kept.length
-        if (removed > 0) writeAll(agent, kept)
-        return removed
-      })
+      return pruneInbox(agent, options)
     },
 
     /** 列出总线中存在的会话（有收件箱或发过消息者）。 */
@@ -119,9 +124,18 @@ export function createSessionBus(root: string) {
         createdAt: Date.now(),
       }
       mkdirSync(dir, { recursive: true })
-      withLock(input.to, () => {
+      const count = withLock(input.to, () => {
         appendFileSync(inboxFile(input.to), JSON.stringify(message) + "\n", "utf8")
+        return readAll(input.to).length
       })
+      // 审查修复：每累计 500 条自动裁剪一次（锁外调用，避免重入死锁）
+      if (count > 0 && count % 500 === 0) {
+        try {
+          pruneInbox(input.to)
+        } catch {
+          // 裁剪失败不影响消息投递
+        }
+      }
       return message
     },
 

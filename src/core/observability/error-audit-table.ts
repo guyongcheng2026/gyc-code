@@ -25,6 +25,12 @@ export const ERROR_AUDIT_TABLE_STATEMENT = `CREATE TABLE IF NOT EXISTS \`error_a
  */
 export const ERROR_AUDIT_PRUNE_STATEMENT = "DELETE FROM `error_audit` WHERE time_created < ?"
 
+/** 导出待清理记录为 JSONL 归档（调用方先归档、再执行 PRUNE 语句，保证可追溯）。 */
+export function buildAuditArchiveJsonl(rows: readonly Record<string, unknown>[]): string {
+  if (rows.length === 0) return ""
+  return rows.map((row) => JSON.stringify(row)).join("\n") + "\n"
+}
+
 export const ERROR_AUDIT_INDEXES = [
   "CREATE INDEX IF NOT EXISTS `idx_error_audit_scope_time` ON `error_audit` (`scope`, `time_created`)",
   "CREATE INDEX IF NOT EXISTS `idx_error_audit_session_time` ON `error_audit` (`session_id`, `time_created`)",

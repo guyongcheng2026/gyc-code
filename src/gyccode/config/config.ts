@@ -581,6 +581,16 @@ const layer = Layer.effect(
           result.command = {}
         }
 
+        // 等保模式：GYC_COMPLIANCE_MODE=level3 时强制开启全部合规控制项并校验，
+        // 缺省不安全配置直接拒绝启动——避免「以为开了、实际没开」的合规假象。
+        if (process.env.GYC_COMPLIANCE_MODE === "level3") {
+          process.env.GYCCODE_REQUIRE_TOTP = "1"
+          process.env.GYC_MEMORY_ENCRYPT = "1"
+          if (process.env.GYCCODE_SERVER_PASSWORD && process.env.GYCCODE_SERVER_TLS !== "1") {
+            throw new Error("等保三级：口令模式必须启用 TLS（GYCCODE_SERVER_TLS=1）或由反向代理终结 TLS")
+          }
+        }
+
         const directories = yield* ConfigPaths.directories(ctx.directory, ctx.worktree)
 
         if (Flag.GYCCODE_CONFIG_DIR) {
