@@ -4,6 +4,7 @@
 import { mkdir, readFile, rename, rm, stat, writeFile } from "fs/promises"
 import path from "path"
 import { logWarn } from "@core/observability/log-error"
+import { protectSecret, unprotectSecret } from "@core/util/dpapi"
 import { createFileLock } from "./file-lock"
 import { gycMemoryHome } from "./home"
 
@@ -71,7 +72,7 @@ export async function readMemories(agentID?: string): Promise<MemoryEntry[]> {
   try {
     if (agentID !== undefined && agentID !== "default") {
       // 指定代理时只读该代理的隔离目录，不回退到项目级旧文件，保证隔离。
-      const content = await readFile(getMemoryPath(agentID), "utf-8")
+      const content = decodeMemory(await readFile(getMemoryPath(agentID), "utf-8"))
       const blocks = content.split(SEP).filter(Boolean)
       return blocks.map((block, i) => ({
         key: block.trim().split("\n")[0]?.trim().match(/^#memory_(.+)$/i)?.[1] ?? String(i),
@@ -85,9 +86,11 @@ export async function readMemories(agentID?: string): Promise<MemoryEntry[]> {
       optionalStat(getPreProjectMemoryPath()),
     ])
     if (!projectStat && !legacyStat && !preProjectStat) return []
-    const content = await readFile(getMemoryPath(), "utf-8")
-      .catch(() => readFile(getLegacyMemoryPath(), "utf-8"))
-      .catch(() => readFile(getPreProjectMemoryPath(), "utf-8"))
+    const content = decodeMemory(
+      await readFile(getMemoryPath(), "utf-8")
+        .catch(() => readFile(getLegacyMemoryPath(), "utf-8"))
+        .catch(() => readFile(getPreProjectMemoryPath(), "utf-8")),
+    )
     const blocks = content.split(SEP).filter(Boolean)
     return blocks.map((block, i) => ({
       key: block.trim().split("\n")[0]?.trim().match(/^#memory_(.+)$/i)?.[1] ?? String(i),
@@ -153,6 +156,23 @@ async function atomicWriteFile(filePath: string, content: string): Promise<void>
 }
 
 /** Write a single entry to the memory file with dedup and cap enforcement. */
+// 等保 8.1.4.8：可选存储加密——GYC_MEMORY_ENCRYPT=1 时记忆文件经 DPAPI/AES 保护后落盘。
+// 读取侧对无前缀明文自动兼容（解密失败回退原值），保证历史文件可读。
+const memoryEncryptEnabled = () => process.env.GYC_MEMORY_ENCRYPT === "1"
+
+function decodeMemory(raw: string): string {
+  if (!memoryEncryptEnabled() || raw === "") return raw
+  try {
+    return unprotectSecret(raw)
+  } catch {
+    return raw
+  }
+}
+
+function encodeMemory(plain: string): string {
+  return memoryEncryptEnabled() ? protectSecret(plain) : plain
+}
+
 export async function writeMemoryFile(
   entry: MemoryEntry,
   append = true,
@@ -166,15 +186,17 @@ export async function writeMemoryFile(
       // 目录已存在时 mkdir 报 EEXIST 属正常；真失败会由下方读写暴露
     })
 
-    const existing = agentID !== undefined && agentID !== "default"
-      ? await readFile(getMemoryPath(agentID), "utf-8").catch(() => "")
-      : await readFile(getMemoryPath(), "utf-8")
-        .catch(() => readFile(getLegacyMemoryPath(), "utf-8"))
-        .catch(() => readFile(getPreProjectMemoryPath(), "utf-8"))
-        .catch(() => "")
+    const existing = decodeMemory(
+      agentID !== undefined && agentID !== "default"
+        ? await readFile(getMemoryPath(agentID), "utf-8").catch(() => "")
+        : await readFile(getMemoryPath(), "utf-8")
+            .catch(() => readFile(getLegacyMemoryPath(), "utf-8"))
+            .catch(() => readFile(getPreProjectMemoryPath(), "utf-8"))
+            .catch(() => ""),
+    )
 
     if (!append) {
-      await atomicWriteFile(getMemoryPath(agentID), `${KEY_PREFIX}${entry.key}\n${entry.value}${SEP}`)
+      await atomicWriteFile(getMemoryPath(agentID), encodeMemory(`${KEY_PREFIX}${entry.key}\n${entry.value}${SEP}`))
       invalidateMemoryCache()
       return
     }
@@ -199,7 +221,7 @@ export async function writeMemoryFile(
 
     const newBlock = `${KEY_PREFIX}${entry.key}\n${entry.value}`
     const content = [...blocks, newBlock].join(SEP) + SEP
-    await atomicWriteFile(getMemoryPath(agentID), content)
+    await atomicWriteFile(getMemoryPath(agentID), encodeMemory(content))
     invalidateMemoryCache()
   })
 }

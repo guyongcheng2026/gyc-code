@@ -22,7 +22,21 @@ export class Oauth extends Schema.Class<Oauth>("OAuth")({
   expires: NonNegativeInt,
   accountId: Schema.optional(Schema.String),
   enterpriseUrl: Schema.optional(Schema.String),
+  // 等保 8.1.4.1 c：空闲超时（毫秒）与最近活跃时间；缺失时按默认 30 分钟判定
+  idleTimeoutMs: Schema.optional(NonNegativeInt),
+  lastActiveAt: Schema.optional(NonNegativeInt),
 }) {}
+
+/** 等保 8.1.4.1 c：空闲超时判定（默认 30 分钟，可在凭据中覆盖）。 */
+export function isOauthIdleExpired(
+  oauth: { idleTimeoutMs?: number | undefined; lastActiveAt?: number | undefined },
+  now = Date.now(),
+): boolean {
+  const idle = oauth.idleTimeoutMs ?? 30 * 60 * 1000
+  if (idle <= 0) return false
+  const last = oauth.lastActiveAt ?? 0
+  return now - last > idle
+}
 
 export class Api extends Schema.Class<Api>("ApiAuth")({
   type: Schema.Literal("api"),

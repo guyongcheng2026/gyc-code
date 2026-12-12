@@ -19,6 +19,12 @@ export const ERROR_AUDIT_TABLE_STATEMENT = `CREATE TABLE IF NOT EXISTS \`error_a
   \`time_created\` integer NOT NULL DEFAULT (strftime('%s', 'now') * 1000)
 )`
 
+/**
+ * 等保 8.1.4.3 d：审计归档清理语句（仅允许删除超过留存期的记录）。
+ * 调用方必须先导出归档文件再执行本语句；占位参数为 auditRetentionCutoff()。
+ */
+export const ERROR_AUDIT_PRUNE_STATEMENT = "DELETE FROM `error_audit` WHERE time_created < ?"
+
 export const ERROR_AUDIT_INDEXES = [
   "CREATE INDEX IF NOT EXISTS `idx_error_audit_scope_time` ON `error_audit` (`scope`, `time_created`)",
   "CREATE INDEX IF NOT EXISTS `idx_error_audit_session_time` ON `error_audit` (`session_id`, `time_created`)",

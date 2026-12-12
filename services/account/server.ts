@@ -10,6 +10,7 @@
  */
 import { Database } from "bun:sqlite"
 import { randomBytes, randomUUID } from "node:crypto"
+import { generateTotpSecret, verifyTotp } from "./totp"
 
 const PORT = Number(process.env.GYCCODE_ACCOUNT_PORT ?? 8787)
 const BASE = `http://localhost:${PORT}`
@@ -113,6 +114,8 @@ db.exec(`
 const userCols = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name)
 if (!userCols.includes("password_hash")) db.exec("ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''")
 if (!userCols.includes("role")) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+// 等保 8.1.4.1 a：双因素密钥列（TOTP，Base32；为空表示尚未绑定）
+if (!userCols.includes("totp_secret")) db.exec("ALTER TABLE users ADD COLUMN totp_secret TEXT NOT NULL DEFAULT ''")
 
 // 种子数据：默认账号（admin） + 本地组织
 // 等保三级：禁止可预测口令。未显式配置时随机生成并一次性打印，强制运维接管，
@@ -458,6 +461,23 @@ async function handleLogin(body: Record<string, unknown>, req: Request): Promise
     audit(null, "user.login_failed", email, req)
     return json(new Response(), 401, { error: "invalid_credentials" })
   }
+
+  // 等保 8.1.4.1 a：启用双因素（GYCCODE_REQUIRE_TOTP=1）时，口令通过后必须校验 TOTP。
+  // 默认关闭以保持兼容；等保部署环境应显式开启。
+  if (process.env.GYCCODE_REQUIRE_TOTP === "1") {
+    const totpRow = db.prepare("SELECT totp_secret FROM users WHERE id = ?").get(row.id) as
+      | { totp_secret: string }
+      | undefined
+    if (!totpRow?.totp_secret) {
+      audit(row.id, "user.totp_bind_required", email, req)
+      return json(new Response(), 403, { error: "totp_bind_required" })
+    }
+    if (!verifyTotp(totpRow.totp_secret, String(body.totp ?? ""))) {
+      recordFailure(key)
+      audit(row.id, "user.login_totp_failed", email, req)
+      return json(new Response(), 401, { error: "invalid_totp" })
+    }
+  }
   clearFailures(key)
 
   const orgRow = db.prepare("SELECT org_id FROM org_members WHERE user_id = ? LIMIT 1").get(row.id) as
@@ -466,6 +486,27 @@ async function handleLogin(body: Record<string, unknown>, req: Request): Promise
   const tokens = issueTokens(row.id, orgRow?.org_id ?? seedOrg.id)
   audit(row.id, "user.login", email, req)
   return json(new Response(), 200, { ...tokens, user: { id: row.id, email, role: row.role } })
+}
+
+/**
+ * 等保 8.1.4.1 a：绑定/重置 TOTP 第二因子。
+ * 需口令二次确认（防会话劫持后静默绑定）；未传 secret 时生成并返回，供 TOTP App 录入。
+ */
+async function handleTotpBind(body: Record<string, unknown>, req: Request): Promise<Response> {
+  const email = String(body.email ?? "").trim().toLowerCase()
+  const password = String(body.password ?? "")
+  const row = db.prepare("SELECT * FROM users WHERE email = ?").get(email) as
+    | { id: string; password_hash: string }
+    | undefined
+  const valid = row && (await Bun.password.verify(password, row.password_hash))
+  if (!valid) {
+    audit(null, "user.totp_bind_failed", email, req)
+    return json(new Response(), 401, { error: "invalid_credentials" })
+  }
+  const secret = String(body.secret ?? "").trim() || generateTotpSecret()
+  db.prepare("UPDATE users SET totp_secret = ? WHERE id = ?").run(secret, row.id)
+  audit(row.id, "user.totp_bound", email, req)
+  return json(new Response(), 200, { secret })
 }
 
 function handleLogout(token: string | undefined, req: Request): Response {
@@ -796,6 +837,7 @@ const server = Bun.serve({
     // 用户体系
     if (path === "/api/register" && req.method === "POST") return handleRegister(await readBody(req), req)
     if (path === "/api/login" && req.method === "POST") return handleLogin(await readBody(req), req)
+    if (path === "/api/totp/bind" && req.method === "POST") return handleTotpBind(await readBody(req), req)
     if (path === "/api/logout" && req.method === "POST") return handleLogout(bearerToken(req), req)
 
     // 认证 API

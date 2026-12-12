@@ -5,8 +5,9 @@ import { useDialog } from "../ui/dialog"
 import { useToast } from "../ui/toast"
 import { useClipboard } from "../context/clipboard"
 import { useBindings } from "../keymap"
-import { HookRegistry } from "../../gyccode/hook/registry"
-import { HookEvent, HOOK_EVENTS } from "../../gyccode/hook/types"
+import { useSync } from "../context/sync"
+import { filterHooks } from "../../gyccode/hook/registry"
+import { HookConfig, HookEvent, HOOK_EVENTS } from "../../gyccode/hook/types"
 
 const EVENT_LABELS: Record<string, string> = {
   PreToolUse: "工具执行前",
@@ -28,20 +29,18 @@ export function DialogHooks() {
 
   dialog.setSize("large")
 
-  const registry = createMemo(() => {
-    const instance = new HookRegistry()
-    return instance
-  })
+  const sync = useSync()
 
   const events = createMemo(() => HOOK_EVENTS)
 
+  // 审查修复：读取真实配置（config.hooks）而非空 registry，避免对话框恒空
   const hooksByEvent = createMemo(() => {
-    const reg = registry()
+    const all = (sync.data.config as { hooks?: HookConfig[] }).hooks ?? []
     return events()
       .map((evt) => ({
         event: evt,
         label: EVENT_LABELS[evt] ?? evt,
-        hooks: reg.getHooks(evt as HookEvent),
+        hooks: filterHooks(all, evt as HookEvent),
       }))
       .filter((group) => group.hooks.length > 0)
   })

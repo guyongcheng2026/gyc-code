@@ -23,6 +23,15 @@ const DEDUPE_WINDOW_MS = 60_000
 const MAX_DEDUPE_ENTRIES = 1000
 const dedupeMap = new Map<string, number>()
 
+// 等保 8.1.4.3 c/d：审计记录留存不少于 6 个月。留存期内禁止删除；
+// 超过留存期仅允许「先归档导出、再清理」，用于防止审计库无限增长。
+export const AUDIT_RETENTION_MS = 180 * 24 * 60 * 60 * 1000
+
+/** 审计留存截止时间：早于该时间的记录才允许进入归档清理流程。 */
+export function auditRetentionCutoff(now = Date.now()): number {
+  return now - AUDIT_RETENTION_MS
+}
+
 function dedupeKey(record: ErrorAuditRecord): string {
   return `${record.scope}\u0000${record.level ?? "error"}\u0000${record.message}`
 }

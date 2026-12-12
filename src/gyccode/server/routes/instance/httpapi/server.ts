@@ -5,6 +5,7 @@ import { HttpClient, HttpMiddleware, HttpRouter, HttpServer, HttpServerResponse 
 import * as Socket from "effect/unstable/socket/Socket"
 import { FSUtil } from "@gyccode/core/fs-util"
 import * as Observability from "@gyccode/core/observability"
+import { dispatchErrorAudit } from "@core/observability/error-audit"
 import { Account } from "@/account/account"
 import { Agent } from "@/agent/agent"
 import { Auth } from "@/auth"
@@ -250,11 +251,18 @@ const webhookRoute = HttpRouter.use((router) =>
           clearTimeout(timer)
           return { stdout, stderrText, exitCode }
         })
-        // 合规：远程触发必须留痕（任务与退出码；来源地址由网关层记录）
+        // 合规：远程触发必须留痕（任务与退出码），并写入 error_audit 表参与留存策略
         yield* Effect.logInfo("webhook.run", {
           task,
           exitCode: outcome.exitCode,
         })
+        yield* Effect.sync(() =>
+          dispatchErrorAudit({
+            scope: "webhook",
+            level: outcome.exitCode === 0 ? "info" : "error",
+            message: `task=${task} exit=${outcome.exitCode}`,
+          }),
+        )
         return HttpServerResponse.jsonUnsafe({
           task,
           output: outcome.stdout,
