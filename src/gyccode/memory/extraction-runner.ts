@@ -79,10 +79,15 @@ export const memorySink: MemorySink = (memories) =>
   Effect.promise(async () => {
     const { writeMemoryFile } = await import("./memory-bridge")
     const { classifyMemoryTarget, writeUserModel } = await import("./user-model")
+    const { writeApprovalEnabled, stagePending } = await import("./pending")
+    // 写审批门开启时，自动抽取不直达记忆，先落待审区（gyc memory pending/approve/reject 处理）。
+    const approval = writeApprovalEnabled()
     let count = 0
     for (const content of memories) {
       if (classifyMemoryTarget(content) === "user") {
         await writeUserModel(content)
+      } else if (approval) {
+        await stagePending({ content, source: "extraction" })
       } else {
         await writeMemoryFile({ key: `extract_${Date.now()}_${count}`, value: content + "\n" }, true)
       }

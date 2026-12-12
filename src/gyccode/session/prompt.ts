@@ -78,6 +78,7 @@ import {
   DEFAULT_EXTRACTION_CONFIG,
 } from "../memory/extract"
 import { runExtraction, memorySink, type Extractor } from "../memory/extraction-runner"
+import { getMemoryProvider, type ExtractFn } from "../memory/provider"
 import { maybeDream, readDreamState, writeDreamState, type DreamSynthesizer } from "../memory/dream-runner"
 import { runReview } from "../learning/runner"
 import { createTrigger } from "../learning/trigger"
@@ -540,6 +541,56 @@ const layer = Layer.effect(
             time: { ...part.state.time, end: Date.now() },
           },
         } satisfies SessionV1.ToolPart)
+      }
+
+      // on_delegation：父侧观察子代理完成，把有价值的结果交给记忆 provider 沉淀。
+      // 非阻塞、失败静默；provider 内部有长度门槛，一句话回执不会写进记忆。
+      if (result && result.output.trim().length > 0) {
+        const extract: ExtractFn = (conversation) =>
+          Effect.gen(function* () {
+            const cfg = (yield* config.get()).memory?.extraction
+            if (cfg?.enabled === false) return 0
+            const existing = yield* Effect.promise(() => readMemories())
+            const added = yield* runExtraction({
+              extractor: ({ conversation: conv, existing: ex }) =>
+                Effect.gen(function* () {
+                  const mdl = cfg?.model
+                    ? yield* getModel(...(cfg.model.split("/") as [ProviderV2.ID, ModelV2.ID]), sessionID)
+                    : ((yield* provider.getSmallModel(lastUser.model.providerID)) ??
+                      (yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID)))
+                  const ag = yield* agents.get("summary")
+                  if (!ag) return [] as string[]
+                  const text = yield* llm
+                    .stream({
+                      agent: ag,
+                      user: lastUser,
+                      system: [],
+                      small: true,
+                      tools: {},
+                      model: mdl,
+                      sessionID,
+                      retries: 2,
+                      messages: [{ role: "user", content: formatExtractionPrompt(conv, ex) }],
+                    })
+                    .pipe(
+                      Stream.filter(LLMEvent.is.textDelta),
+                      Stream.map((e) => e.text),
+                      Stream.mkString,
+                      Effect.orDie,
+                    )
+                  return parseExtractionResult(text)
+                }),
+              sink: memorySink,
+              existing,
+              conversation,
+              config: { minTurns: 1, model: cfg?.model ?? "", maxMemories: cfg?.max_memories ?? 3 },
+            })
+            yield* Effect.promise(() => syncMemories()).pipe(Effect.catchCause(() => Effect.void))
+            return added.length
+          })
+        yield* getMemoryProvider()
+          .onDelegation({ task: task.prompt, result: result.output, extract })
+          .pipe(Effect.catchCause(() => Effect.void), Effect.forkIn(scope))
       }
 
       if (!result) {
@@ -1313,22 +1364,20 @@ const layer = Layer.effect(
             if (cfg?.enabled === false) return
             cleanupExpiredCooldowns()
             if (Date.now() < (extractionCooldowns.get(sessionID) ?? 0)) return
-            const conversation = msgs
-              .flatMap((m) => m.parts)
-              .filter((part): part is SessionV1.TextPart => part.type === "text" && !part.synthetic)
-              .map((part) => part.text)
-              .join("\n")
-              .slice(-4000)
-            if (!conversation.trim()) return
-            const existing = yield* Effect.promise(() => readMemories())
-            yield* runExtraction({
-              extractor: makeMemoryExtractor(cfg?.model, lastUser),
-              sink: memorySink,
-              existing,
-              conversation,
-              config: { minTurns: 1, model: cfg?.model ?? "", maxMemories: cfg?.max_memories ?? 5 },
-            })
-            yield* Effect.promise(() => syncMemories()).pipe(Effect.catchCause(() => Effect.void))
+            const extract: ExtractFn = (conversation) =>
+              Effect.gen(function* () {
+                const existing = yield* Effect.promise(() => readMemories())
+                const added = yield* runExtraction({
+                  extractor: makeMemoryExtractor(cfg?.model, lastUser),
+                  sink: memorySink,
+                  existing,
+                  conversation,
+                  config: { minTurns: 1, model: cfg?.model ?? "", maxMemories: cfg?.max_memories ?? 5 },
+                })
+                yield* Effect.promise(() => syncMemories()).pipe(Effect.catchCause(() => Effect.void))
+                return added.length
+              })
+            yield* getMemoryProvider().onPreCompress({ messages: msgs, extract })
           }).pipe(
             Effect.catchCause(() =>
               Effect.sync(() => recordExtractionFailure(sessionID)).pipe(
@@ -1339,6 +1388,67 @@ const layer = Layer.effect(
             ),
             Effect.forkIn(scope),
           )
+
+        // 技能沉淀复盘（双触发共用）：阈值中途触发一次 + 会话退出兜底。
+        // 非阻塞 fork；失败只告警，绝不影响主循环。
+        const forkLearningReview = (
+          msgs: SessionV1.WithParts[],
+          lastUser: SessionV1.User,
+          learningCfg: { model?: string; max_actions?: number } | undefined,
+        ) =>
+          Effect.gen(function* () {
+            const transcript = msgs
+              .flatMap((msg) => msg.parts)
+              .filter((part): part is SessionV1.TextPart => part.type === "text" && !part.synthetic)
+              .map((part) => part.text)
+              .join("\n")
+              .slice(-12_000)
+            const loadedSkills = msgs
+              .flatMap((msg) => msg.parts)
+              .flatMap((part) => {
+                if (part.type !== "tool" || part.tool !== "skill") return []
+                const name = part.state.input.name
+                return typeof name === "string" ? [name] : []
+              })
+            const store = makeSkillStore(gycSkillsHome())
+            const existing = yield* Effect.promise(() => store.list())
+            yield* runReview({
+              root: gycSkillsHome(),
+              sessionId: sessionID,
+              transcript,
+              loadedSkills,
+              skills: existing,
+              store,
+              reviewer: ({ prompt }) =>
+                Effect.gen(function* () {
+                  const mdl = learningCfg?.model
+                    ? yield* getModel(...(learningCfg.model.split("/") as [ProviderV2.ID, ModelV2.ID]), sessionID)
+                    : ((yield* provider.getSmallModel(lastUser.model.providerID)) ??
+                      (yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID)))
+                  const ag = yield* agents.get("summary")
+                  if (!ag) return ""
+                  return yield* llm
+                    .stream({
+                      agent: ag,
+                      user: lastUser,
+                      system: [],
+                      small: true,
+                      tools: {},
+                      model: mdl,
+                      sessionID,
+                      retries: 2,
+                      messages: [{ role: "user", content: prompt }],
+                    })
+                    .pipe(
+                      Stream.filter(LLMEvent.is.textDelta),
+                      Stream.map((e) => e.text),
+                      Stream.mkString,
+                      Effect.orDie,
+                    )
+                }),
+              maxActions: learningCfg?.max_actions ?? 5,
+            }).pipe(Effect.catchCause(() => Effect.logWarning("技能沉淀失败；已跳过", { "session.id": sessionID })))
+          }).pipe(Effect.forkIn(scope))
 
         while (true) {
           yield* status.set(sessionID, { type: "busy" })
@@ -1367,6 +1477,16 @@ const layer = Layer.effect(
           if (lastAssistant !== undefined && lastAssistant.id !== countedAssistantID) {
             countedAssistantID = lastAssistant.id
             learningTrigger.addToolIterations(toolSignatures(lastAssistantMsg?.parts ?? []).length)
+          }
+
+          // 双触发之一：阈值在会话中途达成时立刻沉淀，不必等会话结束
+          // （长任务 / 中途崩溃场景不丢经验）。markReviewed 保证同一会话只沉淀一次。
+          {
+            const learningCfg = (yield* config.get()).learning
+            if (learningCfg?.enabled !== false && learningTrigger.shouldReview()) {
+              learningTrigger.markReviewed()
+              yield* forkLearningReview(msgs, lastUser, learningCfg)
+            }
           }
 
           // 输出 token 上限命中：注入精炼接续指令，让模型不道歉不复述地继续写
@@ -1503,70 +1623,14 @@ const layer = Layer.effect(
                 callID: orphan.callID,
               })
             }
-            // 技能沉淀闭环：会话即将退出时，若累计工具迭代数已达阈值，fork 一次
-            // 后台复盘，把本次任务的经验沉淀成技能文档（新建/补丁/支持文件）。
-            // 非阻塞：沉淀失败绝不影响主循环退出。
-            const learningCfg = (yield* config.get()).learning
-            if (learningCfg?.enabled !== false && learningTrigger.shouldReview()) {
-              // 先标记，保证同一会话只沉淀一次（也避免 fork 出来的复盘再次触发）。
-              learningTrigger.markReviewed()
-              const transcript = msgs
-                .flatMap((msg) => msg.parts)
-                .filter((part): part is SessionV1.TextPart => part.type === "text" && !part.synthetic)
-                .map((part) => part.text)
-                .join("\n")
-                .slice(-12_000)
-              const loadedSkills = msgs
-                .flatMap((msg) => msg.parts)
-                .flatMap((part) => {
-                  if (part.type !== "tool" || part.tool !== "skill") return []
-                  const name = part.state.input.name
-                  return typeof name === "string" ? [name] : []
-                })
-              yield* Effect.gen(function* () {
-                const store = makeSkillStore(gycSkillsHome())
-                const existing = yield* Effect.promise(() => store.list())
-                yield* runReview({
-                  root: gycSkillsHome(),
-                  sessionId: sessionID,
-                  transcript,
-                  loadedSkills,
-                  skills: existing,
-                  store,
-                  reviewer: ({ prompt }) =>
-                    Effect.gen(function* () {
-                      const mdl = learningCfg?.model
-                        ? yield* getModel(...(learningCfg.model.split("/") as [ProviderV2.ID, ModelV2.ID]), sessionID)
-                        : ((yield* provider.getSmallModel(lastUser.model.providerID)) ??
-                          (yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID)))
-                      const ag = yield* agents.get("summary")
-                      if (!ag) return ""
-                      return yield* llm
-                        .stream({
-                          agent: ag,
-                          user: lastUser,
-                          system: [],
-                          small: true,
-                          tools: {},
-                          model: mdl,
-                          sessionID,
-                          retries: 2,
-                          messages: [{ role: "user", content: prompt }],
-                        })
-                        .pipe(
-                          Stream.filter(LLMEvent.is.textDelta),
-                          Stream.map((e) => e.text),
-                          Stream.mkString,
-                          Effect.orDie,
-                        )
-                    }),
-                  maxActions: learningCfg?.max_actions ?? 5,
-                }).pipe(
-                  Effect.catchCause(() =>
-                    Effect.logWarning("技能沉淀失败；已跳过", { "session.id": sessionID }),
-                  ),
-                )
-              }).pipe(Effect.forkIn(scope))
+            // 技能沉淀闭环（双触发之二）：会话退出时兜底沉淀。
+            // 若中途已达阈值则此处 shouldReview() 已为假，不会重复触发。
+            {
+              const learningCfg = (yield* config.get()).learning
+              if (learningCfg?.enabled !== false && learningTrigger.shouldReview()) {
+                learningTrigger.markReviewed()
+                yield* forkLearningReview(msgs, lastUser, learningCfg)
+              }
             }
             // 收尾守卫：改完代码但本轮无新鲜验证证据 → 注入一次有界追问后继续。
             // 与 hermes verification_stop 对齐；纯文档改动在 shouldNudgeVerification 内自动豁免。

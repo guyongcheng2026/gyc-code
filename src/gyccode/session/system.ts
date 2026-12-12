@@ -24,13 +24,7 @@ import { LocationServiceMap, locationServiceMapLayer } from "@gyccode/core/locat
 import { Reference } from "@gyccode/core/reference"
 import { MCP } from "@/mcp"
 import { PermissionV1 } from "@gyccode/core/v1/permission"
-import {
-  formatMemoriesForPrompt,
-  searchMemories,
-  getMemoryAgeMs,
-  isTrivialPrompt,
-  MEMORY_INJECTION_BUDGET,
-} from "../memory/memory-bridge"
+import { getMemoryProvider } from "../memory/provider"
 import { formatUserModelForPrompt, readUserModelCached, USER_MODEL_INJECTION_BUDGET } from "../memory/user-model"
 
 export function provider(model: Provider.Model) {
@@ -177,16 +171,9 @@ const layer = Layer.effect(
           memoryCache.delete(cacheKey) // expired entry; drop before recompute
         }
         if (!query.trim()) return
-        // 寒暄/确认/斜杠命令不检索：避免把陈旧记忆注入到一词回复，带偏本轮。
-        // （检索结果缓存已由下方 (sessionID, query) 键控的 LRU+TTL 承担，无需额外预取。）
-        if (isTrivialPrompt(query)) return
-        const entries = yield* Effect.promise(() => searchMemories(query))
-        if (entries.length > 0) {
-          // Per-turn retrieval detail; DEBUG keeps the default log quiet.
-          yield* Effect.logDebug("SystemPrompt.memory", { query: query.slice(0, 80), hits: entries.length })
-        }
-        const ageMs = yield* Effect.promise(() => getMemoryAgeMs())
-        const value = formatMemoriesForPrompt(entries, MEMORY_INJECTION_BUDGET, ageMs)
+        // 召回交给可插拔 provider（内置实现：寒暄跳过 + 关键词检索 + 30 天半衰期衰减 + 预算格式化）。
+        // 检索结果缓存由下方 (sessionID, query) 键控的 LRU+TTL 承担。
+        const value = yield* getMemoryProvider().prefetch(query, sessionID)
         // LRU eviction: drop only the least-recently-used entry instead of
         // clearing the whole cache, which would tank the hit rate.
         if (memoryCache.size >= MEMORY_CACHE_MAX) {
