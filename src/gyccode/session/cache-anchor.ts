@@ -20,6 +20,8 @@ export const CACHE_DRIFT_TOKEN_THRESHOLD = 2_000
 export type CacheAnchor = {
   cacheRead: number
   inputTokens: number
+  /** 模型标识：换模型必重算缓存前缀，是 miss 的独立归因维度。 */
+  model?: string
 }
 
 export type CacheDrift = {
