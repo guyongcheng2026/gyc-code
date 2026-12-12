@@ -573,6 +573,14 @@ const layer = Layer.effect(
         result.mode = result.mode || {}
         result.plugin = result.plugin || []
 
+        // P3-4 --safe-mode（对标 Claude Code --safe-mode）：禁用全部自定义扩展，
+        // 用于排障与最小化复现——插件、hooks、自定义命令一律不加载。
+        if (process.env.GYC_SAFE_MODE === "1") {
+          result.plugin = []
+          result.hooks = []
+          result.command = {}
+        }
+
         const directories = yield* ConfigPaths.directories(ctx.directory, ctx.worktree)
 
         if (Flag.GYCCODE_CONFIG_DIR) {

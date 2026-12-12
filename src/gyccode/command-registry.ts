@@ -10,6 +10,7 @@ const ConsoleCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/c
 const AcpCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/acp"), name: "AcpCommand" }
 const AgentCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/agent"), name: "AgentCommand" }
 const AttachCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/attach"), name: "AttachCommand" }
+const CdCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/cd"), name: "CdCommand" }
 const ClearCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/clear"), name: "ClearCommand" }
 const CliCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/cli"), name: "CliCommand" }
 const CostCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/cost"), name: "CostCommand" }
@@ -19,6 +20,7 @@ const ExportCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cm
 const GatewayCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/gateway"), name: "GatewayCommand" }
 const GenerateCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/generate"), name: "GenerateCommand" }
 const GithubCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/github"), name: "GithubCommand" }
+const HistoryCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/history"), name: "HistoryCommand" }
 const HooksCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/hooks"), name: "HooksCommand" }
 const ImportCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/import"), name: "ImportCommand" }
 const LearningCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/learning"), name: "LearningCommand" }
@@ -54,6 +56,7 @@ export const COMMANDS: Record<string, CommandLoader> = {
   acp: AcpCommandLoader,
   agent: AgentCommandLoader,
   attach: AttachCommandLoader,
+  cd: CdCommandLoader,
   clear: ClearCommandLoader,
   cli: CliCommandLoader,
   cost: CostCommandLoader,
@@ -63,6 +66,7 @@ export const COMMANDS: Record<string, CommandLoader> = {
   gateway: GatewayCommandLoader,
   generate: GenerateCommandLoader,
   github: GithubCommandLoader,
+  history: HistoryCommandLoader,
   hooks: HooksCommandLoader,
   import: ImportCommandLoader,
   learning: LearningCommandLoader,

@@ -61,6 +61,8 @@ const COMMAND_EXPORTS: Record<string, string> = {
   "remote": "RemoteCommand",
   "undo": "UndoCommand",
   "redo": "RedoCommand",
+  "cd": "CdCommand",
+  "history": "HistoryCommand",
 }
 
 function generateRegistry(): string {

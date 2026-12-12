@@ -1,4 +1,5 @@
 import path from "path"
+import fs from "node:fs/promises"
 import {
   type ParseError as JsoncParseError,
   applyEdits,
@@ -546,4 +547,40 @@ export async function patchPluginConfig(input: PatchInput, dep: PatchDeps = defa
     dir,
     items,
   }
+}
+
+// ---------------------------------------------------------------------------
+// P3-5 zip / git 源安装（对标 Claude Code 的插件 zip / URL / git 安装）
+// ---------------------------------------------------------------------------
+
+export type PluginSourceKind = "npm" | "git" | "zip" | "path"
+
+/** 判定插件来源：git URL / .zip / 本地路径 / npm 包名。 */
+export function classifyPluginSource(source: string): PluginSourceKind {
+  const s = source.trim()
+  if (/^git(\+https?|\+ssh)?:\/\//i.test(s) || /^git@/i.test(s) || /^https?:\/\/.+\.git$/i.test(s)) return "git"
+  if (/\.zip$/i.test(s)) return "zip"
+  if (s.startsWith(".") || s.startsWith("/") || /^[A-Za-z]:[\\/]/.test(s)) return "path"
+  return "npm"
+}
+
+/** 从 git 或 zip 源安装到插件缓存目录，返回本地目录路径。 */
+export async function installFromSource(input: {
+  source: string
+  root: string
+}): Promise<{ ok: boolean; dir?: string; error?: string }> {
+  const kind = classifyPluginSource(input.source)
+  if (kind !== "git" && kind !== "zip") {
+    return { ok: false, error: `不支持的源类型：${kind}（支持 git URL / .zip）` }
+  }
+  const dir = path.join(input.root, "plugins", `src-${Date.now().toString(36)}`)
+  await fs.mkdir(dir, { recursive: true })
+  const cmd = kind === "git"
+    ? ["git", "clone", "--depth", "1", input.source, dir]
+    : ["tar", "-xf", input.source, "-C", dir]
+  const proc = Bun.spawnSync({ cmd, stdout: "pipe", stderr: "pipe", env: process.env })
+  if ((proc.exitCode ?? 1) !== 0) {
+    return { ok: false, error: proc.stderr.toString().slice(0, 400) }
+  }
+  return { ok: true, dir }
 }
