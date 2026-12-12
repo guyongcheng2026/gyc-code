@@ -1,3 +1,4 @@
+﻿import { diag } from "../../util/diag-log"
 import {
   BoxRenderable,
   RGBA,
@@ -1459,12 +1460,21 @@ title: "打开编辑器",
               maxHeight={maxHeight()}
               onContentChange={() => {
                 const value = input.plainText
+                diag("prompt.onContentChange", { value, hasAuto: auto() !== undefined })
                 setStore("prompt", "input", value)
                 auto()?.onInput(value)
                 syncExtmarksWithPromptParts()
                 setCursorVersion((value) => value + 1)
               }}
-              onCursorChange={() => setCursorVersion((value) => value + 1)}
+              onCursorChange={() => {
+                setCursorVersion((value) => value + 1)
+                // 保底通道：onContentChange 在 OpenTUI 里是属性 setter（非事件监听器），
+                // 部分输入路径下可能不触发，导致斜杠面板静默不弹。
+                // 光标变化必定发生在字符输入之后，这里补一次 autocomplete 同步。
+                const current = input.plainText
+                if (current !== store.prompt.input) setStore("prompt", "input", current)
+                auto()?.onInput(current)
+              }}
               onKeyDown={(e: { preventDefault(): void }) => {
                 if (props.disabled) {
                   e.preventDefault()
@@ -1783,6 +1793,7 @@ title: "打开编辑器",
       <Autocomplete
         sessionID={props.sessionID}
         ref={(r) => {
+          diag("prompt.autocompleteRef", { hasRef: r !== undefined, keys: r ? Object.keys(r) : [] })
           setAuto(() => r)
         }}
         anchor={() => anchor}
