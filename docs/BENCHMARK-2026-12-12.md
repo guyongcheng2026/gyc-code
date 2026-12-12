@@ -173,3 +173,12 @@
 | 5 | 等保整改缺可执行入口 | 新增 `bun run build:sqlcipher`（fail-closed 探测 + 三条路径） |
 
 验证：typecheck CLEAN；全量 **2757 例（2747 通过 + 10 跳过）0 失败**。
+
+
+## 九、战略级对标项与 Obsidian 贯通（2026-12-12）
+
+1. **LLM 绑定列为战略级对标项（最大不足）**：Claude Code 与 Anthropic 自家模型同源演进；
+   gyccode 无自有 LLM，无法用工程手段短期追平。对冲路径：模型无关架构 / 1402 模型多路由 /
+   learning 数据微调 / 与厂商共建。口径：不计入 34 项技术维度评分。
+2. **Obsidian 贯通已落地单向导出**：`gyc obsidian link/export`（画像 + 项目记忆 → vault 笔记）；
+   双向同步列入路线图。定位「专有知识库、永不失忆、自我进化」。

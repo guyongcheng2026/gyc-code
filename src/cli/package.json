@@ -34,6 +34,7 @@
     "./cmd/memory": "./cmd/memory.ts",
     "./cmd/models": "./cmd/models.ts",
     "./cmd/msg": "./cmd/msg.ts",
+    "./cmd/obsidian": "./cmd/obsidian.ts",
     "./cmd/pair": "./cmd/pair.ts",
     "./cmd/plan": "./cmd/plan.ts",
     "./cmd/plug": "./cmd/plug.ts",

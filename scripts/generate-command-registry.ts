@@ -62,6 +62,7 @@ const COMMAND_EXPORTS: Record<string, string> = {
   "audit": "AuditCommand",
   "workflow": "WorkflowCommand",
   "msg": "MsgCommand",
+  "obsidian": "ObsidianCommand",
   "undo": "UndoCommand",
   "redo": "RedoCommand",
   "cd": "CdCommand",

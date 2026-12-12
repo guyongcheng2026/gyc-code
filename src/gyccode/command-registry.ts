@@ -30,6 +30,7 @@ const McpCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/m
 const MemoryCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/memory"), name: "MemoryCommand" }
 const ModelsCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/models"), name: "ModelsCommand" }
 const MsgCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/msg"), name: "MsgCommand" }
+const ObsidianCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/obsidian"), name: "ObsidianCommand" }
 const PairCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/pair"), name: "PairCommand" }
 const PlanCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/plan"), name: "PlanCommand" }
 const PluginCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/plug"), name: "PluginCommand" }
@@ -78,6 +79,7 @@ export const COMMANDS: Record<string, CommandLoader> = {
   memory: MemoryCommandLoader,
   models: ModelsCommandLoader,
   msg: MsgCommandLoader,
+  obsidian: ObsidianCommandLoader,
   pair: PairCommandLoader,
   plan: PlanCommandLoader,
   plug: PluginCommandLoader,
