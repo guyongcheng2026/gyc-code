@@ -43,6 +43,13 @@ import { Shell } from "@gyccode/core/shell"
 import { ShellID } from "@/tool/shell/id"
 import { FSUtil } from "@gyccode/core/fs-util"
 import { Truncate } from "@/tool/truncate"
+import { readVerificationEvidence } from "../verify/evidence"
+import {
+  buildVerificationNudge,
+  extractChangedPaths,
+  shouldNudgeVerification,
+  verifyOnStopEnabled,
+} from "../verify/stop-guard"
 import { Image } from "@/image/image"
 import { decodeDataUrl } from "@/util/data-url"
 import { Process } from "@/util/process"
@@ -1259,6 +1266,8 @@ const layer = Layer.effect(
         // token 预算续跑）会在同一条 assistant 消息上反复回到循环顶部，不去重会把
         // 同一批工具反复累加、让阈值提前达成。
         let countedAssistantID: string | undefined
+        // 收尾守卫：同一轮最多追问一次，避免死循环
+        let verifyNudged = false
         // P0-2 goal 闭环：记录上一次已回灌的判官 fail 理由，按 reason 去重。
         let injectedGoalFeedback: string | undefined
         const session = yield* sessions.get(sessionID).pipe(Effect.orDie)
@@ -1490,6 +1499,43 @@ const layer = Layer.effect(
                   ),
                 )
               }).pipe(Effect.forkIn(scope))
+            }
+            // 收尾守卫：改完代码但本轮无新鲜验证证据 → 注入一次有界追问后继续。
+            // 与 hermes verification_stop 对齐；纯文档改动在 shouldNudgeVerification 内自动豁免。
+            if (!verifyNudged) {
+              const verifyMode = (yield* config.get()).verify?.on_stop
+              if (verifyOnStopEnabled(verifyMode, !session.parentID)) {
+                const changed = extractChangedPaths(lastAssistantMsg?.parts ?? [])
+                if (changed.length > 0) {
+                  const evidence = yield* Effect.promise(() => readVerificationEvidence())
+                  const decision = shouldNudgeVerification({ changedPaths: changed, evidence })
+                  if (decision.nudge) {
+                    verifyNudged = true
+                    yield* Effect.logInfo("verify-on-stop nudge", {
+                      "session.id": sessionID,
+                      files: decision.files?.length ?? 0,
+                    })
+                    const continueUserMsg: SessionV1.User = {
+                      id: MessageID.ascending(),
+                      sessionID,
+                      time: { created: Date.now() },
+                      role: "user",
+                      agent: lastUser.agent,
+                      model: { providerID: lastUser.model.providerID, modelID: lastUser.model.modelID },
+                    }
+                    yield* sessions.updateMessage(continueUserMsg)
+                    yield* sessions.updatePart({
+                      type: "text",
+                      id: PartID.ascending(),
+                      messageID: continueUserMsg.id,
+                      sessionID,
+                      text: buildVerificationNudge(decision.files ?? []),
+                      synthetic: true,
+                    } satisfies SessionV1.Part)
+                    continue
+                  }
+                }
+              }
             }
             yield* Effect.logDebug("exiting loop", { "session.id": sessionID })
             break

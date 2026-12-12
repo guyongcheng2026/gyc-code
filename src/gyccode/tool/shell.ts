@@ -27,6 +27,7 @@ import * as ShellBackground from "./shell/background"
 import { BashArity } from "@/permission/arity"
 import { Permission } from "@/permission"
 import { classifyCommand, decideShellSafety, SecurityClassification } from "./shell/security"
+import { recordVerification } from "../verify/evidence"
 
 export { Parameters } from "./shell/prompt"
 
@@ -981,6 +982,18 @@ export const ShellTool = Tool.define(
       if (meta.length > 0) {
         output += "\n\n<shell_metadata>\n" + meta.join("\n") + "\n</shell_metadata>"
       }
+      // 验证证据账本：被动记录 typecheck/test/build/lint 类命令的结果，
+      // 供收尾守卫判断「改完代码后是否真的验证过」。非验证命令在 recordVerification
+      // 内部直接忽略；任何失败都被吞掉，绝不影响 shell 主流程。
+      yield* Effect.promise(() =>
+        recordVerification({
+          sessionID: ctx.sessionID,
+          cwd: input.cwd,
+          command: input.command,
+          exit: code,
+          output,
+        }),
+      )
       return {
         title: input.command,
         metadata: {

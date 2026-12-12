@@ -369,6 +369,14 @@ export const Info = Schema.Struct({
       }),
     }),
   ).annotate({ description: "技能沉淀闭环配置" }),
+  verify: Schema.optional(
+    Schema.Struct({
+      on_stop: Schema.optional(Schema.Union([Schema.Boolean, Schema.Literal("auto")])).annotate({
+        description:
+          '收尾守卫：改完代码但本轮无新鲜 typecheck/test 证据时给一次有界追问（true 总开 / false 关 / "auto" 仅主会话开，默认 auto）',
+      }),
+    }),
+  ).annotate({ description: "验证证据账本与收尾守卫配置" }),
   experimental: Schema.optional(
     Schema.Struct({
       disable_paste_summary: Schema.optional(Schema.Boolean),
