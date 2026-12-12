@@ -37,10 +37,14 @@ export const passthroughSandbox: Sandbox = {
  * - 其他平台：始终直通。
  * shell 工具可根据 config.experimental.sandbox 调用此工厂。 */
 export const createSandbox = (useJobObject: boolean): Sandbox => {
-  if (process.platform === "win32") return useJobObject ? jobObjectSandbox() : passthroughSandbox
-  if (process.platform === "linux") return useJobObject ? linuxSandbox() : passthroughSandbox
-  if (process.platform === "darwin") return useJobObject ? macosSandbox() : passthroughSandbox
-  return passthroughSandbox
+  // 审查修复：平台分派收敛为映射表，新增平台只需注册一个工厂，避免三处 if 重复
+  const factories: Partial<Record<NodeJS.Platform, () => Sandbox>> = {
+    win32: jobObjectSandbox,
+    linux: linuxSandbox,
+    darwin: macosSandbox,
+  }
+  if (!useJobObject) return passthroughSandbox
+  return factories[process.platform]?.() ?? passthroughSandbox
 }
 
 
