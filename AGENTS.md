@@ -10,7 +10,7 @@
 - **任务完成后的收尾（铁律，逐项不可省，顺序固定）**：每完成一项任务，依次执行以下四步——
   1. **本地代码包 dist**：`bun run build`。改了 `src/` 就必须重建，否则 `gyc` 命中旧产物（见「dist 陷阱」）。
   2. **提交并推送远程**：`git add` + `git commit` + 推送，随后用 `git rev-parse HEAD origin/main` 核对两者哈希完全一致；网络不通时用 `scripts/push-gh-proxy.mjs` 通道回落并重试至成功。
-  3. **更新本地及远程知识库**：更新 `~/.gyc/memory/gyc-code/gyccode_memory.md` 与仓库 `docs/` 下的对标/状态报告，确保知识库与最新代码完全一致。
+  3. **更新本地及远程知识库**：更新 `~/.gyc/memory/gyc-code/gyccode_memory.md`（本地，研发过程记忆）与仓库 `docs/` 下的对标/状态报告（远程）。其中**代码全景与建设历程**两份单一事实源 `docs/ATLAS.md`、`docs/HISTORY.md` 的 AUTO 数据区须跑 `bun scripts/gen-atlas.mjs` 刷新（幂等），语义区（架构地图/资料索引/阶段叙事/决策教训）随代码演进手动维护；确保知识库与最新代码完全一致。
   4. **更新文档**：更新 `docs/` 下 PPT 与 PDF 的**对标版本及详细数据**（测试数、代码行数、维度评分等），并同步更新本地与远程的**操作手册**，确保两处字节一致。
 
 ## 开发命令（精确执行）

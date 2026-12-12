@@ -1,0 +1,118 @@
+# gyccode 建设历程（HISTORY）
+
+> **定位**：远程知识库的「研发过程」单一事实源。串起 gyccode 从知识库初始化到当前的**阶段时间线 + 里程碑 + 关键决策与教训**，与 `ATLAS.md`（代码全景）互补。
+> **同步机制**：标注 `<!-- AUTO:*:BEGIN/END -->` 的数据区由 `scripts/gen-atlas.mjs` 自动生成，**勿手改**；语义区（阶段叙事 / 决策教训）随研发推进手动追加。
+> **诚实口径**：里程碑取自 git 提交历史（可复现）；细节以本仓库 `docs/` 各报告与提交信息为准。
+
+---
+
+## 一、规模与提交（自动）
+
+<!-- AUTO:HISTORY_STATS:BEGIN -->
+| 指标 | 数值 |
+|---|---|
+| 总提交数 | 1222 |
+| 首个提交日期 | 2026-07-02 |
+| 最近提交日期 | 2026-12-12 |
+| 当前 HEAD | `4a5e6a6e` |
+
+> 采集时间：2026-12-12。
+<!-- AUTO:HISTORY_STATS:END -->
+
+## 二、近期里程碑（自动）
+
+<!-- AUTO:MILESTONES:BEGIN -->
+### 2.1 月度里程碑（各月首个 feat，正序）
+
+| 月份 | 提交 | 说明 |
+|---|---|---|
+| 2026-08 | `3d87adb6` | feat(gyc-cli): 品牌化落地 + LLM 层切换为复用 gyc TUI 的 @gyccode/llm |
+| 2026-09 | `f30dd748` | feat(tui): 斜杠命令补全改为英文名+中文注释并按使用频率置顶 |
+| 2026-10 | `78b14d43` | feat: 简化 Ctrl+P 连接提供商为一键自动连接 |
+| 2026-11 | `60f13f49` | feat: 吸收上游可适用修复（P0-P1） |
+| 2026-12 | `fd84bbdb` | feat: gyc obsidian 贯通命令 + PPT 新增 LLM 战略差距与 Obsidian 页（商业价值→产品价值，41 页） |
+
+### 2.2 最近 15 条提交
+
+| 日期 | 提交 | 说明 |
+|---|---|---|
+| 2026-12-12 | `4a5e6a6e` | docs: 总结页主要特性补微信网关，PDF 同步 |
+| 2026-12-12 | `4212ba19` | docs: PPT 新增微信 clawbot 绑定特性页（42 页）+ 手册新增微信网关章节 + 特性页编号统一 |
+| 2026-12-12 | `fd84bbdb` | feat: gyc obsidian 贯通命令 + PPT 新增 LLM 战略差距与 Obsidian 页（商业价值→产品价值，41 页） |
+| 2026-12-12 | `072593e8` | docs: 第 9 轮复核修复记录（存量凭据保护 / PRAGMA key / 分窗校验 / msg 已读 / sqlcipher 探测） |
+| 2026-12-12 | `d8501765` | fix: 第 9 轮审查 5 项修复（存量凭据保护 / PRAGMA key 修正 / audit 分窗 / msg 已读 / sqlcipher 探测） |
+| 2026-12-12 | `8cba1a8f` | docs: 全仓审查修复后同步数据（2757 测试 / 339 文件 / 1800 TS 文件）+ 手册新增审计链与跨会话消息章节 |
+| 2026-12-12 | `01726f2b` | fix: 全仓审查 8 项修复（沙箱能力门禁 / 审计哈希链 / 库加密 fail-closed / 空闲超时 / 原子写 / 命令接线） |
+| 2026-12-12 | `d8c2be9c` | docs: 7 天审查复核数据同步（2748 测试 / 335 文件 / 1793 TS 文件 / 68 秒）+ 手册新增供应链校验与子代理预算章节 |
+| 2026-12-12 | `53325b4f` | refactor: 模型快照改 JSON 资源 + 沙箱平台分派收敛为映射表 |
+| 2026-12-12 | `78367fe7` | fix: 7 天审查 #9/#10 补齐（插件源摘要与提交固定 + 子代理预算测试） |
+| 2026-12-12 | `5a05be49` | docs: 手册新增仓库治理与等保模式章节；PPT/PDF 更新至 2740 测试 |
+| 2026-12-12 | `318bf3ac` | fix: 6 个月审查 6 项修复（等保模式强制 / 审计归档 / 消息裁剪接线 / 手册收敛 / 计划归档 / 双渲染边界） |
+| 2026-12-12 | `7ebbead8` | docs: 手册新增等保三级加固章节；PPT/PDF 更新至 2739 测试 |
+| 2026-12-12 | `fc49fa7e` | fix: 90 天审查 7 项修复（等保三级加固 + 失效 UI/死代码/审计持久化） |
+| 2026-12-12 | `21c2c209` | docs: 操作手册新增「资源与存储治理（第二轮审查）」章节 |
+
+> 完整历史：`git log --oneline`。阶段叙事见「三、阶段叙事」。
+<!-- AUTO:MILESTONES:END -->
+
+---
+
+## 三、阶段叙事（语义 · 手动维护）
+
+### 阶段 0 · 知识库初始化（2026-07-02 起）
+- 仓库起点为个人知识体系（老三论、电力物资、SAP 后勤等学习笔记，首个提交 `e1308452`），后转向自研编码智能体 `gyccode`。
+
+### 阶段 1 · 内核奠基（2026-08）
+- 品牌 `gyccode`、类型清零、安全修复；shell 安全引擎（14 类危险模式）、权限系统（4 模式 + 拒绝追踪）、Hook 系统（9 事件类型）。
+- 缓存保持 fork（父子共享 prompt cache）、提示词分片缓存（静态/半静态/动态三层）、自动记忆抽取 + 梦境压缩（dream）、自主循环（卡死检测）、microcompact 策略。
+- 多代理 swarm（teammate + coordinator）、MCP（IDE transport + OAuth 生命周期）、5 个内置技能、BriefTool、vim 键位、插件市场 stub。
+
+### 阶段 2 · 对标 Claude Code 起步（2026-08-14 ~ 08-23）
+- 首版 CC-BENCHMARK 五维对标 + 22 项提升措施；能力清单覆盖评估（A-G 逐项 + P0/P1/P2 追赶计划）。
+- 记忆相关性检索接入系统提示（hermes-bridge 关键词/标签粗筛 + 4KB 预算注入）。
+
+### 阶段 3 · 全面超越计划（2026-08-28 ~ 09）
+- 32 维度逐项行动 + 三段执行节奏（第一/二/三梯队）。
+- 第一梯队：F3 插件卸载 + F1 技能读写审计、B3 浏览器 PDF 导出 + D2 归因查询 + G3 消息回执。
+- 第二梯队：C2 macOS seatbelt 沙箱 + F4 市场包完整性校验 + H1 数据驻留白皮书。
+- G4 远程环境管理、H3 桌面版 MVP 方案与启动器骨架。
+
+### 阶段 4 · 追平与超越（2026-12-11 ~ 12-12）
+- Claude Code v2.1.88→v2.1.346 版本差距分析；15 项差距全部补齐（P1 auto 权限/动态工作流编排器/hook 调 MCP；P2 递归子代理/跨会话消息/plugin eval/MCP 技能/凭据 mask/桌面轮询/企业 SSO；P3 AOT 二进制/跨项目历史/中途切目录/safe-mode/zip-git 安装）。
+- 34/34 维度全部达标或超越（gyccode 7.3 vs 标杆 7.2）。
+
+### 阶段 5 · 安全与合规加固（2026-12-12）
+- 9 轮代码审查（近 7 天/30 天/90 天/6 个月/全仓/第 9 轮复核），修复 webhook RCE、沙箱能力门禁、审计哈希链、库加密 fail-closed、等保三级（TOTP/审计留存/空闲超时/存储加密）等。
+- 经验沉淀：判死代码须同时检索相对路径/别名（`@/`、`@core/`、`@gyccode/`）与包 exports；给数据模型加时间戳字段须处理存量记录缺失语义。
+
+### 阶段 6 · 产品化与贯通（2026-12-12）
+- PPT 对标新增战略级差距页「LLM 绑定（最大不足）」；产品特性新增 Obsidian 贯通（`gyc obsidian link/export`）。
+- 产品特性新增微信 clawbot 绑定（`gyc pair`/`gyc gateway`/`gyc send`，iLink 协议）；PPT 41→42 页，操作手册补「十三、Obsidian」「十四、微信 clawbot 网关」。
+- 确立「任务完成后四步收尾铁律」（dist → 提交推送 → 知识库 → 文档）。
+
+---
+
+## 四、关键决策与教训（语义 · 手动维护）
+
+### 4.1 架构决策
+- **模型无关 + 数据主权**：gyccode 无自有 LLM，以 48 工具零模型假设 / 1402 模型多路由 / learning 微调路线对冲「LLM 绑定」战略差距。
+- **Effect 4.0.0-beta.83 锁定**：`Option` 取值用 `getOrThrowWith/getOrElse/match`；`Effect.tryPromise` 的 catch 是 error 通道，降级用 `Effect.catch(() => Effect.succeed(fallback))`。
+- **命令注册双白名单**：新增 CLI 须同步 `cli/package.json` exports 与 `generate-command-registry.ts` 两处。
+- **bin/gyc 纯净**：CommonJS + Node 启动器，禁 TS 语法、禁 BOM（BOM 会让 shebang 失效）。
+
+### 4.2 工程铁律（谷总确立，已写入 AGENTS.md）
+- **四步收尾**（逐项不可省，顺序固定）：① `bun run build`（改 src 必须重建）→ ② 提交推送 + `git rev-parse HEAD origin/main` 核对哈希 → ③ 更新本地 `~/.gyc/memory/gyc-code/gyccode_memory.md` 与远程 `docs/` 对标/状态报告 → ④ 更新 PPT/PDF/操作手册（本地与远程字节一致）。
+- **标准验证顺序**：`bun run typecheck` → `bun run test`；对外发布再 `bun run build`。
+- **不编造**：源码结论一律带 `file:line`；无法核实写明「未核实」。
+
+### 4.3 踩坑教训
+- **dist 陷阱**：`bin/gyc` 只要 `dist/index.js` 存在就优先跑它，只改 `src/` 后直接 `gyc` 命中旧产物；要看源码用 `bun run dev`，要生效先 `bun run build`。
+- **PowerShell 中文**：含中文文件一律用 Edit/Write 工具改，禁用 `Get-Content`+`Set-Content` 批量改写（GBK 误解码吞行尾字节）。
+- **源码断言测试放宽正则**：须先核实锚点唯一性（如 `TerminalPanel.tsx` 的 `disconnect()` 有 3 处，裸 `/\.disconnect\(\)/` 被前者命中致断言恒真）。
+- **webapp 测试读源码**：`import.meta.url` 在 jsdom 下非 file 协议，用 `__dirname` + `resolve(__dirname, 文件名)`。
+- **环境性测试失败**：`src/tui/theme/syntax-style-owner.test.tsx` 依赖 `createTestRenderer` 字符帧捕获，无 TTY 环境渲染空白会失败（非代码回归）；全量测试须区分「环境性失败」与「真实回归」。
+
+### 4.4 待办与方向
+- 手册「十三、Obsidian」「十四、微信」两章目前直接改 docx 追加，`gen_manual_docx.py` 源脚本未含，重新生成会丢失——后续应补进 `scripts/manual/manual_content_4.py` 的 `closing()`。
+- 战略级「LLM 绑定」差距：模型无关架构 + learning 微调 + 与厂商共建（不计入 34 维技术评分）。
+- P2 marketplace（插件市场治理层）/ P3 IDE bridge / Vim 引擎 / 后台任务体系（详见 `docs/compose/` 与对标报告）。
