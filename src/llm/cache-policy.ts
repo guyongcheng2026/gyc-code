@@ -27,6 +27,35 @@ const AUTO: CachePolicyObject = {
 
 const NONE: CachePolicyObject = {}
 
+/** 缓存保留档位 → 断点 TTL 秒数（对齐 pi agent 的 promptCache tier 语义）。 */
+export const CACHE_RETENTION_TTL_SECONDS = { short: 300, long: 3600 } as const
+
+export type CacheRetention = keyof typeof CACHE_RETENTION_TTL_SECONDS | "none"
+
+/**
+ * 解析缓存保留档位：优先 request 显式声明，其次环境变量 GYCCODE_CACHE_RETENTION
+ * （与 pi agent 的 PI_CACHE_RETENTION 同构——env 优先于用户意图的档位表达，
+ * 因为 provider 侧对「保留多久」的认知来自环境而非单次请求）。
+ */
+export const resolveCacheRetention = (
+  explicit?: CacheRetention | string,
+  env: Record<string, string | undefined> = typeof process === "undefined" ? {} : process.env,
+): CacheRetention | undefined => {
+  const raw = (explicit ?? env.GYCCODE_CACHE_RETENTION ?? "").trim().toLowerCase()
+  if (raw === "none" || raw === "short" || raw === "long") return raw
+  return undefined
+}
+
+/** 档位 → ttlSeconds；none 表示关闭自动断点。 */
+export const retentionToPolicy = (
+  retention: CacheRetention | undefined,
+  base: CachePolicyObject,
+): CachePolicyObject => {
+  if (retention === undefined) return base
+  if (retention === "none") return NONE
+  return { ...base, ttlSeconds: CACHE_RETENTION_TTL_SECONDS[retention] }
+}
+
 // Resolution rules:
 //   - undefined   → "auto" — caching is on by default. The math favors it:
 //                   Anthropic 5m-cache write is 1.25x base, read is 0.1x,
@@ -102,7 +131,10 @@ const markMessages = (
 
 export const applyCachePolicy = (request: LLMRequest): LLMRequest => {
   if (!RESPECTS_INLINE_HINTS.has(request.model.route.id)) return request
-  const policy = resolve(request.cache)
+  // 保留档位优先于 policy 默认：object form 可显式声明，否则读 GYCCODE_CACHE_RETENTION。
+  const explicitRetention =
+    typeof request.cache === "object" && request.cache !== null ? request.cache.retention : undefined
+  const policy = retentionToPolicy(resolveCacheRetention(explicitRetention), resolve(request.cache))
   if (!policy.tools && !policy.system && !policy.messages) return request
 
   const hint = makeHint(policy.ttlSeconds)

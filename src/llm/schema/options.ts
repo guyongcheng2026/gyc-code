@@ -272,6 +272,11 @@ export const CachePolicyObject = Schema.Struct({
     ]),
   ),
   ttlSeconds: Schema.optional(Schema.Number),
+  // 缓存保留档位（对齐 pi agent 的 PI_CACHE_RETENTION）：
+  //   none  → 不自动放置断点（等价 policy "none"）
+  //   short → 默认 5 分钟档
+  //   long  → 1 小时档（Anthropic ephemeral ttl:"1h"）
+  retention: Schema.optional(Schema.Literals(["none", "short", "long"])),
 })
 export type CachePolicyObject = Schema.Schema.Type<typeof CachePolicyObject>
 

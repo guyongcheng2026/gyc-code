@@ -25,6 +25,21 @@ export interface BoundInput {
 export interface BoundResult {
   readonly output: ToolOutput
   readonly outputPaths: ReadonlyArray<string>
+  /** 截断元数据（仅在发生截断时给出）：让调用方/模型能区分「被截了」与「本来就这么短」。 */
+  readonly truncation?: TruncationInfo
+}
+
+/** 截断的结构化描述（对齐 pi 的 truncatedBy / lastLinePartial / firstLineExceedsLimit 语义）。 */
+export interface TruncationInfo {
+  /** 触发截断的原因：行数超限 / 字节超限 / 两者都超 */
+  readonly truncatedBy: "lines" | "bytes" | "lines+bytes"
+  /** 原始行数 / 字节数 */
+  readonly originalLines: number
+  readonly originalBytes: number
+  /** 首行本身就超过字节上限（此时只能保尾部） */
+  readonly firstLineExceedsLimit: boolean
+  /** 末行被字节上限切开（尾部不完整） */
+  readonly lastLinePartial: boolean
 }
 
 export class StorageError extends Schema.TaggedErrorClass<StorageError>()("ToolOutputStore.StorageError", {
@@ -109,6 +124,31 @@ const lineCount = (text: string) => {
   return count
 }
 
+/**
+ * 计算截断的结构化元数据。
+ * 「首行超限」：首行单独就装不下字节上限 → 头部只能是空的。
+ * 「末行不完整」：渲染结果的末行在原文中不是完整的一行（被字节上限切开）。
+ */
+export const describeTruncation = (
+  original: string,
+  rendered: string,
+  maxLines: number,
+  maxBytes: number,
+): TruncationInfo => {
+  const originalLines = lineCount(original)
+  const originalBytes = Buffer.byteLength(original, "utf-8")
+  const byLines = originalLines > maxLines
+  const byBytes = originalBytes > maxBytes
+  const truncatedBy = byLines && byBytes ? "lines+bytes" : byLines ? "lines" : "bytes"
+  const firstLine = original.split("\n")[0] ?? ""
+  const firstLineExceedsLimit = Buffer.byteLength(firstLine, "utf-8") > maxBytes
+  const originalLast = original.split("\n").at(-1) ?? ""
+  const renderedLast = rendered.split("\n").at(-1) ?? ""
+  const lastLinePartial =
+    renderedLast.length > 0 && originalLast !== renderedLast && !rendered.endsWith("\n")
+  return { truncatedBy, originalLines, originalBytes, firstLineExceedsLimit, lastLinePartial }
+}
+
 const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
@@ -157,6 +197,7 @@ const layer = Layer.effect(
 
       const outputPath = yield* write(contextual)
       const marker = `... output truncated; full content saved to ${outputPath} ...`
+      const rendered = boundedPreview(contextual, marker, outputLimits.maxLines, outputLimits.maxBytes)
 
       return {
         output: {
@@ -164,12 +205,13 @@ const layer = Layer.effect(
           content: [
             {
               type: "text" as const,
-              text: boundedPreview(contextual, marker, outputLimits.maxLines, outputLimits.maxBytes),
+              text: rendered,
             },
             ...media,
           ],
         },
         outputPaths: [outputPath],
+        truncation: describeTruncation(contextual, rendered, outputLimits.maxLines, outputLimits.maxBytes),
       }
     })
 

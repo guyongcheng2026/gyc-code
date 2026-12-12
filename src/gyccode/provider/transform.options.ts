@@ -10,6 +10,15 @@ const GEMINI_MODELS_WITH_SAMPLING_DEFAULTS = [
   /gemini-3[.-]5-flash(?!-lite)(?:[.-]|$)/,
 ]
 
+/**
+ * OpenAI prompt_cache_key 长度上限（服务端硬限 64 字符）。超长会被服务端忽略，
+ * 导致缓存条目路由不到、命中率静默归零——与 pi 的 openai-prompt-cache.js 同口径。
+ */
+export const PROMPT_CACHE_KEY_MAX_LENGTH = 64
+
+export const clampCacheKey = (key: string): string =>
+  key.length <= PROMPT_CACHE_KEY_MAX_LENGTH ? key : key.slice(0, PROMPT_CACHE_KEY_MAX_LENGTH)
+
 export function temperature(model: Provider.Model) {
   const id = model.api.id.toLowerCase()
   if (id.includes("north-mini-code")) return 1.0
@@ -150,7 +159,7 @@ export function options(input: {
       input.model.api.npm === "@ai-sdk/openai-compatible" ||
       input.providerOptions?.setCacheKey === true
     ) {
-      result["promptCacheKey"] = input.sessionID
+      result["promptCacheKey"] = clampCacheKey(input.sessionID)
     }
   }
 
@@ -197,7 +206,7 @@ export function options(input: {
     }
 
     if (input.model.providerID.startsWith("gyccode") && input.providerOptions?.setCacheKey !== false) {
-      result["promptCacheKey"] = input.sessionID
+      result["promptCacheKey"] = clampCacheKey(input.sessionID)
       result["include"] = INCLUDE_ENCRYPTED_REASONING
       result["reasoningSummary"] = "auto"
     }
