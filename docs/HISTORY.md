@@ -11,10 +11,10 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 1224 |
+| 总提交数 | 1226 |
 | 首个提交日期 | 2026-07-02 |
 | 最近提交日期 | 2026-12-12 |
-| 当前 HEAD | `6aa4e327` |
+| 当前 HEAD | `36419cd3` |
 
 > 采集时间：2026-12-12。
 <!-- AUTO:HISTORY_STATS:END -->
@@ -36,6 +36,8 @@
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
+| 2026-12-12 | `36419cd3` | fix: 修复 REVIEW-2026-12-12 五项 - 依赖 CVE(cross-spawn 7.1.2)+drizzle-orm 恢复铁律锁定版(修复258类型错误)+乱码注释+opentui 补丁锚点适配0.9.17+junk检查增强 |
+| 2026-12-12 | `100217d8` | docs: 全仓代码审查报告 REVIEW-2026-12-12（0高危+5项待办，清理34MB残留）+ ATLAS/HISTORY 同步 |
 | 2026-12-12 | `6aa4e327` | docs: HISTORY 数据区追平（记录知识库整理提交 8e26b87a） |
 | 2026-12-12 | `8e26b87a` | docs: 新增知识库单一事实源 ATLAS(代码全景)+HISTORY(建设历程) 与 gen-atlas.mjs 自动同步脚本 |
 | 2026-12-12 | `4a5e6a6e` | docs: 总结页主要特性补微信网关，PDF 同步 |
@@ -49,8 +51,6 @@
 | 2026-12-12 | `53325b4f` | refactor: 模型快照改 JSON 资源 + 沙箱平台分派收敛为映射表 |
 | 2026-12-12 | `78367fe7` | fix: 7 天审查 #9/#10 补齐（插件源摘要与提交固定 + 子代理预算测试） |
 | 2026-12-12 | `5a05be49` | docs: 手册新增仓库治理与等保模式章节；PPT/PDF 更新至 2740 测试 |
-| 2026-12-12 | `318bf3ac` | fix: 6 个月审查 6 项修复（等保模式强制 / 审计归档 / 消息裁剪接线 / 手册收敛 / 计划归档 / 双渲染边界） |
-| 2026-12-12 | `7ebbead8` | docs: 手册新增等保三级加固章节；PPT/PDF 更新至 2739 测试 |
 
 > 完整历史：`git log --oneline`。阶段叙事见「三、阶段叙事」。
 <!-- AUTO:MILESTONES:END -->
@@ -114,7 +114,8 @@
 - **PowerShell 中文**：含中文文件一律用 Edit/Write 工具改，禁用 `Get-Content`+`Set-Content` 批量改写（GBK 误解码吞行尾字节）。
 - **源码断言测试放宽正则**：须先核实锚点唯一性（如 `TerminalPanel.tsx` 的 `disconnect()` 有 3 处，裸 `/\.disconnect\(\)/` 被前者命中致断言恒真）。
 - **webapp 测试读源码**：`import.meta.url` 在 jsdom 下非 file 协议，用 `__dirname` + `resolve(__dirname, 文件名)`。
-- **环境性测试失败**：`src/tui/theme/syntax-style-owner.test.tsx` 依赖 `createTestRenderer` 字符帧捕获，无 TTY 环境渲染空白会失败（非代码回归）；全量测试须区分「环境性失败」与「真实回归」。
+- **环境性测试失败**：`src/tui/theme/syntax-style-owner.test.tsx` 曾因依赖 `createTestRenderer` 字符帧捕获，无 TTY 环境渲染空白而失败（非代码回归）；**2026-12-12 查明其根因实为 drizzle-orm 版本漂移**——恢复锁定版后该测试随全量 2747 pass 通过（2,757 例 0 失败）。因此无 TTY 环境测试失败须先排除「依赖版本漂移」再判「环境性」。
+- **依赖锁定漂移教训（2026-12-12）**：提交 `af417a08` 把铁律锁定的 `drizzle-orm 1.0.0-rc.2` 误降为 `^0.45.4`（源码引用的 `effect-core/node-sqlite/migrator.utils` 等 1.x 子路径全找不到），引发**全仓 258 个 typecheck 错误**且带了 3 处中文注释乱码，数月未被发现——因为验证流程未把 typecheck 纳入标准步骤。教训：① 铁律锁定版本（effect/drizzle）任何改动须显式说明并跑 `bun run typecheck`；② 标准验证顺序 typecheck → test 不可省；③ pre-commit 的类型门禁对 `git add` 后的工作区生效，但若提交时 resolved 版本被覆盖（`bun add`/`bun install` 重解析），须以 `bun.lock` 为准复核。
 
 ### 4.4 待办与方向
 - 手册「十三、Obsidian」「十四、微信」两章目前直接改 docx 追加，`gen_manual_docx.py` 源脚本未含，重新生成会丢失——后续应补进 `scripts/manual/manual_content_4.py` 的 `closing()`。
