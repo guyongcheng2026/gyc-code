@@ -17,10 +17,18 @@ export const MsgCommand = effectCmd({
       .positional("action", { describe: "agents / send / inbox", type: "string", demandOption: true })
       .positional("target", { describe: "目标会话或收件箱所属会话", type: "string" })
       .option("from", { describe: "发送方标识（默认 cli）", type: "string", default: "cli" })
-      .option("json", { describe: "以 JSON 输出", type: "boolean", default: false }),
+      .option("json", { describe: "以 JSON 输出", type: "boolean", default: false })
+      .option("keep-unread", { describe: "读取收件箱时不标记已读", type: "boolean", default: false }),
 
   handler: Effect.fn("Cli.msg")(function* (raw) {
-    const args = raw as { action?: string; target?: string; content?: unknown; from?: string; json?: boolean }
+    const args = raw as {
+      action?: string
+      target?: string
+      content?: unknown
+      from?: string
+      json?: boolean
+      keepUnread?: boolean
+    }
     const action = String(args.action ?? "").trim()
     const bus = createSessionBus(Global.Path.data)
 
@@ -57,6 +65,15 @@ export const MsgCommand = effectCmd({
         return
       }
       const messages = bus.inbox(agent)
+      // 读取即标记已读（--keep-unread 保留未读态），否则 readAt 永不落地、未读标记永真
+      const unreadIds = messages.filter((item) => item.readAt === undefined).map((item) => item.id)
+      if (unreadIds.length > 0 && args.keepUnread !== true) {
+        try {
+          bus.markRead(agent, unreadIds)
+        } catch {
+          // 标记失败不影响展示
+        }
+      }
       if (args.json) {
         process.stdout.write(JSON.stringify(messages) + EOL)
         return

@@ -250,7 +250,10 @@ const layer = Layer.effect(
     // 避免「配了密钥、库里仍是明文」的合规假象（宁可不可用，不可虚假合规）。
     const dbKey = process.env.GYCCODE_DB_KEY
     if (dbKey) {
-      yield* db.run(sql`PRAGMA key = ${dbKey}`).pipe(
+      // PRAGMA 不支持绑定参数（`PRAGMA key = ?` 非法），必须以字面量插值；
+      // 密钥中的单引号按 SQL 规则双写转义。
+      const escapedKey = dbKey.replace(/'/g, "''")
+      yield* db.run(sql.raw(`PRAGMA key = '${escapedKey}'`)).pipe(
         Effect.catchCause((cause) =>
           Effect.die(new Error(`数据库密钥应用失败：${cause instanceof Error ? cause.message : String(cause)}`)),
         ),

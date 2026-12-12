@@ -24,12 +24,17 @@ type AuditRow = {
   entryHash: string
 }
 
-const VERIFY_QUERY = sql`
+// 分窗校验：每批 BATCH 行，prev 哈希跨批延续——避免大审计表一次性载入内存
+const VERIFY_BATCH = 5000
+const verifyBatch = (afterTime: number, afterId: string) => sql`
   SELECT COALESCE(json_group_array(json_object(
     'id', id, 'scope', scope, 'message', message, 'level', level,
     'timeCreated', time_created, 'prevHash', prev_hash, 'entryHash', entry_hash
   )), '[]') AS payload
-  FROM (SELECT * FROM \`error_audit\` ORDER BY time_created ASC, id ASC)
+  FROM (SELECT * FROM \`error_audit\`
+        WHERE (time_created, id) > (${afterTime}, ${afterId})
+        ORDER BY time_created ASC, id ASC
+        LIMIT ${VERIFY_BATCH})
 `
 
 const archiveQuery = (cutoff: number, limit: number) => sql`
@@ -64,38 +69,50 @@ export const AuditCommand = effectCmd({
     const { db } = yield* Database.Service
 
     if (action === "verify") {
-      const row = (yield* db.get<{ payload: string }>(VERIFY_QUERY).pipe(Effect.orDie)) as
-        | { payload: string }
-        | undefined
-      const rows = parseJsonPayload<AuditRow>(row?.payload)
+      // 分窗循环：每批 VERIFY_BATCH 行，prev 哈希跨批延续，内存占用恒定
+      let cursorTime = 0
+      let cursorId = ""
       let prev = AUDIT_CHAIN_SEED
       let legacy = 0
       let verified = 0
-      for (let i = 0; i < rows.length; i += 1) {
-        const item = rows[i]!
-        // 链启用前写入的历史行（entry_hash 为空）不参与校验，仅计数：
-        // 否则升级后第一次校验会把全部旧记录误报为「被篡改」。
-        if (!item.entryHash) {
-          legacy += 1
-          continue
+      let position = 0
+      for (;;) {
+        const row = (yield* db
+          .get<{ payload: string }>(verifyBatch(cursorTime, cursorId))
+          .pipe(Effect.orDie)) as { payload: string } | undefined
+        const rows = parseJsonPayload<AuditRow>(row?.payload)
+        if (rows.length === 0) break
+        for (let i = 0; i < rows.length; i += 1) {
+          const item = rows[i]!
+          // 链启用前写入的历史行（entry_hash 为空）不参与校验，仅计数：
+          // 否则升级后第一次校验会把全部旧记录误报为「被篡改」。
+          if (!item.entryHash) {
+            legacy += 1
+            position += 1
+            continue
+          }
+          const expected = auditEntryHash({
+            prevHash: prev,
+            id: item.id,
+            scope: item.scope,
+            message: item.message,
+            level: item.level,
+            timeCreated: Number(item.timeCreated),
+          })
+          if (item.prevHash !== prev || item.entryHash !== expected) {
+            process.stderr.write(
+              `审计链断裂：第 ${position + 1} 条（id=${item.id}）与预期摘要不符，记录可能被篡改或被删除。` + EOL,
+            )
+            process.exitCode = 2
+            return
+          }
+          prev = item.entryHash
+          verified += 1
+          position += 1
+          cursorTime = Number(item.timeCreated)
+          cursorId = item.id
         }
-        const expected = auditEntryHash({
-          prevHash: prev,
-          id: item.id,
-          scope: item.scope,
-          message: item.message,
-          level: item.level,
-          timeCreated: Number(item.timeCreated),
-        })
-        if (item.prevHash !== prev || item.entryHash !== expected) {
-          process.stderr.write(
-            `审计链断裂：第 ${i + 1} 条（id=${item.id}）与预期摘要不符，记录可能被篡改或被删除。` + EOL,
-          )
-          process.exitCode = 2
-          return
-        }
-        prev = item.entryHash
-        verified += 1
+        if (rows.length < VERIFY_BATCH) break
       }
       process.stdout.write(
         `审计链完整：${verified} 条记录逐条校验通过` +

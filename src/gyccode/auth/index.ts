@@ -34,8 +34,11 @@ export function isOauthIdleExpired(
 ): boolean {
   const idle = oauth.idleTimeoutMs ?? 30 * 60 * 1000
   if (idle <= 0) return false
-  const last = oauth.lastActiveAt ?? 0
-  return now - last > idle
+  // 旧凭据没有 lastActiveAt（该字段为空闲超时新增）：视为「链启用前写入」，
+  // 首次读取时由 Auth.get 播种活跃时间，绝不能按 last=0 直接判过期——
+  // 否则升级后第一次调用就会把全部存量 OAuth 登录静默清除。
+  if (oauth.lastActiveAt === undefined) return false
+  return now - oauth.lastActiveAt > idle
 }
 
 export class Api extends Schema.Class<Api>("ApiAuth")({
