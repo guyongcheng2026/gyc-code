@@ -28,6 +28,7 @@ import {
   formatMemoriesForPrompt,
   searchMemories,
   getMemoryAgeMs,
+  isTrivialPrompt,
   MEMORY_INJECTION_BUDGET,
 } from "../memory/memory-bridge"
 import { formatUserModelForPrompt, readUserModelCached, USER_MODEL_INJECTION_BUDGET } from "../memory/user-model"
@@ -176,6 +177,9 @@ const layer = Layer.effect(
           memoryCache.delete(cacheKey) // expired entry; drop before recompute
         }
         if (!query.trim()) return
+        // 寒暄/确认/斜杠命令不检索：避免把陈旧记忆注入到一词回复，带偏本轮。
+        // （检索结果缓存已由下方 (sessionID, query) 键控的 LRU+TTL 承担，无需额外预取。）
+        if (isTrivialPrompt(query)) return
         const entries = yield* Effect.promise(() => searchMemories(query))
         if (entries.length > 0) {
           // Per-turn retrieval detail; DEBUG keeps the default log quiet.

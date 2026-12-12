@@ -365,6 +365,26 @@ export function memoryDecayFactor(ageMs: number, halfLifeDays = 30): number {
   return Math.pow(0.5, ageDays / halfLifeDays)
 }
 
+// 无语义信号的提示（寒暄/确认/斜杠命令）——跳过记忆检索，避免陈旧上下文带偏一词回复。
+// 与 hermes memory_provider.TRIVIAL_PROMPT_RE 对齐：锚定 + 仅允许尾部标点，
+// 因此 "k8s"/"yolo"/"note" 不命中，而 "hi!"/"thanks :)"/"done???" 命中。
+const TRIVIAL_PROMPT_RE = new RegExp(
+  "^(yes|no|ok|okay|sure|thanks|thank you|y|n|yep|nope|yeah|nah|" +
+    "hi|hey|hello|yo|sup|" +
+    "continue|go ahead|do it|proceed|got it|cool|nice|great|done|next|lgtm|k|" +
+    "继续|好的|好|嗯|收到|明白|知道了|可以|行|谢谢|多谢|没问题|辛苦了)" +
+    "[\\s!?.:;,\"'~\\u2018\\u2019\\u201c\\u201d\\u2014\\u2013\\u2026()\\[\\]{}<>*&^%$#@!+=`\\u00a0" +
+    "\\u3000-\\u303F\\uFF01-\\uFF65]*$",
+  "i",
+)
+
+/** 空输入、斜杠命令、以及纯寒暄/确认都视为「无检索价值」。 */
+export function isTrivialPrompt(text: string | undefined): boolean {
+  const stripped = (text ?? "").trim()
+  if (!stripped || stripped.startsWith("/")) return true
+  return TRIVIAL_PROMPT_RE.test(stripped)
+}
+
 /** Search memories by keyword relevance with time decay (recent memory ranks higher). */
 export async function searchMemories(query: string, limit = 20): Promise<MemoryEntry[]> {
   const trimmed = query.trim()
