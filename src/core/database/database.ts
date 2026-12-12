@@ -245,6 +245,29 @@ const layer = Layer.effect(
   Effect.gen(function* () {
     const db = yield* makeDatabase
 
+    // 等保 8.1.4.8：会话库加密。设置 GYCCODE_DB_KEY 时必须由 SQLCipher 真正生效；
+    // 若当前运行时不是 SQLCipher 构建，PRAGMA key 不报错但不加密——此时**拒绝启动**，
+    // 避免「配了密钥、库里仍是明文」的合规假象（宁可不可用，不可虚假合规）。
+    const dbKey = process.env.GYCCODE_DB_KEY
+    if (dbKey) {
+      yield* db.run(sql`PRAGMA key = ${dbKey}`).pipe(
+        Effect.catchCause((cause) =>
+          Effect.die(new Error(`数据库密钥应用失败：${cause instanceof Error ? cause.message : String(cause)}`)),
+        ),
+      )
+      const cipher = yield* db
+        .get<{ cipher_version: string | null }>(sql`PRAGMA cipher_version`)
+        .pipe(Effect.catchCause(() => Effect.succeed(undefined)))
+      if (!cipher?.cipher_version) {
+        return yield* Effect.die(
+          new Error(
+            "GYCCODE_DB_KEY 已设置但当前 SQLite 运行时未启用 SQLCipher，数据库无法加密。" +
+              "请改用带 SQLCipher 的构建，或移除该变量以明文运行（明文不满足等保三级存储保密性要求）。",
+          ),
+        )
+      }
+    }
+
     yield* db.run("PRAGMA journal_mode = WAL")
     yield* db.run("PRAGMA synchronous = NORMAL")
     yield* db.run("PRAGMA busy_timeout = 30000")

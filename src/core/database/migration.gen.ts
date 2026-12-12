@@ -50,5 +50,6 @@ export const migrations = (
     import("./migration/20261013000000_error_audit_add_level"),
     import("./migration/20261210000000_permission_rule_permission_column"),
     import("./migration/20261210000001_decision_trace"),
+    import("./migration/20261212000000_error_audit_hash_chain"),
   ])
 ).map((module) => module.default) satisfies DatabaseMigration.Migration[]

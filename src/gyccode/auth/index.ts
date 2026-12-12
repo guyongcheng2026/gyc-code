@@ -107,7 +107,23 @@ export const layer = Layer.effect(
     })
 
     const get = Effect.fn("Auth.get")(function* (providerID: string) {
-      return (yield* all())[providerID]
+      const info = (yield* all())[providerID]
+      // 等保 8.1.4.1 c：空闲超时自动退出——超时即视为未登录并清除凭据，
+      // 否则该控制项只是「定义了函数但永不生效」。
+      if (!info || info.type !== "oauth") return info
+      const now = Date.now()
+      if (isOauthIdleExpired(info, now)) {
+        yield* remove(providerID).pipe(Effect.catchCause(() => Effect.void))
+        yield* Effect.sync(() => logWarn("gyccode.auth", "Idle timeout, credentials cleared", { providerID }))
+        return undefined
+      }
+      // 刷新活跃时间：节流 60s，避免每次模型调用都重写 auth.json（含 DPAPI 加密开销）
+      if (!info.lastActiveAt || now - info.lastActiveAt > 60_000) {
+        yield* set(providerID, new Oauth({ ...info, lastActiveAt: now })).pipe(
+          Effect.catchCause(() => Effect.void),
+        )
+      }
+      return info
     })
 
     const set = Effect.fn("Auth.set")(function* (key: string, info: Info) {

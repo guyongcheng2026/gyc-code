@@ -10,6 +10,7 @@ const ConsoleCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/c
 const AcpCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/acp"), name: "AcpCommand" }
 const AgentCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/agent"), name: "AgentCommand" }
 const AttachCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/attach"), name: "AttachCommand" }
+const AuditCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/audit"), name: "AuditCommand" }
 const CdCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/cd"), name: "CdCommand" }
 const ClearCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/clear"), name: "ClearCommand" }
 const CliCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/cli"), name: "CliCommand" }
@@ -28,6 +29,7 @@ const LoginCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd
 const McpCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/mcp"), name: "McpCommand" }
 const MemoryCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/memory"), name: "MemoryCommand" }
 const ModelsCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/models"), name: "ModelsCommand" }
+const MsgCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/msg"), name: "MsgCommand" }
 const PairCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/pair"), name: "PairCommand" }
 const PlanCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/plan"), name: "PlanCommand" }
 const PluginCommandLoader: CommandLoader = { load: () => import("@gyccode/cli/cmd/plug"), name: "PluginCommand" }
@@ -56,6 +58,7 @@ export const COMMANDS: Record<string, CommandLoader> = {
   acp: AcpCommandLoader,
   agent: AgentCommandLoader,
   attach: AttachCommandLoader,
+  audit: AuditCommandLoader,
   cd: CdCommandLoader,
   clear: ClearCommandLoader,
   cli: CliCommandLoader,
@@ -74,6 +77,7 @@ export const COMMANDS: Record<string, CommandLoader> = {
   mcp: McpCommandLoader,
   memory: MemoryCommandLoader,
   models: ModelsCommandLoader,
+  msg: MsgCommandLoader,
   pair: PairCommandLoader,
   plan: PlanCommandLoader,
   plug: PluginCommandLoader,

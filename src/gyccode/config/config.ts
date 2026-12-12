@@ -589,6 +589,10 @@ const layer = Layer.effect(
           if (process.env.GYCCODE_SERVER_PASSWORD && process.env.GYCCODE_SERVER_TLS !== "1") {
             throw new Error("等保三级：口令模式必须启用 TLS（GYCCODE_SERVER_TLS=1）或由反向代理终结 TLS")
           }
+          // 8.1.4.8：会话库必须加密。未提供密钥直接拒绝启动，而不是静默明文。
+          if (!process.env.GYCCODE_DB_KEY) {
+            throw new Error("等保三级：会话数据库未加密，请设置 GYCCODE_DB_KEY（需 SQLCipher 构建）")
+          }
         }
 
         const directories = yield* ConfigPaths.directories(ctx.directory, ctx.worktree)

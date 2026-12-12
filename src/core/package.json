@@ -12,6 +12,8 @@
     "./effect/layer-node": "./effect/layer-node.ts",
     "./global": "./global.ts",
     "./installation/version": "./installation/version.ts",
+    "./observability/error-audit": "./observability/error-audit.ts",
+    "./observability/error-audit-table": "./observability/error-audit-table.ts",
     "./session/json-payload": "./session/json-payload.ts",
     "./session/runner": "./session/runner/index.ts",
     "./system-context": "./system-context/index.ts",

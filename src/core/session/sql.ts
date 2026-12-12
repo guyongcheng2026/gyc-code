@@ -258,6 +258,9 @@ export const ErrorAuditTable = sqliteTable(
     level: text().notNull().$default(() => "error"),
     fields: text({ mode: "json" }).$type<Record<string, unknown>>(),
     time_created: integer().notNull().$default(() => Date.now()),
+    // 等保 8.1.4.3 d：哈希链（上一条摘要 + 本条摘要），防未预期的删除/修改
+    prev_hash: text().notNull().$default(() => ""),
+    entry_hash: text().notNull().$default(() => ""),
   },
   (table) => [
     index("idx_error_audit_scope_time").on(table.scope, table.time_created),

@@ -2,7 +2,7 @@
 // 与 file-backup.rollback（只回最近一份）不同：本模块维护每文件在备份链上的
 // 当前位置（undo-state.json），支持连续 undo 逐级回退、redo 逐级前进。
 import { existsSync } from "node:fs"
-import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { Effect } from "effect"
 import * as FileBackup from "../tool/file-backup"
@@ -35,7 +35,11 @@ async function saveState(root: string, state: StateFile): Promise<void> {
   const entries = Object.entries(state)
     .filter(([file]) => existsSync(file))
     .slice(-2000)
-  await writeFile(statePath(root), JSON.stringify(Object.fromEntries(entries), null, 2), "utf8")
+  // 原子写：临时文件 + rename，避免并发/崩溃留下半截 JSON 导致历史指针全丢
+  const target = statePath(root)
+  const tmp = `${target}.${process.pid}.tmp`
+  await writeFile(tmp, JSON.stringify(Object.fromEntries(entries), null, 2), "utf8")
+  await rename(tmp, target)
 }
 
 /**

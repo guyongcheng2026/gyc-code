@@ -16,7 +16,9 @@ export const ERROR_AUDIT_TABLE_STATEMENT = `CREATE TABLE IF NOT EXISTS \`error_a
   \`message\` text NOT NULL,
   \`level\` text NOT NULL DEFAULT 'error',
   \`fields\` text,
-  \`time_created\` integer NOT NULL DEFAULT (strftime('%s', 'now') * 1000)
+  \`time_created\` integer NOT NULL DEFAULT (strftime('%s', 'now') * 1000),
+  \`prev_hash\` text NOT NULL DEFAULT '',
+  \`entry_hash\` text NOT NULL DEFAULT ''
 )`
 
 /**

@@ -42,8 +42,23 @@ const lines = [
   "",
 ]
 
-fs.writeFileSync(outFile, lines.join("\n"), "utf8")
+const content = lines.join("\n")
+const total = Object.values(result).reduce((sum, files) => sum + Object.values(files).join("").length, 0)
+
+// --check：只校验生成物是否与 .bundle 源一致，不写文件。
+// 生成物入库是为了让全新 clone 无需先跑生成即可 typecheck；
+// 一旦源改了却忘记重生成，二者会静默漂移——CI 用该模式拦截。
+if (process.argv.includes("--check")) {
+  const current = fs.existsSync(outFile) ? fs.readFileSync(outFile, "utf8") : ""
+  if (current !== content) {
+    console.error(`compose bundle 已漂移：请运行 node scripts/gen-compose-bundle.mjs 重新生成`)
+    process.exit(1)
+  }
+  console.log(`compose bundle 一致（skills: ${Object.keys(result).length}, bytes: ${total}）`)
+  process.exit(0)
+}
+
+fs.writeFileSync(outFile, content, "utf8")
 console.log(`Generated ${outFile}`)
 console.log(`  skills: ${Object.keys(result).length}`)
-const total = Object.values(result).reduce((sum, files) => sum + Object.values(files).join("").length, 0)
 console.log(`  bytes: ${total}`)

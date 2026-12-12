@@ -17,6 +17,7 @@ import { Shell } from "@gyccode/core/shell"
 import { ShellID } from "./shell/id"
 
 import * as Truncate from "./truncate"
+import { sandboxStatus } from "./shell/sandbox"
 import { Plugin } from "@/plugin"
 import { ChildProcess } from "effect/unstable/process"
 import { ChildProcessSpawner } from "effect/unstable/process/ChildProcessSpawner"
@@ -798,6 +799,15 @@ export const ShellTool = Tool.define(
 
       let failure: { error: unknown } | undefined
       const cfg = yield* config.get()
+      // 安全提示：开关为真但平台隔离不可用时，命令实际未隔离——明确告知用户，
+      // 而不是让 auto 模式误以为「已沙箱」而自动放行危险命令。
+      const sandboxInfo = sandboxStatus({ enabled: cfg.experimental?.sandbox === true })
+      if (sandboxInfo.enabled && !sandboxInfo.enforcing) {
+        yield* Effect.logWarning("shell.sandbox-unavailable", {
+          reason: sandboxInfo.reason ?? "unknown",
+          platform: process.platform,
+        })
+      }
       const code: number | null = yield* Effect.scoped(
         Effect.gen(function* () {
           yield* Effect.addFinalizer(closeSink)

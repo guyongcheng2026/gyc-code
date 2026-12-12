@@ -11,11 +11,34 @@
  * 3. 非法 fields（比如循环引用）不能让整个 logError 调用炸掉。
  */
 
-import { randomUUID } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import { Effect } from "effect"
+import { sql } from "drizzle-orm"
 import { Database } from "../database/database"
 import { ErrorAuditTable } from "../session/sql"
 import type { SessionSchema } from "../session/schema"
+
+/** 链首哨兵：第一条记录的 prev_hash。 */
+export const AUDIT_CHAIN_SEED = ""
+
+/**
+ * 等保 8.1.4.3 d：计算单条审计记录的链式摘要。
+ * 摘要覆盖「上一条摘要 + 本条全部可判定字段」，任何历史行被改写都会使后续链断裂。
+ */
+export function auditEntryHash(input: {
+  prevHash: string
+  id: string
+  scope: string
+  message: string
+  level: string
+  timeCreated: number
+}): string {
+  return createHash("sha256")
+    .update(
+      [input.prevHash, input.id, input.scope, input.message, input.level, String(input.timeCreated)].join("\u0000"),
+    )
+    .digest("hex")
+}
 
 // 同一 scope+level+message 在窗口期内只落库一次，避免连续报错（如
 //  provider 60s 头超时重试）把 error_audit 表写满。窗口期过后条目自动过期。
@@ -77,17 +100,38 @@ function encodeFields(fields: Record<string, unknown> | undefined): Record<strin
 export const writeErrorAudit = (record: ErrorAuditRecord) =>
   Effect.gen(function* () {
     const { db } = yield* Database.Service
+    // 这张表没有专用 ID 前缀（按 scope/时间查询，不需要有序 ID），
+    // 用 UUID 避免为了一个主键去动 id.ts 的前缀表。
+    const id = randomUUID()
+    const level = record.level ?? "error"
+    const timeCreated = Date.now()
+    // 哈希链：取上一条摘要作为本条 prev_hash（取不到则用链首哨兵）
+    const last = (yield* db
+      .get<{ hash: string }>(
+        sql`SELECT \`entry_hash\` AS hash FROM \`error_audit\` ORDER BY \`time_created\` DESC, \`id\` DESC LIMIT 1`,
+      )
+      .pipe(Effect.catchCause(() => Effect.succeed(undefined)))) as { hash?: string } | undefined
+    const prevHash = last?.hash ?? AUDIT_CHAIN_SEED
+    const entryHash = auditEntryHash({
+      prevHash,
+      id,
+      scope: record.scope,
+      message: record.message,
+      level,
+      timeCreated,
+    })
     yield* db
       .insert(ErrorAuditTable)
       .values({
-        // 这张表没有专用 ID 前缀（按 scope/时间查询，不需要有序 ID），
-        // 用 UUID 避免为了一个主键去动 id.ts 的前缀表。
-        id: randomUUID(),
+        id,
         session_id: record.sessionID ?? null,
         scope: record.scope,
         message: record.message,
-        level: record.level ?? "error",
+        level,
         fields: encodeFields(record.fields) ?? null,
+        time_created: timeCreated,
+        prev_hash: prevHash,
+        entry_hash: entryHash,
       })
       .run()
   }).pipe(

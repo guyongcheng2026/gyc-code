@@ -8,6 +8,7 @@ import * as RefModule from "effect/Ref"
 import os from "os"
 import { PermissionV1 } from "@gyccode/core/v1/permission"
 import { scanPatterns } from "../security/prompt-injection"
+import { sandboxStatus } from "../tool/shell/sandbox"
 import { SessionID } from "@gyccode/schema/session-id"
 import { EventV2Bridge } from "@/event-v2-bridge"
 import { containsPath } from "@/project/instance-context"
@@ -205,7 +206,10 @@ export const layer = Layer.effect(
       const level = writeDangerLevel(request.permission)
       // auto 模式的沙箱语义依赖真实沙箱开关（win32 Job Object / linux bwrap / macOS seatbelt）；
       // config 为可选服务，缺失时按「未沙箱」处理（保守：dangerous 仍需询问）。
-      const sandboxed = config ? (yield* config.get()).experimental?.sandbox === true : false
+      // 只信任「真实生效」的隔离：开关为真但平台隔离不可用时按未沙箱处理（仍询问），
+      // 避免 auto 模式在无隔离前提下自动放行 dangerous。
+      const sandboxFlag = config ? (yield* config.get()).experimental?.sandbox === true : false
+      const sandboxed = sandboxStatus({ enabled: sandboxFlag }).enforcing
       let modeAction: PermissionAction | undefined =
         level === undefined ? undefined : resolveAction(level, mode, { sandboxed })
       // C1：优先匹配持久化的细粒度规则（按工具+路径），优先级高于模式裁决。
