@@ -1032,6 +1032,9 @@ export const {
         },
       },
       bootstrap,
+      // 键盘输入抢占：立即排空待刷的流式增量，不等 30ms 攒批窗口
+      // （对齐 pi-tui 的 requestImmediateRender：取消节流定时器直接渲染）。
+      flushPendingDeltas: () => deltaFlush.flushNow(),
     }
     return result
   },

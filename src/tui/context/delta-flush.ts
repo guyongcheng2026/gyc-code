@@ -15,23 +15,35 @@ export function nextFlushDelayMs(lastFlushAt: number, now: number, intervalMs = 
 
 export type DeltaFlushController = {
   schedule(): void
+  /**
+   * 立即刷新：取消待执行的攒批窗口并马上落盘。
+   * 键盘输入等延迟敏感场景走这条路径（对齐 pi-tui 的 requestImmediateRender：
+   * 取消节流定时器直接渲染，不排队等下一帧）。
+   */
+  flushNow(): void
   dispose(): void
 }
 
 export function createDeltaFlushController(flush: () => void, intervalMs = DELTA_FLUSH_MS): DeltaFlushController {
   let timer: ReturnType<typeof setTimeout> | undefined
   let lastFlushAt = 0
+  const run = () => {
+    timer = undefined
+    lastFlushAt = performance.now()
+    flush()
+  }
   return {
     schedule() {
       if (timer !== undefined) return
-      timer = setTimeout(
-        () => {
-          timer = undefined
-          lastFlushAt = performance.now()
-          flush()
-        },
-        nextFlushDelayMs(lastFlushAt, performance.now(), intervalMs),
-      )
+      timer = setTimeout(run, nextFlushDelayMs(lastFlushAt, performance.now(), intervalMs))
+    },
+    flushNow() {
+      if (timer !== undefined) {
+        clearTimeout(timer)
+        timer = undefined
+      }
+      lastFlushAt = performance.now()
+      flush()
     },
     dispose() {
       if (timer === undefined) return

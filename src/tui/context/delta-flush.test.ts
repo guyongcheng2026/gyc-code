@@ -174,3 +174,37 @@ describe("到达序水位线（消息完成后到达的残留 delta）", () => {
     expect(drop.map((d) => d.text)).toEqual(["C"])
   })
 })
+
+describe("createDeltaFlushController.flushNow（键盘抢占）", () => {
+  test("立即排空待刷增量，不等攒批窗口", async () => {
+    let flushes = 0
+    const controller = createDeltaFlushController(() => flushes++, 1000)
+    controller.schedule()
+    controller.flushNow()
+    expect(flushes).toBe(1)
+    // 原先排定的定时器已被取消，不会二次 flush
+    await Bun.sleep(30)
+    expect(flushes).toBe(1)
+    controller.dispose()
+  })
+
+  test("无待刷增量时调用也安全（幂等）", () => {
+    let flushes = 0
+    const controller = createDeltaFlushController(() => flushes++, 5)
+    controller.flushNow()
+    controller.flushNow()
+    expect(flushes).toBe(2)
+    controller.dispose()
+  })
+
+  test("flushNow 后再 schedule 仍能正常攒批", async () => {
+    let flushes = 0
+    const controller = createDeltaFlushController(() => flushes++, 5)
+    controller.flushNow()
+    expect(flushes).toBe(1)
+    controller.schedule()
+    await Bun.sleep(20)
+    expect(flushes).toBe(2)
+    controller.dispose()
+  })
+})

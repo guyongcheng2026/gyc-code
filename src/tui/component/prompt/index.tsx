@@ -1466,6 +1466,9 @@ title: "打开编辑器",
               }}
               onCursorChange={() => setCursorVersion((value) => value + 1)}
               onKeyDown={(e: { preventDefault(): void }) => {
+                // 键盘输入抢占渲染：立即排空待刷的流式增量，
+                // 避免输入延迟被 30ms 攒批窗口吃掉（对齐 pi-tui 的 requestImmediateRender）。
+                sync.flushPendingDeltas()
                 if (props.disabled) {
                   e.preventDefault()
                   return
