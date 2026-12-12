@@ -1,7 +1,7 @@
 // P2-2 跨会话消息（对标 Claude Code ListAgents / SendMessage）：
 // 基于 <root>/session-bus/<agent>.jsonl 的轻量消息总线——跨进程、跨会话可用，
 // 不依赖常驻服务；每个会话一个 append-only 收件箱文件。
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, appendFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, appendFileSync } from "node:fs"
 import path from "node:path"
 
 export type SessionMessage = {
@@ -44,6 +44,34 @@ export function createSessionBus(root: string) {
     writeFileSync(inboxFile(agent), messages.map((m) => JSON.stringify(m)).join("\n") + "\n", "utf8")
   }
 
+  // 审查修复：跨进程文件锁（O_EXCL 锁文件 + 短自旋），
+  // 让 send 的 append 与 markRead 的读改写互斥，避免重写窗口丢消息。
+  const sleep = (ms: number) => {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+  }
+  const withLock = <T>(agent: string, fn: () => T): T => {
+    const lock = `${inboxFile(agent)}.lock`
+    let acquired = false
+    for (let attempt = 0; attempt < 50 && !acquired; attempt += 1) {
+      try {
+        writeFileSync(lock, String(process.pid), { flag: "wx" })
+        acquired = true
+      } catch {
+        sleep(10)
+      }
+    }
+    if (!acquired) throw new Error(`收件箱 ${agent} 正忙（锁超时）`)
+    try {
+      return fn()
+    } finally {
+      try {
+        rmSync(lock, { force: true })
+      } catch {
+        // 锁文件已被清理
+      }
+    }
+  }
+
   return {
     /** 列出总线中存在的会话（有收件箱或发过消息者）。 */
     listAgents(): string[] {
@@ -66,7 +94,9 @@ export function createSessionBus(root: string) {
         createdAt: Date.now(),
       }
       mkdirSync(dir, { recursive: true })
-      appendFileSync(inboxFile(input.to), JSON.stringify(message) + "\n", "utf8")
+      withLock(input.to, () => {
+        appendFileSync(inboxFile(input.to), JSON.stringify(message) + "\n", "utf8")
+      })
       return message
     },
 
@@ -80,18 +110,21 @@ export function createSessionBus(root: string) {
     /** 标记已读，返回标记条数。 */
     markRead(agent: string, ids: readonly string[]): number {
       assertId(agent, "agent")
-      const all = readAll(agent)
-      const wanted = new Set(ids)
-      let count = 0
-      const now = Date.now()
-      for (const message of all) {
-        if (message.readAt === undefined && wanted.has(message.id)) {
-          message.readAt = now
-          count += 1
+      // 读改写全程持锁：避免重写期间其他进程 append 的消息被覆盖丢失
+      return withLock(agent, () => {
+        const all = readAll(agent)
+        const wanted = new Set(ids)
+        let count = 0
+        const now = Date.now()
+        for (const message of all) {
+          if (message.readAt === undefined && wanted.has(message.id)) {
+            message.readAt = now
+            count += 1
+          }
         }
-      }
-      if (count > 0) writeAll(agent, all)
-      return count
+        if (count > 0) writeAll(agent, all)
+        return count
+      })
     },
   }
 }

@@ -15,6 +15,9 @@ import { EffectBridge } from "@/effect/bridge"
 import { RuntimeFlags } from "@/effect/runtime-flags"
 import { Database } from "@gyccode/core/database/database"
 
+// 审查修复：同会话子代理总数计数（进程内），防止 5 层递归分支指数放大成本
+const subagentCounts = new Map<string, number>()
+
 export interface TaskPromptOps {
   cancel(sessionID: SessionID): Effect.Effect<void>
   resolvePromptParts(template: string): Effect.Effect<SessionPrompt.PromptInput["parts"]>
@@ -118,6 +121,15 @@ export const TaskTool = Tool.define(
           ),
         )
       }
+
+      // 审查修复：同会话子代理总数预算（默认 32，可用 GYC_SUBAGENT_BUDGET 覆盖），
+      // 与层数限制共同防止指数级放大
+      const budget = Math.max(1, Number(process.env.GYC_SUBAGENT_BUDGET ?? 32) || 32)
+      const used = subagentCounts.get(ctx.sessionID) ?? 0
+      if (used >= budget) {
+        return yield* Effect.fail(new Error(`子代理预算已用尽（${used}/${budget}），请合并任务后重试`))
+      }
+      subagentCounts.set(ctx.sessionID, used + 1)
 
       // fork 语义：省略 subagent_type 时 fork 当前 agent（继承当前 agent 的工具与
       // 权限），而非要求模型显式指定一个不同的 agent 类型。

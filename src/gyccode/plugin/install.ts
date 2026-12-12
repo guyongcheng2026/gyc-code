@@ -582,5 +582,36 @@ export async function installFromSource(input: {
   if ((proc.exitCode ?? 1) !== 0) {
     return { ok: false, error: proc.stderr.toString().slice(0, 400) }
   }
+
+  // 审查修复：解压/克隆后校验所有条目仍在目标目录内（zip-slip 防护）并限制总体积
+  const MAX_SOURCE_BYTES = 200 * 1024 * 1024
+  const rootDir = path.resolve(dir)
+  const checkTree = async (current: string): Promise<{ ok: boolean; bytes: number; overflow: boolean }> => {
+    let bytes = 0
+    const entries = await fs.readdir(current, { withFileTypes: true }).catch(() => [])
+    for (const entry of entries) {
+      const child = path.join(current, entry.name)
+      if (!path.resolve(child).startsWith(rootDir + path.sep)) {
+        return { ok: false, bytes, overflow: false }
+      }
+      if (entry.isDirectory()) {
+        const sub = await checkTree(child)
+        if (!sub.ok || sub.overflow) return sub
+        bytes += sub.bytes
+      } else if (entry.isFile()) {
+        bytes += (await fs.stat(child).catch(() => ({ size: 0 }))).size
+      }
+      if (bytes > MAX_SOURCE_BYTES) return { ok: true, bytes, overflow: true }
+    }
+    return { ok: true, bytes, overflow: false }
+  }
+  const verdict = await checkTree(rootDir)
+  if (!verdict.ok || verdict.overflow) {
+    await fs.rm(dir, { recursive: true, force: true })
+    return {
+      ok: false,
+      error: verdict.overflow ? "插件包体积超过 200MB 上限，已拒绝安装" : "压缩包含越界路径（zip-slip），已拒绝安装",
+    }
+  }
   return { ok: true, dir }
 }

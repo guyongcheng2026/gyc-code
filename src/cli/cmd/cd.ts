@@ -25,6 +25,13 @@ export const CdCommand = effectCmd({
       process.exitCode = 1
       return
     }
+    // 审查修复：服务化进程（gyc serve）内多会话共享同一进程，
+    // 进程级 chdir 会污染其他会话的相对路径解析，必须拒绝。
+    if (process.env.GYCCODE_SERVE === "1" || process.env.GYCCODE_SERVER_PASSWORD) {
+      process.stderr.write("服务化模式下多会话共享进程，不支持进程级 cd；请使用会话工作区参数。" + EOL)
+      process.exitCode = 1
+      return
+    }
     process.chdir(target)
     process.stdout.write(`已切换到 ${target}` + EOL)
   }),

@@ -158,6 +158,8 @@ const layer = Layer.effect(
       }),
 
       memory: Effect.fn("SystemPrompt.memory")(function* (query: string, sessionID: string) {
+        // 审查修复：safe-mode 不注入记忆，确保最小化复现不受历史内容影响
+        if (process.env.GYC_SAFE_MODE === "1") return undefined
         // 缓存值由本次 query 检索而来，键必须带上 query：只按 sessionID 缓存时，
         // TTL 窗口内换话题会继续注入上一轮问题检索到的记忆片段。
         // （prompt 层会话级冻结后本函数每会话通常仅首轮调用；键带 query 保留用于
@@ -192,6 +194,8 @@ const layer = Layer.effect(
       }),
 
       userModel: Effect.fn("SystemPrompt.userModel")(function* () {
+        // 审查修复：safe-mode 不注入画像，避免排障时被自定义内容污染
+        if (process.env.GYC_SAFE_MODE === "1") return undefined
         const entries = yield* Effect.promise(() => readUserModelCached())
         return formatUserModelForPrompt(entries, USER_MODEL_INJECTION_BUDGET)
       }),

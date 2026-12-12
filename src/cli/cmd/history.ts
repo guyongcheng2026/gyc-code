@@ -31,7 +31,9 @@ export const HistoryCommand = effectCmd({
     }
     const limit = Math.max(1, Math.min(200, Math.floor(Number(args.limit ?? 20))))
     const { db } = yield* Database.Service
-    const like = `%${query}%`
+    // 审查修复：转义 LIKE 元字符，避免用户输入中的 % / _ 退化为通配符
+    const escaped = query.replace(/[\\%_]/g, (ch) => `\\${ch}`)
+    const like = `%${escaped}%`
     const row = (yield* db
       .get<{ payload: string }>(sql`
         SELECT COALESCE(json_group_array(json_object(

@@ -1058,6 +1058,17 @@ export const ShellTool = Tool.define(
                       "当前环境没有可用的 TTY（TUI 内或管道模式），交互式命令无法接管终端，已取消执行。请去掉 interactive 参数改用非交互方式（如 vim -c '...' / top -b -n1）。",
                   }
                 }
+                // 审查修复：交互模式无法继承三平台沙箱（需 TTY 直通），
+                // 沙箱启用时拒绝交互执行——避免「声称被沙箱保护、实际裸跑」的语义欺骗。
+                const interactiveCfg = yield* config.get()
+                if (interactiveCfg.experimental?.sandbox === true) {
+                  return {
+                    title: params.command,
+                    metadata: { output: "", exit: null, truncated: false },
+                    output:
+                      "沙箱已启用（experimental.sandbox），交互式命令无法在沙箱内继承 TTY，已取消执行。请关闭沙箱或改用非交互方式。",
+                  }
+                }
                 const outcome = yield* Effect.promise(() =>
                   runInteractive({ shell, command: params.command, cwd, env, timeout }),
                 )

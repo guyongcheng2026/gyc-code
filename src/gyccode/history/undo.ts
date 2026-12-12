@@ -75,10 +75,14 @@ export async function undoFile(
   const entries = await listEntries(file, root)
   if (entries.length === 0) return { ok: false, message: "该文件没有备份记录，无法撤销" }
   const state = await loadState(root)
-  const current = state[file] ?? entries.length
+  // 审查修复：备份可能被 prune，先把旧指针钳到 [0, entries.length]，避免越界读取 undefined
+  const stored = state[file] ?? entries.length
+  const current = Math.min(Math.max(stored, 0), entries.length)
   const target = nextIndex(current, entries.length, steps, "undo")
   if (target === null) return { ok: false, message: "已到最早的备份，无法继续撤销", index: current, total: entries.length }
-  const applied = await applyEntry(file, entries[target]!)
+  const entry = entries[target]
+  if (!entry) return { ok: false, message: "备份已被清理，无法恢复到该位置", index: target, total: entries.length }
+  const applied = await applyEntry(file, entry)
   if (!applied) return { ok: false, message: "恢复备份失败（文件可能被占用）" }
   state[file] = target
   await saveState(root, state)

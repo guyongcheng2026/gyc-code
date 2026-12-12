@@ -232,6 +232,11 @@ const discoverSkills = Effect.fnUntraced(function* (
   directory: string,
   worktree: string,
 ) {
+  // 审查修复：safe-mode 禁用全部自定义技能（项目/插件/外部/学习），只保留内置，
+  // 与 config 层清空 plugin/hooks/command 的语义保持一致。
+  if (process.env.GYC_SAFE_MODE === "1") {
+    return { matches: [], dirs: [], hidden: [] } satisfies DiscoveryState
+  }
   const state: ScanState = { matches: new Set(), dirs: new Set(), hidden: new Set() }
 
   const externalDirs: string[] = []

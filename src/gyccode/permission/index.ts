@@ -203,8 +203,11 @@ export const layer = Layer.effect(
       // 让它沿用既有询问链路。
       const mode = yield* RefModule.get(state.mode)
       const level = writeDangerLevel(request.permission)
+      // auto 模式的沙箱语义依赖真实沙箱开关（win32 Job Object / linux bwrap / macOS seatbelt）；
+      // config 为可选服务，缺失时按「未沙箱」处理（保守：dangerous 仍需询问）。
+      const sandboxed = config ? (yield* config.get()).experimental?.sandbox === true : false
       let modeAction: PermissionAction | undefined =
-        level === undefined ? undefined : resolveAction(level, mode)
+        level === undefined ? undefined : resolveAction(level, mode, { sandboxed })
       // C1：优先匹配持久化的细粒度规则（按工具+路径），优先级高于模式裁决。
       for (const pattern of request.patterns) {
         const rule = evaluate(request.permission, pattern, approved)

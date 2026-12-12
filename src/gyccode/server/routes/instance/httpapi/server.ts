@@ -209,19 +209,35 @@ const uiRoute = HttpRouter.use((router) =>
   }),
 ).pipe(Layer.provide(authOnlyRouterLayer))
 
-// B7 远程触发：HTTP Webhook 端点，接收命令并执行，返回结构化结果。
+// B7 远程触发：HTTP Webhook 端点。安全约束（审查修复）：
+// 1) 只接受预注册的具名任务，绝不执行请求方提供的任意命令；
+// 2) 任务命令以 argv 数组固定声明，不经过 shell，杜绝注入；
+// 3) 与 doc/ui 路由一致，挂 authOnlyRouterLayer 做鉴权。
+const WEBHOOK_TASKS: ReadonlyMap<string, readonly string[]> = new Map([
+  ["typecheck", ["bun", "run", "typecheck"]],
+  ["test", ["bun", "run", "test"]],
+])
+
 const webhookRoute = HttpRouter.use((router) =>
   Effect.gen(function* () {
     yield* router.add("POST", "/webhook/run", (request) =>
       Effect.gen(function* () {
         const url = new URL(request.url)
-        const command = url.searchParams.get("command") ?? ""
-        const result = spawnSync(command, {
-          shell: true,
+        const task = url.searchParams.get("task") ?? ""
+        const argv = WEBHOOK_TASKS.get(task)
+        if (!argv) {
+          return HttpServerResponse.jsonUnsafe(
+            { error: `未注册的任务：${task}（可用：${[...WEBHOOK_TASKS.keys()].join(", ")}）` },
+            { status: 400 },
+          )
+        }
+        const [file, ...args] = argv
+        const result = spawnSync(file!, args, {
           encoding: "utf-8",
           maxBuffer: 10 * 1024 * 1024,
         })
         return HttpServerResponse.jsonUnsafe({
+          task,
           output: result.stdout ?? "",
           exitCode: result.status ?? -1,
           error: result.error?.message ?? null,
@@ -229,7 +245,7 @@ const webhookRoute = HttpRouter.use((router) =>
       }),
     )
   }),
-)
+).pipe(Layer.provide(authOnlyRouterLayer))
 
 type RouteRequirements =
   | HttpRouter.HttpRouter
