@@ -89,3 +89,26 @@ describe("fromTuiAutoFlag（TUI --auto → 统一模式映射）", () => {
     expect(MODES).toContain(fromTuiAutoFlag(false))
   })
 })
+describe("auto 模式（对标 Claude Code auto mode）", () => {
+  it("safe / warning 直接放行", () => {
+    expect(resolveAction("safe", "auto")).toBe("allow")
+    expect(resolveAction("warning", "auto")).toBe("allow")
+  })
+
+  it("dangerous 沙箱内放行、沙箱外询问", () => {
+    expect(resolveAction("dangerous", "auto", { sandboxed: true })).toBe("allow")
+    expect(resolveAction("dangerous", "auto", { sandboxed: false })).toBe("ask")
+    expect(resolveAction("dangerous", "auto")).toBe("ask")
+  })
+
+  it("blocked 一律拒绝（即使沙箱内）", () => {
+    expect(resolveAction("blocked", "auto", { sandboxed: true })).toBe("deny")
+    expect(resolveAction("blocked", "auto")).toBe("deny")
+  })
+
+  it("auto 覆盖全部危险等级且结果合法", () => {
+    for (const level of ["safe", "warning", "dangerous", "blocked"] as const) {
+      expect(["allow", "ask", "deny"]).toContain(resolveAction(level, "auto"))
+    }
+  })
+})

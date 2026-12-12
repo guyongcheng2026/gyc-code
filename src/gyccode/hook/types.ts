@@ -23,6 +23,13 @@ export interface HookConfig {
   command: string
   matcher?: string
   timeout?: number
+  /**
+   * hook 类型（默认 "command"）：
+   * - command：spawn 子进程执行 command；
+   * - mcp_tool：把事件输入交给已连接的 MCP 工具（command 形如 `server:tool`），
+   *   返回值按同一 JSON 约定解析（对齐 Claude Code 的 `type: "mcp_tool"`）。
+   */
+  type?: "command" | "mcp_tool"
 }
 
 /**

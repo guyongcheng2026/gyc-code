@@ -9,6 +9,10 @@ export const PermissionMode = Schema.Literals([
   // 未命中 allow 的请求一律按拒绝处理，不弹窗、不挂 Deferred、绝无限等待。
   // 与 `bypassPermissions` 的区别是方向相反：那个放行，这个拒绝。
   "dontAsk",
+  // auto（对标 Claude Code auto mode）：以危险分级替代交互提示——
+  // safe/warning 直接放行；dangerous 在沙箱内自动放行、沙箱外询问；
+  // blocked 一律拒绝。用户可从交互提示中"逃逸"到人工确认。
+  "auto",
 ])
 export type PermissionMode = typeof PermissionMode.Type
 
@@ -34,13 +38,23 @@ export type DangerLevel = "safe" | "warning" | "dangerous" | "blocked"
  * - `plan` 一律 `deny`。**本函数只应被用于写/执行类权限**（见 `writeDangerLevel`），
  *   读权限不进模式裁决，否则 plan 模式下连文件都读不了。
  */
-export function resolveAction(dangerLevel: DangerLevel, mode: PermissionMode): PermissionAction {
+export function resolveAction(
+  dangerLevel: DangerLevel,
+  mode: PermissionMode,
+  options?: { sandboxed?: boolean },
+): PermissionAction {
   if (mode === "bypassPermissions") return dangerLevel === "blocked" ? "deny" : "allow"
   // A-3：dontAsk 下不做任何自动放行/询问，只有命中 allow 的请求才通过。
   // 由调用方（ask）把「非 allow 一律 deny」落实为 DeniedError。
   if (mode === "dontAsk") return dangerLevel === "blocked" ? "deny" : "ask"
   if (mode === "plan") return "deny"
   if (dangerLevel === "blocked") return "deny"
+  // auto：危险分级替代交互提示。dangerous 在沙箱内自动放行（沙箱兜底），
+  // 沙箱外仍需人工确认——与 Claude Code auto mode 的语义一致。
+  if (mode === "auto") {
+    if (dangerLevel === "dangerous") return options?.sandboxed === true ? "allow" : "ask"
+    return "allow"
+  }
   if (dangerLevel === "dangerous") return "ask"
   if (dangerLevel === "warning") return mode === "acceptEdits" ? "allow" : "ask"
   return "allow"

@@ -3,6 +3,7 @@ import { ChildProcess } from "effect/unstable/process"
 import type { ChildProcessSpawner } from "effect/unstable/process/ChildProcessSpawner"
 import { decodeSubprocessStream } from "@gyccode/core/util/text-encoding"
 import * as ShellCommand from "../tool/shell/command"
+import type { McpToolCaller } from "./mcp-hook"
 import type { HookConfig, HookInput, HookOutcome, HookOutput } from "./types"
 
 /** hook 命令的默认超时（毫秒）。与 Claude Code 的 60s 一致。 */
@@ -39,10 +40,29 @@ export const runHook = (
   hook: HookConfig,
   input: HookInput,
   shell: string,
+  options?: { callTool?: McpToolCaller },
 ) =>
   Effect.gen(function* () {
     const started = Date.now()
     const timeoutMs = hook.timeout ?? DEFAULT_HOOK_TIMEOUT_MS
+
+    // P1-3：mcp_tool hook 不 spawn 子进程，交给注入的 MCP 调用器
+    // （动态导入避免 executor ↔ mcp-hook 的静态循环）。
+    if (hook.type === "mcp_tool") {
+      if (!options?.callTool) {
+        return {
+          hook,
+          exitCode: null,
+          stdout: "",
+          stderr: "",
+          duration: 0,
+          output: undefined,
+          error: "mcp_tool hook 需要 MCP 调用器，但当前调用方未提供（已跳过，不阻断主流程）",
+        } satisfies HookOutcome
+      }
+      const { runMcpHook } = yield* Effect.promise(() => import("./mcp-hook"))
+      return yield* Effect.promise(() => runMcpHook(options.callTool!, hook, input))
+    }
 
     const spec = ShellCommand.resolve(shell, hook.command, input.cwd, process.env, false)
     const stdinStream = Stream.succeed(new TextEncoder().encode(JSON.stringify(input)))
