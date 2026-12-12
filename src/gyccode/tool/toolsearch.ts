@@ -17,6 +17,53 @@ export type SearchToolSource = {
   description: string
 }
 
+// BM25 词级相关度（对齐 pi 的 ranking.d.ts）。作为**第四层**加入而非替换：
+// 现有三层（select: 精确 → 子串计分 → 二元组邻近）各有其职，BM25 补的是
+// 「词频饱和 + 逆文档频率」——常见词（file/read）在长描述里不再压过稀有词（k8s/patch）。
+const BM25_K1 = 1.2
+const BM25_B = 0.75
+
+/**
+ * 分词：保留标识符整体（git_diff 是一个完整标识），同时产出拆分变体（git / diff），
+ * 使 "git_diff" 与 "git diff" 双向可匹配。
+ */
+function tokenize(value: string): Set<string> {
+  const out = new Set<string>()
+  for (const raw of value.toLowerCase().split(/[^a-z0-9_]+/)) {
+    if (raw.length >= 2) out.add(raw)
+    for (const part of raw.split("_")) {
+      if (part.length >= 2) out.add(part)
+    }
+  }
+  return out
+}
+
+/** 计算每个文档相对 query 的 BM25 分数（k1=1.2, b=0.75）。 */
+export function bm25Scores(query: string, docs: readonly string[]): number[] {
+  const terms = tokenize(query)
+  if (terms.size === 0 || docs.length === 0) return docs.map(() => 0)
+  const tokenized = docs.map((doc) => tokenize(doc))
+  const avgLength = tokenized.reduce((sum, tokens) => sum + tokens.size, 0) / Math.max(1, tokenized.length)
+  const total = docs.length
+  const docFreq = new Map<string, number>()
+  for (const term of terms) {
+    let count = 0
+    for (const tokens of tokenized) if (tokens.has(term)) count++
+    docFreq.set(term, count)
+  }
+  return tokenized.map((tokens) => {
+    let score = 0
+    for (const term of terms) {
+      if (!tokens.has(term)) continue
+      const df = docFreq.get(term) ?? 0
+      const idf = Math.log(1 + (total - df + 0.5) / (df + 0.5))
+      const denominator = 1 + BM25_K1 * (1 - BM25_B + BM25_B * (tokens.size / Math.max(1, avgLength)))
+      score += (idf * (BM25_K1 + 1)) / denominator
+    }
+    return score
+  })
+}
+
 export function searchTools(
   query: string,
   tools: readonly SearchToolSource[],
@@ -36,18 +83,33 @@ export function searchTools(
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (terms.length === 0) return []
 
+  // BM25 语料：工具 id + 描述（id 权重更高，重复一次以放大其影响）
+  const bm25 = bm25Scores(
+    query,
+    tools.map((tool) => `${tool.id} ${tool.id} ${tool.description}`),
+  )
+
   const scored = tools
-    .map((tool) => {
+    .map((tool, index) => {
       const haystack = `${tool.id} ${tool.description}`.toLowerCase()
       let score = 0
+      let hits = 0
       for (const term of terms) {
-        if (tool.id.toLowerCase().includes(term)) score += 3
-        if (haystack.includes(term)) score += 1
+        if (tool.id.toLowerCase().includes(term)) {
+          score += 3
+          hits++
+        }
+        if (haystack.includes(term)) {
+          score += 1
+          hits++
+        }
       }
-      return { tool, score }
+      return { tool, score, hits, bm25: bm25[index] ?? 0 }
     })
-    .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score)
+    // 命中判定仍由子串层决定（行为与改造前完全一致）；BM25 只在同分时做次序决胜，
+    // 避免「拆分词让同族工具凭空命中」这类召回漂移。
+    .filter((item) => item.hits > 0)
+    .sort((a, b) => b.score - a.score || b.bm25 - a.bm25)
     .slice(0, maxResults)
 
   return scored.map((item) => item.tool.id)
