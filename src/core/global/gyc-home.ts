@@ -11,10 +11,30 @@
 import { homedir } from "node:os"
 import { join } from "node:path"
 
-/** 家目录：$GYCCODE_MEMORY_HOME，或 ~/.gyc。 */
+/** profile 名安全字符集：首字符字母数字，其余允许 . _ -（挡掉路径穿越与空名）。 */
+const PROFILE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+
+/** 当前 profile 名（$GYCCODE_PROFILE）；未设置、空白或含非法字符时视为默认 profile。 */
+export function gycProfile(): string | undefined {
+  const raw = process.env.GYCCODE_PROFILE
+  if (raw === undefined) return undefined
+  const trimmed = raw.trim()
+  if (!PROFILE_PATTERN.test(trimmed)) return undefined
+  if (trimmed === "." || trimmed === "..") return undefined
+  return trimmed
+}
+
+/**
+ * 家目录：$GYCCODE_MEMORY_HOME 显式覆盖 > ~/.gyc/profiles/<profile> > ~/.gyc。
+ *
+ * 多 profile 隔离：设置 GYCCODE_PROFILE 后，记忆 / 技能 / 验证账本等全部状态
+ * 落到独立子目录，互不污染；未设置时行为与历史完全一致（零影响）。
+ */
 export function gycHome(): string {
   const override = process.env.GYCCODE_MEMORY_HOME
   if (override !== undefined && override.length > 0) return override
+  const profile = gycProfile()
+  if (profile !== undefined) return join(homedir(), ".gyc", "profiles", profile)
   return join(homedir(), ".gyc")
 }
 

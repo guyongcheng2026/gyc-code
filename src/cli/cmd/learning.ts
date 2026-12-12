@@ -1,10 +1,13 @@
+import { readFile } from "fs/promises"
 import { cmd } from "./cmd"
 import { readUsage } from "@/learning/usage"
 import { readLedger, rollbackEntry } from "@/learning/ledger"
-import { make as makeSkillStore } from "@/learning/skill-store"
+import { make as makeSkillStore, parseSkillFile } from "@/learning/skill-store"
 import { applyTransitions, planTransitions } from "@/learning/lifecycle"
 import { backupSkills } from "@/learning/backup"
-import { gycSkillsHome, skillsRoot } from "@/learning/paths"
+import { buildLearningGraph, formatLearningGraph } from "@/learning/graph"
+import { gycSkillsHome, skillFile, skillsRoot } from "@/learning/paths"
+import { readMemories } from "@/memory/memory-bridge"
 import { logError } from "@core/observability/log-error"
 
 /** 技能沉淀闭环的运维入口：查看账本、回滚单次变更、归档与恢复技能。 */
@@ -115,6 +118,27 @@ export const LearningCommand = cmd({
             return
           }
           console.log(`已备份到 ${dest}`)
+        },
+      })
+      .command({
+        command: "graph",
+        describe: "以文本图谱展示技能与记忆的关联",
+        handler: async () => {
+          const root = gycSkillsHome()
+          const store = makeSkillStore(root)
+          const names = await store.list()
+          const skills: Array<{ name: string; description: string; body: string }> = []
+          for (const name of names) {
+            try {
+              const parsed = parseSkillFile(await readFile(skillFile(root, name), "utf-8"))
+              skills.push({ name, description: parsed.description, body: parsed.body })
+            } catch {
+              // 单个技能文件读不到就跳过，不让整个图谱命令失败
+            }
+          }
+          const usage = await readUsage(root)
+          const memories = await readMemories()
+          console.log(formatLearningGraph(buildLearningGraph({ skills, usage, memories })))
         },
       })
       .command({

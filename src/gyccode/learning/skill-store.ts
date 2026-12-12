@@ -195,7 +195,7 @@ function formatSkillFile(
 
 /** 解析 SKILL.md：拿不到 frontmatter 时 description 为空、body 视为整份内容。
  * version/trust 为可选元数据，缺失时不返回对应字段。 */
-function parseSkillFile(raw: string): {
+export function parseSkillFile(raw: string): {
   description: string
   body: string
   version?: string

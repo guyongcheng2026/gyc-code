@@ -1272,6 +1272,74 @@ const layer = Layer.effect(
         let injectedGoalFeedback: string | undefined
         const session = yield* sessions.get(sessionID).pipe(Effect.orDie)
 
+        // 记忆抽取器的唯一工厂：周期抽取 / 压缩前抽取 / 子代理委派共用同一条 LLM 路径，
+        // 避免三处各写一遍 provider/agents/llm 接线后漂移。
+        const makeMemoryExtractor =
+          (model: string | undefined, lastUser: SessionV1.User): Extractor =>
+          ({ conversation, existing: ex }) =>
+            Effect.gen(function* () {
+              const mdl = model
+                ? yield* getModel(...(model.split("/") as [ProviderV2.ID, ModelV2.ID]), sessionID)
+                : ((yield* provider.getSmallModel(lastUser.model.providerID)) ??
+                  (yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID)))
+              const ag = yield* agents.get("summary")
+              if (!ag) return [] as string[]
+              const text = yield* llm
+                .stream({
+                  agent: ag,
+                  user: lastUser,
+                  system: [],
+                  small: true,
+                  tools: {},
+                  model: mdl,
+                  sessionID,
+                  retries: 2,
+                  messages: [{ role: "user", content: formatExtractionPrompt(conversation, ex) }],
+                })
+                .pipe(
+                  Stream.filter(LLMEvent.is.textDelta),
+                  Stream.map((e) => e.text),
+                  Stream.mkString,
+                  Effect.orDie,
+                )
+              return parseExtractionResult(text)
+            })
+
+        // on_pre_compress：压缩会丢弃旧消息，丢弃前先把其中事实抽进记忆，避免永久丢失。
+        // 非阻塞、失败静默；冷却期内跳过，避免压缩频繁时反复打 LLM。
+        const captureBeforeCompress = (msgs: SessionV1.WithParts[], lastUser: SessionV1.User) =>
+          Effect.gen(function* () {
+            const cfg = (yield* config.get()).memory?.extraction
+            if (cfg?.enabled === false) return
+            cleanupExpiredCooldowns()
+            if (Date.now() < (extractionCooldowns.get(sessionID) ?? 0)) return
+            const conversation = msgs
+              .flatMap((m) => m.parts)
+              .filter((part): part is SessionV1.TextPart => part.type === "text" && !part.synthetic)
+              .map((part) => part.text)
+              .join("\n")
+              .slice(-4000)
+            if (!conversation.trim()) return
+            const existing = yield* Effect.promise(() => readMemories())
+            yield* runExtraction({
+              extractor: makeMemoryExtractor(cfg?.model, lastUser),
+              sink: memorySink,
+              existing,
+              conversation,
+              config: { minTurns: 1, model: cfg?.model ?? "", maxMemories: cfg?.max_memories ?? 5 },
+            })
+            yield* Effect.promise(() => syncMemories()).pipe(Effect.catchCause(() => Effect.void))
+          }).pipe(
+            Effect.catchCause(() =>
+              Effect.sync(() => recordExtractionFailure(sessionID)).pipe(
+                Effect.andThen(
+                  Effect.logInfo("pre-compress memory extraction failed; backing off", { "session.id": sessionID }),
+                ),
+              ),
+            ),
+            Effect.forkIn(scope),
+          )
+
         while (true) {
           yield* status.set(sessionID, { type: "busy" })
           yield* Effect.logDebug("loop", { "session.id": sessionID, step })
@@ -1580,34 +1648,7 @@ const layer = Layer.effect(
               if (!recent.trim()) return
               const existing = yield* Effect.promise(() => readMemories())
               const cfg = memoryCfg
-              const extractor: Extractor = ({ conversation, existing: ex }) =>
-                Effect.gen(function* () {
-                  const mdl = cfg?.model
-                    ? yield* getModel(...(cfg.model.split("/") as [ProviderV2.ID, ModelV2.ID]), sessionID)
-                    : ((yield* provider.getSmallModel(lastUser.model.providerID)) ??
-                      (yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID)))
-                  const ag = yield* agents.get("summary")
-                  if (!ag) return [] as string[]
-                  const text = yield* llm
-                    .stream({
-                      agent: ag,
-                      user: lastUser,
-                      system: [],
-                      small: true,
-                      tools: {},
-                      model: mdl,
-                      sessionID,
-                      retries: 2,
-                      messages: [{ role: "user", content: formatExtractionPrompt(conversation, ex) }],
-                    })
-                    .pipe(
-                      Stream.filter(LLMEvent.is.textDelta),
-                      Stream.map((e) => e.text),
-                      Stream.mkString,
-                      Effect.orDie,
-                    )
-                  return parseExtractionResult(text)
-                })
+              const extractor = makeMemoryExtractor(cfg?.model, lastUser)
               const result = yield* runExtraction({
                 extractor,
                 sink: memorySink,
@@ -1695,6 +1736,8 @@ const layer = Layer.effect(
           }
 
           if (task?.type === "compaction") {
+            // 压缩会丢弃旧消息：丢弃前先把事实抽进记忆（非阻塞）。
+            yield* captureBeforeCompress(msgs, lastUser)
             const result = yield* compaction.process({
               messages: msgs,
               parentID: lastUser.id,
@@ -1728,6 +1771,7 @@ const layer = Layer.effect(
             lastFinished.summary !== true &&
             (yield* compaction.isOverflow({ tokens: lastFinished.tokens, model }))
           ) {
+            yield* captureBeforeCompress(msgs, lastUser)
             yield* compaction.create({ sessionID, agent: lastUser.agent, model: lastUser.model, auto: true })
             continue
           }
@@ -1951,6 +1995,7 @@ const layer = Layer.effect(
                 yield* events.publish(Session.Event.Error, { sessionID, error: handle.message.error })
                 return "break" as const
               }
+              yield* captureBeforeCompress(msgs, lastUser)
               yield* compaction.create({
                 sessionID,
                 agent: lastUser.agent,
