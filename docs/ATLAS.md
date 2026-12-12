@@ -11,14 +11,14 @@
 <!-- AUTO:STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 源码文件（.ts + .tsx，排除 node_modules/dist/gen） | 1796 |
-| 源码总行数 | 256,244 |
+| 源码文件（.ts + .tsx，排除 node_modules/dist/gen） | 1803 |
+| 源码总行数 | 257,151 |
 
 | 模块 | 文件数 | 行数 |
 |---|---|---|
-| `src/gyccode/` | 595 | 98,414 |
+| `src/gyccode/` | 602 | 99,313 |
 | `src/tui/` | 332 | 50,838 |
-| `src/core/` | 412 | 45,858 |
+| `src/core/` | 412 | 45,866 |
 | `src/cli/` | 110 | 20,365 |
 | `src/llm/` | 63 | 10,722 |
 | `src/protocol/` | 99 | 9,070 |
@@ -56,7 +56,7 @@
 ## 三、工具全景（自动）
 
 <!-- AUTO:TOOLS:BEGIN -->
-共 **57** 个工具实现文件（src/gyccode/tool/，非测试）。
+共 **58** 个工具实现文件（src/gyccode/tool/，非测试）。
 
 | 工具 | 工具 | 工具 | 工具 |
 |---|---|---|---|
@@ -66,15 +66,15 @@
 | `edit` | `external-directory` | `file-backup` | `find-references` |
 | `git` | `glob` | `grep` | `id` |
 | `invalid` | `json-schema` | `lsp` | `lsp_gitignore` |
-| `mcp-auth` | `mcp-websearch` | `notebook` | `peer` |
-| `plan` | `prompt` | `question` | `read` |
-| `read-cache` | `read-compaction` | `registry` | `sandbox` |
-| `sandbox.linux` | `sandbox.macos` | `sandbox.win32` | `schema` |
-| `security` | `shell` | `skill` | `sleep` |
-| `summarize` | `swarm` | `task` | `task-manage` |
-| `todo` | `tool` | `toolsearch` | `truncate` |
-| `truncation-dir` | `webfetch` | `websearch` | `worktree` |
-| `write` | `` | `` | `` |
+| `mcp-auth` | `mcp-websearch` | `memory` | `notebook` |
+| `peer` | `plan` | `prompt` | `question` |
+| `read` | `read-cache` | `read-compaction` | `registry` |
+| `sandbox` | `sandbox.linux` | `sandbox.macos` | `sandbox.win32` |
+| `schema` | `security` | `shell` | `skill` |
+| `sleep` | `summarize` | `swarm` | `task` |
+| `task-manage` | `todo` | `tool` | `toolsearch` |
+| `truncate` | `truncation-dir` | `webfetch` | `websearch` |
+| `worktree` | `write` | `` | `` |
 
 > 工具执行链唯一入口：`src/gyccode/session/tools.ts` 的 `SessionTools.resolve()`。
 <!-- AUTO:TOOLS:END -->
@@ -82,11 +82,11 @@
 ## 四、测试规模（自动）
 
 <!-- AUTO:TESTS:BEGIN -->
-测试文件共 **340** 个（全仓 *.test.ts(x)，含 webapp）。
+测试文件共 **344** 个（全仓 *.test.ts(x)，含 webapp）。
 
 | 模块 | 测试文件数 |
 |---|---|
-| `src/gyccode/` | 169 |
+| `src/gyccode/` | 173 |
 | `src/tui/` | 84 |
 | `src/core/` | 54 |
 | `src/webapp/` | 16 |
