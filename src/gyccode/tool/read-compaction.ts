@@ -17,7 +17,7 @@ const HEAD_LINES = 40
 const TAIL_LINES = 40
 /** 大纲最多列出的符号声明条数，超出只给计数与省略提示 */
 const MAX_OUTLINE = 200
-/** 单条符号声明在���纲中的最大长度，防止一行超长签名把骨架撑爆 */
+/** 单条符号声明在骨架中的最大长度，防止一行超长签名把骨架撑爆 */
 const SIGNATURE_MAX_LENGTH = 160
 
 /**

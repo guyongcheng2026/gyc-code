@@ -112,7 +112,7 @@ describe("terminal-win32 守护定时器生命周期", () => {
     stop()
   })
 
-  test("UTF-8 守护：多次 install 复用同一��时器，引用计数归零才销毁", () => {
+  test("UTF-8 守护：多次 install 复用同一计时器，引用计数归零才销毁", () => {
     const { deps, timers } = createFakeDeps()
     const stop1 = win32InstallUtf8ConsoleGuard(2000, deps)
     const stop2 = win32InstallUtf8ConsoleGuard(2000, deps)

@@ -30,7 +30,7 @@ const RESIZE_FROM = [
   "    const width = this.stdout.columns;",
   "    const height = this.stdout.rows;",
   "    if (width > 0 && height > 0)",
-  "      this.handleResize(width, height);",
+  "      this.requestResize(width, height);",
   "  }).bind(this);",
 ].join("\n");
 
@@ -41,7 +41,7 @@ const RESIZE_TO = [
   "    const width = this.stdout.columns;",
   "    const height = this.stdout.rows;",
   "    if (width > 0 && height > 0)",
-  "      this.handleResize(width, height);",
+  "      this.requestResize(width, height);",
   "  }).bind(this);",
   `  gycWin32ResizePoll = process.platform === "win32" && this._usesProcessStdout ? setInterval(() => {`,
   "    const c = this.stdout.columns;",
@@ -53,23 +53,21 @@ const RESIZE_TO = [
 ].join("\n");
 
 const CLEANUP_FROM = [
-  "    const processEvents = process;",
   "    if (this._usesProcessStdout) {",
-  '      processEvents.removeListener("SIGWINCH", this.sigwinchHandler);',
+  '      this.removeCleanupListener(process, "SIGWINCH", this.sigwinchHandler);',
   "    }",
-  "    processEvents.removeListener(\"uncaughtException\", this.handleError);",
+  '    this.removeCleanupListener(process, "uncaughtException", this.handleError);',
 ].join("\n");
 
 const CLEANUP_TO = [
-  "    const processEvents = process;",
   "    if (this._usesProcessStdout) {",
-  '      processEvents.removeListener("SIGWINCH", this.sigwinchHandler);',
+  '      this.removeCleanupListener(process, "SIGWINCH", this.sigwinchHandler);',
   "    }",
   "    if (this.gycWin32ResizePoll) {",
   "      clearInterval(this.gycWin32ResizePoll);",
   "      this.gycWin32ResizePoll = null;",
   "    }",
-  "    processEvents.removeListener(\"uncaughtException\", this.handleError);",
+  '    this.removeCleanupListener(process, "uncaughtException", this.handleError);',
 ].join("\n");
 
 if (!fs.existsSync(coreDir)) {

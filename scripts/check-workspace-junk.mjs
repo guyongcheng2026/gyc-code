@@ -10,7 +10,10 @@ import { readdirSync, statSync, existsSync } from "node:fs"
 import { join, relative } from "node:path"
 
 // 残留后缀：备份、补丁残留、编辑器临时文件
-const JUNK_SUFFIX = [".bak", ".bak2", ".orig", ".rej", ".old", ".swp", ".swo", "~", ".tmp"]
+const JUNK_SUFFIX = [".bak", ".bak2", ".orig", ".rej", ".old", ".swp", ".swo", "~", ".tmp", ".log"]
+
+// 应整体视为垃圾的目录（解释器缓存）——注意不含 dist.tmp（构建中间产物，build 后合法存在）
+const JUNK_DIRS = new Set(["__pycache__", ".pyc"])
 
 // 不扫描的目录：依赖、构建产物、VCS 元数据、模型镜像
 const SKIP_DIRS = new Set([
@@ -22,6 +25,7 @@ const SKIP_DIRS = new Set([
   ".cache",
   "coverage",
   "vendor",
+  "Temp",
 ])
 
 const ROOT = process.argv[2] ?? "."
@@ -44,6 +48,11 @@ function walk(dir) {
       continue
     }
     if (st.isDirectory()) {
+      // 整个目录都是垃圾（构建残留/解释器缓存），不必递归
+      if (JUNK_DIRS.has(name)) {
+        found.push(relative(ROOT, full).replace(/\\/g, "/") + "/")
+        continue
+      }
       walk(full)
       continue
     }
