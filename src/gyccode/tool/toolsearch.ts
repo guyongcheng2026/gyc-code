@@ -1,5 +1,6 @@
-import { Effect, Schema } from "effect"
+﻿import { Effect, Schema } from "effect"
 import * as Tool from "./tool"
+import { isSearchable, type ToolExposure } from "./exposure"
 import DESCRIPTION from "./toolsearch.txt"
 
 export const Parameters = Schema.Struct({
@@ -15,6 +16,8 @@ export const Parameters = Schema.Struct({
 export type SearchToolSource = {
   id: string
   description: string
+  /** 暴露层（缺省 direct）；hidden 不进检索语料。 */
+  exposure?: ToolExposure
 }
 
 // BM25 词级相关度（对齐 pi 的 ranking.d.ts）。作为**第四层**加入而非替换：
@@ -68,7 +71,13 @@ export function searchTools(
   query: string,
   tools: readonly SearchToolSource[],
   maxResults: number,
+  options: { readonly layers?: readonly ToolExposure[] } = {},
 ): string[] {
+  // 分层过滤：显式 layers 时只在该层内检索；否则排除 hidden。
+  const layerFilter = options.layers
+    ? (exposure: ToolExposure) => options.layers!.includes(exposure)
+    : (exposure: ToolExposure) => isSearchable(exposure)
+  const searchable = tools.filter((tool) => layerFilter(tool.exposure ?? "direct"))
   const selectMatch = query.match(/^select:(.+)$/i)
   if (selectMatch) {
     const requested = selectMatch[1]!.split(",").map((item) => item.trim()).filter(Boolean)
@@ -86,10 +95,10 @@ export function searchTools(
   // BM25 语料：工具 id + 描述（id 权重更高，重复一次以放大其影响）
   const bm25 = bm25Scores(
     query,
-    tools.map((tool) => `${tool.id} ${tool.id} ${tool.description}`),
+    searchable.map((tool) => `${tool.id} ${tool.id} ${tool.description}`),
   )
 
-  const scored = tools
+  const scored = searchable
     .map((tool, index) => {
       const haystack = `${tool.id} ${tool.description}`.toLowerCase()
       let score = 0
