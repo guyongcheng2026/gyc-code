@@ -182,3 +182,23 @@
    learning 数据微调 / 与厂商共建。口径：不计入 34 项技术维度评分。
 2. **Obsidian 贯通已落地单向导出**：`gyc obsidian link/export`（画像 + 项目记忆 → vault 笔记）；
    双向同步列入路线图。定位「专有知识库、永不失忆、自我进化」。
+
+
+## 十、微信 clawbot 绑定与会话（2026-12-12）
+
+微信 iLink 网关能力已完整落地（源码事实，非规划），本次在产品介绍中单列特性页（第 29 页）：
+
+| 命令 / 模块 | 能力 | 关键实现 |
+|---|---|---|
+| `gyc pair` | 扫码绑定微信机器人，凭据写入 `~/.gyc/.env` 四项 `GYC_WEIXIN_*`，清理旧账号游标/会话令牌 | `src/gyccode/gateway/pair.ts`、`src/cli/cmd/pair.ts` |
+| `gyc gateway` | 长驻长轮询收信 → 应答 → 回传；独占锁 + 心跳探活防双消费，第三方网关冲突探测（`--force` 跳过） | `src/gyccode/gateway/weixin.ts`、`src/cli/cmd/gateway.ts` |
+| `gyc send` | 主动投递文本（`--to weixin:<chatId>`、`--json`），脚本/Cron/TUI 共用出口 | `src/cli/cmd/send.ts` |
+| `Replier` | 对话与 `gyc tui` 同源模型；`/run <任务>` 触发 `gyc run` 真执行；`/status` 报告状态 | `src/gyccode/gateway/reply.ts` |
+| `GatewayAdapter` | 平台无关适配器抽象，微信为首个实现，可挂其他 IM | `src/gyccode/gateway/adapter.ts` |
+
+验证：gateway 相关 3 个测试文件 **32 例全过**（`gateway.test.ts`、`weixin-write-observability.test.ts`、
+`cli/cmd/gateway.test.ts`）。
+
+文档同步：PPT 41→**42 页**（新增第 29 页「微信 clawbot 绑定——手机端随时随地会话」，PDF 同步）；
+特性页编号三套矛盾（`x/5`、`x/8`、`x/6`）统一为无编号，第 22 页「六大特性」改「核心特性」；
+操作手册追加「十四、微信 clawbot 网关（绑定与会话）」。
