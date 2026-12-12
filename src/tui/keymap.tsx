@@ -1,4 +1,4 @@
-import { InputRenderable, TextareaRenderable, type CliRenderer, type KeyEvent, type Renderable } from "@opentui/core"
+﻿import { InputRenderable, TextareaRenderable, type CliRenderer, type KeyEvent, type Renderable } from "@opentui/core"
 import {
   registerBackspacePopsPendingSequence,
   registerBaseLayoutFallback,
@@ -7,13 +7,14 @@ import {
   registerManagedTextareaLayer,
   registerTimedLeader,
 } from "@opentui/keymap/addons/opentui"
+import { diag } from "./util/diag-log"
 import { stringifyKeyStroke, type Binding } from "@opentui/keymap"
 import {
   formatCommandBindings as formatCommandBindingsExtra,
   formatKeySequence as formatKeySequenceExtra,
 } from "@opentui/keymap/extras"
 import { KeymapProvider, useKeymap, useKeymapSelector, useBindings } from "@opentui/keymap/solid"
-import { createMemo, type Accessor } from "solid-js"
+import { createEffect, createMemo, type Accessor } from "solid-js"
 import { useTuiConfig } from "./config"
 import { TuiKeybind } from "./config/keybind"
 import { cachedRegex } from "./util/regex-cache"
@@ -321,6 +322,17 @@ export function useCommandSlashes(): Accessor<readonly CommandSlashEntry[]> {
       filter: isVisiblePaletteCommand,
     }),
   )
+  // 诊断：keymap 层返回的原始条目数（区分「命令未注册/不可达」与「slashName 过滤后为空」）
+  createEffect(() => {
+    const raw = entries()
+    diag("keymap.commandEntries", {
+      count: raw.length,
+      sample: raw.slice(0, 6).map((entry) => ({
+        name: entry.command.name,
+        slashName: (entry.command as { slashName?: unknown }).slashName,
+      })),
+    })
+  })
 
   return createMemo<CommandSlashEntry[]>(() =>
     entries().flatMap((entry) => {

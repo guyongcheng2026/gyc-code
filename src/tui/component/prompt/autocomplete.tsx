@@ -1,4 +1,5 @@
 ﻿import { resolveTriggerOffset } from "./autocomplete-offset"
+import { diag } from "../../util/diag-log"
 import type { BoxRenderable, TextareaRenderable, ScrollBoxRenderable } from "@opentui/core"
 import { displayWidth } from "../../../core/util/display-width"
 import { pathToFileURL } from "node:url"
@@ -682,6 +683,7 @@ export function Autocomplete(props: {
   }))
 
   function show(mode: AutocompleteRef["visible"]) {
+    diag("autocomplete.show", { mode, cursorOffset: props.input().cursorOffset })
     setStore({
       visible: mode,
       index: props.input().cursorOffset,
@@ -702,6 +704,15 @@ export function Autocomplete(props: {
   }
 
   onMount(() => {
+    // 诊断：斜杠命令数据源长度（区分「数据空」与「渲染问题」）
+    createEffect(() => {
+      const list = slashes()
+      diag("autocomplete.slashes", {
+        count: list.length,
+        sample: list.slice(0, 5).map((item) => item.display),
+        visible: store.visible,
+      })
+    })
     const unsubscribeMention = editor.onMention((mention) => {
       insertFileMention(mention)
     })
@@ -715,6 +726,11 @@ export function Autocomplete(props: {
         return store.visible
       },
       onInput(value) {
+        diag("autocomplete.onInput", {
+          value,
+          visible: store.visible,
+          cursorOffset: props.input().cursorOffset,
+        })
         if (store.visible) {
           if (store.visible === "recall") {
             const prefix = value.slice(0, props.input().cursorOffset).trim()
