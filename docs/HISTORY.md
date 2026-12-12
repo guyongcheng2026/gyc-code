@@ -11,10 +11,10 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 1241 |
+| 总提交数 | 1248 |
 | 首个提交日期 | 2026-07-02 |
 | 最近提交日期 | 2026-12-12 |
-| 当前 HEAD | `6a0a855c` |
+| 当前 HEAD | `468c240c` |
 
 > 采集时间：2026-12-12。
 <!-- AUTO:HISTORY_STATS:END -->
@@ -30,12 +30,19 @@
 | 2026-09 | `f30dd748` | feat(tui): 斜杠命令补全改为英文名+中文注释并按使用频率置顶 |
 | 2026-10 | `78b14d43` | feat: 简化 Ctrl+P 连接提供商为一键自动连接 |
 | 2026-11 | `60f13f49` | feat: 吸收上游可适用修复（P0-P1） |
-| 2026-12 | `e30450ad` | feat: P1-1 记忆Provider抽象 + P1-2a 沉淀双触发 + P1-3 /review 已验证vs仅读过 + P1-5b 委派钩子 + P2-9 记忆写审批门 |
+| 2026-12 | `468c240c` | feat(tool): P0-3 子项 tool_search 引入 BM25 词级相关度 |
 
 ### 2.2 最近 15 条提交
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
+| 2026-12-12 | `468c240c` | feat(tool): P0-3 子项 tool_search 引入 BM25 词级相关度 |
+| 2026-12-12 | `bb0c57d5` | feat(cache): P0-1 预热调度器(与宿主解耦:决策/TTL/重放选项/失败静默)+config cache.warming/retention |
+| 2026-12-12 | `7109f8d1` | feat(cache): pi 借鉴 P1-1 压缩边界保存 system+tools 快照(压缩后前缀字节不变,缓存断点继续命中) |
+| 2026-12-12 | `c00a6774` | feat: pi 借鉴 P1-3 键盘输入抢占渲染 + P2-1 typed metrics(进程内可查) + P2-3 扩展决策失败自动回退契约 |
+| 2026-12-12 | `034b99f0` | feat(cache): pi 借鉴 P0-1 缓存预热核心(经济性投票+TTL推导+重放安全性) / P0-2 miss 三因子归因(成本/空闲/换模型) |
+| 2026-12-12 | `4b932790` | feat(cache): pi 借鉴第一批 P0-4 prompt_cache_key clamp+retention 档位 / P1-4 结构化截断元数据 / P2-4 启动分段计时 |
+| 2026-12-12 | `61c17a3a` | docs: PPT 新增「缓存命中率与运行速度（对标 pi agent）」特性页(44页)+pi v1.10.0 实测对比评估与 P0-P2 借鉴计划+手册第十七章 |
 | 2026-12-12 | `6a0a855c` | docs: 铁律第4步同步 PPT/PDF 数据口径(2846例2836通过45秒)+手册第十六章(验证闭环与记忆进化) |
 | 2026-12-12 | `075b783c` | docs: P1/P2 落地记录（Provider抽象/双触发/评审纪律/压缩前抽取/委派钩子/备份/图谱/profile/审批门/预算显示）+ ATLAS 刷新 |
 | 2026-12-12 | `e30450ad` | feat: P1-1 记忆Provider抽象 + P1-2a 沉淀双触发 + P1-3 /review 已验证vs仅读过 + P1-5b 委派钩子 + P2-9 记忆写审批门 |
@@ -44,13 +51,6 @@
 | 2026-12-12 | `c4b4c008` | docs: ATLAS 数据区刷新（源码 1803 文件/工具 58，含 verify 与 memory 工具） |
 | 2026-12-12 | `f9c9c7c7` | docs: P0-1/2/3 落地记录（验证账本+收尾守卫/记忆工具/寒暄跳过）+ 既有 flaky 说明 |
 | 2026-12-12 | `d583b080` | feat(memory): P0-3 寒暄跳过（isTrivialPrompt，含中文高频词；预取已由 query 键控 LRU+TTL 承担） |
-| 2026-12-12 | `e2649c91` | feat(memory): P0-2 agent 可调用记忆工具 memory_search/memory_read（只读，复用 memory-bridge 检索） |
-| 2026-12-12 | `3bba52f8` | feat(verify): P0-1 验证证据账本+收尾守卫（被动记录 typecheck/test/build/lint 结果；改完代码无新鲜证据时一次有界追问，纯文档豁免） |
-| 2026-12-12 | `47c0320d` | docs: 新增 hermes-agent v0.21.0 实测借鉴评估与 P0 落地计划（记忆/自我进化/PDCA 逐项对比+file:line 证据） |
-| 2026-12-12 | `b7666fd2` | docs: PPT 新增特性页「PDCA 自我循环与持久性记忆」(42->43 页, 借鉴 Hermes)+手册第十五章+对标报告第十一章 |
-| 2026-12-12 | `6e40d4b4` | docs: REVIEW 状态表更新 Issue4/5 已落地+网关核查结论, HISTORY 补 junk 检查与构建互斥教训, ATLAS/HISTORY 数据区刷新 |
-| 2026-12-12 | `6ebab0f8` | fix: Issue4 eval收敛(最小tokenizer替代new Function)+Issue5 junk增强+build重试清理; 网关send缺配置错误路径修复(config kind) |
-| 2026-12-12 | `ed234de2` | docs: 更新 REVIEW 修复结果(36419cd3)+HISTORY drizzle漂移教训+ATLAS/HISTORY 数据区刷新 |
 
 > 完整历史：`git log --oneline`。阶段叙事见「三、阶段叙事」。
 <!-- AUTO:MILESTONES:END -->

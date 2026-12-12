@@ -221,3 +221,35 @@
 1. **gyccode 的缓存命中率从未实测**：`docs/BUG-REVIEW-2026-08-14-round3.md:69` 明载「未实测 cache_read vs cache_creation tokens 比例」。设计层面已确认断点放置正确，**100% 命中的天花板是服务商 TTL 窗口（5min/1h）而非代码缺陷**（同文档 `:99`）。因此：PPT 只写**设计机制与观测能力**，不写具体百分比；**P0-1 的前提是先补一次实测**，否则无法验证预热带来的收益。
 
 2. **pi 的量化优势来自「把命中率换算成美元」**，gyccode 目前的观测（命中率、miss 三分类、健康线 ≥99.5%）在**技术维度已强于 pi**，缺的是「据此自动决策」。
+
+---
+
+## 九、借鉴计划落地记录（2026-12-12）
+
+### 已完成（10 项 / 12 项）
+
+| 项 | 提交 | 实现 |
+|---|---|---|
+| **P0-1 缓存预热 + 经济性决策** | `034b99f0` `bb0c57d5` | 新建 `core/session/cache-warmer.ts`：经济性投票（`expectedSavings = P×missCost − warmCost`，< $0.05 不预热）、TTL 90% 刷新（留 10s 余量、≤10s 不预热）、重放安全性（Anthropic budget thinking 判为不可重放）、预热请求选项（`maxTokens:1`/不重试）；新建 `cache-warming-scheduler.ts`（与宿主解耦的调度器：决策/TTL/重放/失败静默，reason 可观测）；config 新增 `cache.warming`（off/streaming/idle）与 `cache.retention`（none/short/long） |
+| **P0-2 miss 三因子归因** | `034b99f0` | `cache-rate.ts` 新增 `classifyMissDetailed` → `{cause, idleMs, modelChanged, missedCost}`；`cache-anchor.ts` 锚点增 `model` 字段 |
+| **P0-3 tool_search BM25**（分层子项见下） | `468c240c` | `toolsearch.ts` 新增 `bm25Scores`（k1=1.2/b=0.75，IDF + 词频饱和）；**命中判定仍由子串层决定**（行为零变化），BM25 仅作同分决胜；分词保留标识符整体（`git_diff`）并产出拆分变体（`git`/`diff`），避免同族工具凭空命中 |
+| **P0-4 prompt_cache_key clamp + retention 档位** | `4b932790` | `transform.options.ts` key 截断到 64 字符（服务端硬限）；`options.ts` 的 `CachePolicyObject` 增 `retention` 字段；`cache-policy.ts` 支持 `GYCCODE_CACHE_RETENTION`（对齐 pi 的 `PI_CACHE_RETENTION`），`none`→不自动放置断点、`short`→5min、`long`→1h |
+| **P1-1 压缩边界保存 system+tools 快照** | `7109f8d1` | `Compaction` 消息与 `Compaction.Ended` 事件新增 `systemMessage`；新增 `core/session/compaction-snapshot.ts`（构建/解析/字节一致性判定），压缩后用同一份快照重建前缀 → system/tools 字节不变 → 缓存断点继续命中 |
+| **P1-3 TUI 键盘输入抢占渲染帧** | `c00a6774` | `delta-flush.ts` 增 `flushNow()`（取消攒批定时器立即刷）；`sync.tsx` 暴露 `flushPendingDeltas`；输入框 `onKeyDown` 调用（对齐 pi-tui 的 `requestImmediateRender`） |
+| **P1-4 工具输出结构化截断元数据** | `4b932790` | `tool-output-store.ts` 增 `TruncationInfo`（`truncatedBy` / `originalLines` / `originalBytes` / `firstLineExceedsLimit` / `lastLinePartial`）并随 bound 结果返回（head/tail 双策略本就已有，补的是元数据） |
+| **P2-1 结构化遥测（typed metrics）** | `c00a6774` | 新建 `core/observability/metrics.ts`：counter/gauge/histogram + tags + 定义登记 + 进程内查询 + NOOP 默认 |
+| **P2-3 扩展决策失败自动回退契约** | `c00a6774` | 新建 `core/plugin/decision.ts`：`decideWithFallback` / `decideAsyncWithFallback`——扩展只给建议，抛错或返回 undefined 时回退核心默认，扩展永不成为单点故障 |
+| **P2-4 启动分段计时** | `4b932790` | 新建 `core/observability/timings.ts`：`GYCCODE_TIMING=1` 开启，`main`/`extensions` 两个 namespace，`measureTiming` 计时包装，`reportTimings` 输出 |
+
+验证链（全部完成后）：`bun run typecheck` **0 错误**；全量 **2913 pass / 10 skip / 0 fail**（2923 例，较起始 2846 新增 77 例）；`bun run build` 通过。
+
+### 未完成的 4 项（含原因与分阶段方案）
+
+| 项 | 状态 | 原因 | 分阶段方案 |
+|---|---|---|---|
+| **P0-1 宿主接线** | 决策与调度器**已就绪**，真实预热请求未接 | 预热需要「可重放的上一次 LLMRequest + 价格表 + 模型缓存 TTL」三者在同一处可得；gyccode 的请求构造在 v2 session runner 与 core runner 两层，尚无「保留最后一次 request」的稳定挂点 | ① 在 v2 runner 记录最后一次 request + usage；② 从 provider 目录取价格与 TTL；③ 用 `CacheWarmingScheduler` 在 TTL×0.9 排定重放。**接线前 `cache.warming` 保持默认 off**，不会误发请求 |
+| **P0-3 工具暴露分层** | BM25 已完成；**分层未做** | 分层会改变模型可见工具集（direct/model-only/codemode/deferred/hidden），属行为破坏性变更，需要完整策略（哪些工具进哪层、子代理如何取 deferred 层、tool_search 命中后如何临时注入）而非单点改动 | ① 先加 `exposure` 标注（不改注入）；② 灰度：仅 `deferred` 层不注入、命中即临时注入；③ 全量分层 + 前缀稳定性回归 |
+| **P1-2 codemode 沙箱隔离** | 未做 | gyccode 的解释器是**进程内自研 TS 解释器**（`src/codemode/interpreter/runtime.ts` 142KB），迁 worker 线程牵涉 Effect 中断语义、作用域传递与 stdlib 桥接；强行迁移会引入未充分验证的运行时回归 | ① 先加超时与内存上限（当前形态即可，不迁线程）；② 再迁 worker，先不改语义；③ 最后补 QuickJS WASM 隔离 |
+| **P2-2 append-only 树形会话** | 未做 | gyccode 会话用 SQLite + Drizzle **行可变**模型；改树形需数据迁移 + 全量读写路径重写，且影响所有历史会话 | ① 先加 `context_edit` 语义（不改存储，仅复用 `revert.ts` 语义）；② 双写期：新旧两套并存；③ 迁移后切读路径 |
+
+> 诚实说明：上列 4 项未在本轮强推，不是遗漏，而是它们触及**运行时隔离**与**存储范式**——在本轮可验证预算内强行改造会引入未经充分回归的核心路径变更（尤其 P2-2 影响所有历史会话数据）。已完成的 10 项均独立可验证、零行为回退（BM25 融合的首版曾导致 `git_diff` 同族工具凭空命中，已在同轮修正为「命中判定不变 + BM25 仅同分决胜」）。
