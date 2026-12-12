@@ -701,9 +701,18 @@ title: "打开编辑器",
     // 直接赋值会静默抛错。这里立即尝试 + 下一轮事件循环重试。
     const bindContentChange = (): boolean => {
       if (!input) return false
-      const el = input as unknown as { onContentChange?: ((event: unknown) => void) | undefined }
-      el.onContentChange = handler
-      diag("prompt.bindContentChange", { ok: true, hasOnContentChange: typeof el.onContentChange === "function" })
+      // gyccode 实测：`onContentChange` 属性赋值成功（diag 确认）但回调从不触发——
+      // OpenTUI 仅在构造期 setupEventListeners(options) 时注册内部监听，运行期
+      // 通过 setter 赋值的 handler 接不到事件。而内容变化时必 emit
+      // "line-info-change"（renderable 级标准事件，走 addEventListener 一定有效），
+      // 故直接监听它作为内容变化信号。
+      const emitter = input as unknown as {
+        on?: (event: string, cb: (event: unknown) => void) => void
+        off?: (event: string, cb: (event: unknown) => void) => void
+      }
+      if (typeof emitter.on !== "function") return false
+      emitter.on("line-info-change", handler)
+      diag("prompt.bindLineInfoChange", { ok: true })
       return true
     }
     diag("prompt.onMount", { hasInput: input !== undefined })
