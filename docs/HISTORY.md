@@ -11,10 +11,10 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 1239 |
+| 总提交数 | 1241 |
 | 首个提交日期 | 2026-07-02 |
 | 最近提交日期 | 2026-12-12 |
-| 当前 HEAD | `e30450ad` |
+| 当前 HEAD | `6a0a855c` |
 
 > 采集时间：2026-12-12。
 <!-- AUTO:HISTORY_STATS:END -->
@@ -36,6 +36,8 @@
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
+| 2026-12-12 | `6a0a855c` | docs: 铁律第4步同步 PPT/PDF 数据口径(2846例2836通过45秒)+手册第十六章(验证闭环与记忆进化) |
+| 2026-12-12 | `075b783c` | docs: P1/P2 落地记录（Provider抽象/双触发/评审纪律/压缩前抽取/委派钩子/备份/图谱/profile/审批门/预算显示）+ ATLAS 刷新 |
 | 2026-12-12 | `e30450ad` | feat: P1-1 记忆Provider抽象 + P1-2a 沉淀双触发 + P1-3 /review 已验证vs仅读过 + P1-5b 委派钩子 + P2-9 记忆写审批门 |
 | 2026-12-12 | `33a7414c` | feat: P1-5a 压缩前记忆抽取(on_pre_compress) + P2-7 学习图谱(gyc learning graph) + P2-8 profile 隔离(GYCCODE_PROFILE) |
 | 2026-12-12 | `876561ed` | feat(learning): P1-4 技能 description<=60 硬校验 + P2-6 技能库备份(保留5份) + P2-10 记忆字符预算显示 |
@@ -49,8 +51,6 @@
 | 2026-12-12 | `6e40d4b4` | docs: REVIEW 状态表更新 Issue4/5 已落地+网关核查结论, HISTORY 补 junk 检查与构建互斥教训, ATLAS/HISTORY 数据区刷新 |
 | 2026-12-12 | `6ebab0f8` | fix: Issue4 eval收敛(最小tokenizer替代new Function)+Issue5 junk增强+build重试清理; 网关send缺配置错误路径修复(config kind) |
 | 2026-12-12 | `ed234de2` | docs: 更新 REVIEW 修复结果(36419cd3)+HISTORY drizzle漂移教训+ATLAS/HISTORY 数据区刷新 |
-| 2026-12-12 | `36419cd3` | fix: 修复 REVIEW-2026-12-12 五项 - 依赖 CVE(cross-spawn 7.1.2)+drizzle-orm 恢复铁律锁定版(修复258类型错误)+乱码注释+opentui 补丁锚点适配0.9.17+junk检查增强 |
-| 2026-12-12 | `100217d8` | docs: 全仓代码审查报告 REVIEW-2026-12-12（0高危+5项待办，清理34MB残留）+ ATLAS/HISTORY 同步 |
 
 > 完整历史：`git log --oneline`。阶段叙事见「三、阶段叙事」。
 <!-- AUTO:MILESTONES:END -->
