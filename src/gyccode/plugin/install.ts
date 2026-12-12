@@ -1,5 +1,6 @@
 import path from "path"
 import fs from "node:fs/promises"
+import { createHash } from "node:crypto"
 import {
   type ParseError as JsoncParseError,
   applyEdits,
@@ -565,15 +566,39 @@ export function classifyPluginSource(source: string): PluginSourceKind {
   return "npm"
 }
 
-/** 从 git 或 zip 源安装到插件缓存目录，返回本地目录路径。 */
+/**
+ * 从 git 或 zip 源安装到插件缓存目录，返回本地目录路径。
+ *
+ * 供应链约束（审查修复）：
+ * - zip 源可传 `expectedSha256`：解压前校验摘要，不一致直接拒绝（fail-closed）；
+ * - git 源可传 `expectedCommit`：clone 后校验 HEAD，防止分支漂移/投毒；
+ * - 无论是否提供摘要，解压后都会做 zip-slip 路径校验与 200MB 体积上限。
+ */
 export async function installFromSource(input: {
   source: string
   root: string
+  expectedSha256?: string
+  expectedCommit?: string
 }): Promise<{ ok: boolean; dir?: string; error?: string }> {
   const kind = classifyPluginSource(input.source)
   if (kind !== "git" && kind !== "zip") {
     return { ok: false, error: `不支持的源类型：${kind}（支持 git URL / .zip）` }
   }
+
+  // zip：解压前先校验来源摘要（不可信压缩包一律不落地）
+  if (kind === "zip" && input.expectedSha256) {
+    const expected = input.expectedSha256.trim().toLowerCase()
+    if (!/^[0-9a-f]{64}$/.test(expected)) {
+      return { ok: false, error: "expectedSha256 必须是 64 位十六进制摘要" }
+    }
+    const bytes = await fs.readFile(input.source).catch(() => undefined)
+    if (!bytes) return { ok: false, error: `无法读取压缩包：${input.source}` }
+    const actual = createHash("sha256").update(bytes).digest("hex")
+    if (actual !== expected) {
+      return { ok: false, error: "压缩包摘要校验失败，已拒绝安装（可能被篡改）" }
+    }
+  }
+
   const dir = path.join(input.root, "plugins", `src-${Date.now().toString(36)}`)
   await fs.mkdir(dir, { recursive: true })
   const cmd = kind === "git"
@@ -582,6 +607,17 @@ export async function installFromSource(input: {
   const proc = Bun.spawnSync({ cmd, stdout: "pipe", stderr: "pipe", env: process.env })
   if ((proc.exitCode ?? 1) !== 0) {
     return { ok: false, error: proc.stderr.toString().slice(0, 400) }
+  }
+
+  // git：校验固定 commit，防止 clone 到被替换的分支头
+  if (kind === "git" && input.expectedCommit) {
+    const head = Bun.spawnSync({ cmd: ["git", "-C", dir, "rev-parse", "HEAD"], stdout: "pipe", stderr: "pipe" })
+    const actual = head.stdout.toString().trim().toLowerCase()
+    const expected = input.expectedCommit.trim().toLowerCase()
+    if ((head.exitCode ?? 1) !== 0 || actual !== expected) {
+      await fs.rm(dir, { recursive: true, force: true })
+      return { ok: false, error: `提交校验失败（期望 ${expected.slice(0, 12)}，实际 ${actual.slice(0, 12) || "未知"}）` }
+    }
   }
 
   // 审查修复：解压/克隆后校验所有条目仍在目标目录内（zip-slip 防护）并限制总体积

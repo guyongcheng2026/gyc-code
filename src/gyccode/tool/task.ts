@@ -22,8 +22,13 @@ const subagentWindows = new Map<string, { count: number; windowStart: number }>(
 const SUBAGENT_WINDOW_MS = 5 * 60 * 1000
 const SUBAGENT_WINDOW_MAX_KEYS = 1024
 
-function acquireSubagentSlot(sessionID: string, budget: number): { ok: boolean; used: number } {
-  const now = Date.now()
+/** 仅测试使用：清空滑动窗口状态。 */
+export function resetSubagentBudget(): void {
+  subagentWindows.clear()
+}
+
+/** 申请一个子代理派发名额（滑动窗口，窗口过期自动重置）。 */
+export function acquireSubagentSlot(sessionID: string, budget: number, now = Date.now()): { ok: boolean; used: number } {
   if (subagentWindows.size > SUBAGENT_WINDOW_MAX_KEYS) {
     for (const [key, value] of subagentWindows) {
       if (now - value.windowStart > SUBAGENT_WINDOW_MS) subagentWindows.delete(key)
