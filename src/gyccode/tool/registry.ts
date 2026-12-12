@@ -27,6 +27,7 @@ import { EditTool } from "./edit"
 import { GlobTool } from "./glob"
 import { GrepTool } from "./grep"
 import { ReadTool } from "./read"
+import { MemoryReadTool, MemorySearchTool } from "./memory"
 import { TaskTool } from "./task"
 import { TaskManage } from "./task-manage"
 import { SwarmTool } from "./swarm"
@@ -178,6 +179,9 @@ const layer = Layer.effect(
     const brieftool = yield* BriefTool
     const peersend = yield* PeerSendTool
     const peerread = yield* PeerReadTool
+    // P0-2：让 agent 主动检索跨会话记忆（只读），而非只依赖系统提示的被动注入。
+    const memorySearch = yield* MemorySearchTool
+    const memoryRead = yield* MemoryReadTool
     const agent = yield* Agent.Service
     const codeMode = flags.experimentalCodeMode
       ? yield* Effect.promise(() => import("./code-mode")).pipe(
@@ -342,6 +346,8 @@ const layer = Layer.effect(
           sleep: Tool.init(sleep),
           peerSend: Tool.init(peersend),
           peerRead: Tool.init(peerread),
+          memorySearch: Tool.init(memorySearch),
+          memoryRead: Tool.init(memoryRead),
           config: Tool.init(configtool),
           ...(codeModeTool ? { execute: Tool.init(codeModeTool) } : {}),
         })
@@ -405,6 +411,8 @@ const layer = Layer.effect(
             tool.mcpAuth,
             tool.peerSend,
             tool.peerRead,
+            tool.memorySearch,
+            tool.memoryRead,
           ],
           task: tool.task,
           read: tool.read,
