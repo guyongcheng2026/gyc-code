@@ -369,6 +369,16 @@ export const Info = Schema.Struct({
       }),
     }),
   ).annotate({ description: "技能沉淀闭环配置" }),
+  cache: Schema.optional(
+    Schema.Struct({
+      warming: Schema.optional(Schema.Literals(["off", "streaming", "idle"])).annotate({
+        description: "缓存预热模式（默认 off）：streaming=流式期预热，idle=空闲期预热",
+      }),
+      retention: Schema.optional(Schema.Literals(["none", "short", "long"])).annotate({
+        description: "缓存保留档位（默认跟随服务商）：none=不自动放置断点，short=5 分钟档，long=1 小时档",
+      }),
+    }),
+  ).annotate({ description: "prompt 缓存预热与保留档位配置" }),
   verify: Schema.optional(
     Schema.Struct({
       on_stop: Schema.optional(Schema.Union([Schema.Boolean, Schema.Literal("auto")])).annotate({
