@@ -11,15 +11,15 @@
 <!-- AUTO:STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 源码文件（.ts + .tsx，排除 node_modules/dist/gen） | 1795 |
-| 源码总行数 | 256,054 |
+| 源码文件（.ts + .tsx，排除 node_modules/dist/gen） | 1796 |
+| 源码总行数 | 256,244 |
 
 | 模块 | 文件数 | 行数 |
 |---|---|---|
-| `src/gyccode/` | 595 | 98,411 |
+| `src/gyccode/` | 595 | 98,414 |
 | `src/tui/` | 332 | 50,838 |
 | `src/core/` | 412 | 45,858 |
-| `src/cli/` | 109 | 20,178 |
+| `src/cli/` | 110 | 20,365 |
 | `src/llm/` | 63 | 10,722 |
 | `src/protocol/` | 99 | 9,070 |
 | `src/codemode/` | 25 | 6,972 |
@@ -82,7 +82,7 @@
 ## 四、测试规模（自动）
 
 <!-- AUTO:TESTS:BEGIN -->
-测试文件共 **339** 个（全仓 *.test.ts(x)，含 webapp）。
+测试文件共 **340** 个（全仓 *.test.ts(x)，含 webapp）。
 
 | 模块 | 测试文件数 |
 |---|---|
@@ -90,7 +90,7 @@
 | `src/tui/` | 84 |
 | `src/core/` | 54 |
 | `src/webapp/` | 16 |
-| `src/cli/` | 6 |
+| `src/cli/` | 7 |
 | `src/llm/` | 4 |
 | `src/protocol/` | 4 |
 | `src/effect-drizzle-sqlite/` | 1 |

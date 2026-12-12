@@ -11,10 +11,10 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 1226 |
+| 总提交数 | 1228 |
 | 首个提交日期 | 2026-07-02 |
 | 最近提交日期 | 2026-12-12 |
-| 当前 HEAD | `36419cd3` |
+| 当前 HEAD | `6ebab0f8` |
 
 > 采集时间：2026-12-12。
 <!-- AUTO:HISTORY_STATS:END -->
@@ -36,6 +36,8 @@
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
+| 2026-12-12 | `6ebab0f8` | fix: Issue4 eval收敛(最小tokenizer替代new Function)+Issue5 junk增强+build重试清理; 网关send缺配置错误路径修复(config kind) |
+| 2026-12-12 | `ed234de2` | docs: 更新 REVIEW 修复结果(36419cd3)+HISTORY drizzle漂移教训+ATLAS/HISTORY 数据区刷新 |
 | 2026-12-12 | `36419cd3` | fix: 修复 REVIEW-2026-12-12 五项 - 依赖 CVE(cross-spawn 7.1.2)+drizzle-orm 恢复铁律锁定版(修复258类型错误)+乱码注释+opentui 补丁锚点适配0.9.17+junk检查增强 |
 | 2026-12-12 | `100217d8` | docs: 全仓代码审查报告 REVIEW-2026-12-12（0高危+5项待办，清理34MB残留）+ ATLAS/HISTORY 同步 |
 | 2026-12-12 | `6aa4e327` | docs: HISTORY 数据区追平（记录知识库整理提交 8e26b87a） |
@@ -49,8 +51,6 @@
 | 2026-12-12 | `01726f2b` | fix: 全仓审查 8 项修复（沙箱能力门禁 / 审计哈希链 / 库加密 fail-closed / 空闲超时 / 原子写 / 命令接线） |
 | 2026-12-12 | `d8c2be9c` | docs: 7 天审查复核数据同步（2748 测试 / 335 文件 / 1793 TS 文件 / 68 秒）+ 手册新增供应链校验与子代理预算章节 |
 | 2026-12-12 | `53325b4f` | refactor: 模型快照改 JSON 资源 + 沙箱平台分派收敛为映射表 |
-| 2026-12-12 | `78367fe7` | fix: 7 天审查 #9/#10 补齐（插件源摘要与提交固定 + 子代理预算测试） |
-| 2026-12-12 | `5a05be49` | docs: 手册新增仓库治理与等保模式章节；PPT/PDF 更新至 2740 测试 |
 
 > 完整历史：`git log --oneline`。阶段叙事见「三、阶段叙事」。
 <!-- AUTO:MILESTONES:END -->
@@ -115,6 +115,7 @@
 - **源码断言测试放宽正则**：须先核实锚点唯一性（如 `TerminalPanel.tsx` 的 `disconnect()` 有 3 处，裸 `/\.disconnect\(\)/` 被前者命中致断言恒真）。
 - **webapp 测试读源码**：`import.meta.url` 在 jsdom 下非 file 协议，用 `__dirname` + `resolve(__dirname, 文件名)`。
 - **环境性测试失败**：`src/tui/theme/syntax-style-owner.test.tsx` 曾因依赖 `createTestRenderer` 字符帧捕获，无 TTY 环境渲染空白而失败（非代码回归）；**2026-12-12 查明其根因实为 drizzle-orm 版本漂移**——恢复锁定版后该测试随全量 2747 pass 通过（2,757 例 0 失败）。因此无 TTY 环境测试失败须先排除「依赖版本漂移」再判「环境性」。
+- **垃圾检查与构建流程互斥教训（2026-12-12）**：把 `dist.tmp` 加入 `check-workspace-junk.mjs` 硬拦截后，`git commit` 被 pre-commit 拦截——因为 `dist.tmp` 是 build.mjs 的固定临时目录，Windows 下 `renameSync` EPERM 回退 `cpSync` 后 bun 进程句柄占用，同进程内无法可靠清理，**每次 build 后必然残留**。这使「bun run build → git commit」铁律流程自相矛盾。已把它移出 `JUNK_DIRS`，改由 build.mjs 重试清理（3 轮）+ 残留告警兜底。原则：垃圾检查只拦**累积型未知残留**（`__pycache__`/`*.log`/`*.bak`），不拦**固定单一构建中间目录**；新增拦截模式前，必须先跑一次 build 确认不会自伤。
 - **依赖锁定漂移教训（2026-12-12）**：提交 `af417a08` 把铁律锁定的 `drizzle-orm 1.0.0-rc.2` 误降为 `^0.45.4`（源码引用的 `effect-core/node-sqlite/migrator.utils` 等 1.x 子路径全找不到），引发**全仓 258 个 typecheck 错误**且带了 3 处中文注释乱码，数月未被发现——因为验证流程未把 typecheck 纳入标准步骤。教训：① 铁律锁定版本（effect/drizzle）任何改动须显式说明并跑 `bun run typecheck`；② 标准验证顺序 typecheck → test 不可省；③ pre-commit 的类型门禁对 `git add` 后的工作区生效，但若提交时 resolved 版本被覆盖（`bun add`/`bun install` 重解析），须以 `bun.lock` 为准复核。
 
 ### 4.4 待办与方向
