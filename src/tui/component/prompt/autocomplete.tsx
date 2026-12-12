@@ -734,7 +734,13 @@ export function Autocomplete(props: {
         }
 
         // Check if autocomplete should reopen (e.g., after backspace deleted a space)
-        const offset = props.input().cursorOffset
+        //
+        // 注意：onContentChange 触发时，OpenTUI 的 cursorOffset 可能尚未同步
+        // （输入第一个字符时仍为 0）。若直接 `if (offset === 0) return`，
+        // 首次输入 "/" 会被静默吞掉——斜杠面板永远不弹且没有任何报错。
+        // 因此当 offset 为 0 而文本非空时，用 value.length 作为兜底偏移。
+        const rawOffset = props.input().cursorOffset
+        const offset = rawOffset === 0 && value.length > 0 ? value.length : rawOffset
         if (offset === 0) return
 
         // Check for "/" at position 0 - reopen slash commands
