@@ -143,3 +143,34 @@
 | 验证运行器 | `agent/verify/runner.py:1-6,26` | bootstrap→build→test |
 | 计划模式 | `agent/plan_prompt.py:1-56` | 零引擎计划注入 |
 | 收尾 | `agent/turn_finalizer.py:1-5` | 预算/轨迹/记忆技能复盘 |
+
+---
+
+## 七、P0 落地记录（2026-12-12）
+
+### P0-1 验证证据账本 + 收尾守卫 —— 已完成（提交 `3bba52f8`）
+
+| 项 | 实现 |
+|---|---|
+| 新建 `src/gyccode/verify/evidence.ts` | 命令头分类（`classifyVerificationCommand`：tsc/mypy/eslint/ruff/prettier/vitest/pytest/vite 及 `bun|npm|pnpm|yarn|npx|uv run` 脚本，按段扫描，`git commit -m "fix test"` 不误判）；JSON 账本 `~/.gyc/verify/evidence.json`（原子写 + `FileLock`），按 30 天 / 每会话 100 条 / 全局 1000 条裁剪；失败静默（绝不阻塞主流程） |
+| 新建 `src/gyccode/verify/stop-guard.ts` | `shouldNudgeVerification`（代码改动后才追问；文档/数据扩展名豁免；文件去重截断 8 个）、`buildVerificationNudge`、`extractChangedPaths`（edit/write 取 `filePath`，apply_patch 解析 `*** Add/Update/Delete File`）、`verifyOnStopEnabled`（true/false/"auto"，auto 仅主会话） |
+| 接线 | `tool/shell.ts` 主结果返回前被动记录证据；`session/prompt.ts` 循环退出前（`break` 之前）注入一次有界追问并 `continue`（`verifyNudged` 保证每轮最多一次）；`config.ts` 新增 `verify.on_stop` |
+| 测试 | 27 例（分类/裁剪/存储读写、文档豁免/新鲜度/截断/part 解析/auto 语义） |
+
+> 与 hermes 的差异（有意）：未用 SQLite（gyccode 数据库层是 Effect+drizzle，接入重、需迁移），改用 JSON 账本 + 既有 `FileLock`，风险更低、可独立回滚。
+
+### P0-2 agent 可调用记忆工具 —— 已完成（提交 `e2649c91`）
+
+- 新建 `src/gyccode/tool/memory.ts`：`memory_search`（`{query, limit}`，复用 `searchMemories`，limit 夹取 1–20）、`memory_read`（`{key?}`，复用 `readMemories`），均**只读**，写入仍走 `gyc memory write`。
+- 注册 `tool/registry.ts`（`Effect.all` 映射 + `builtin` 数组）；`registry-builtin.test.ts` 一致性断言通过。
+- 踩坑：项目用 **Effect v4 beta**，`Effect.catchAll` 不存在 → 必须用 `Effect.catch`。
+
+### P0-3 寒暄跳过 —— 已完成（提交 `d583b080`）
+
+- 新增 `memory-bridge.ts: isTrivialPrompt`（移植 hermes `TRIVIAL_PROMPT_RE`，锚定 + 仅尾部标点；补入中文高频词 继续/好的/收到/行/谢谢 等，全角标点区间 `\u3000-\u303F\uFF01-\uFF65`）。
+- `session/system.ts` 的 `SystemPrompt.memory` 在检索前短路：寒暄/斜杠命令不检索。
+- **重要修正**：原计划"异步预取"**已存在**——`SystemPrompt.memory` 自带按 `(sessionID, query)` 键控的 LRU + TTL 缓存（`memoryCache`），再加预取属冗余，故不实现，避免死复杂度。
+
+### 遗留（未在本轮处理）
+
+- **`services/account/server.test.ts` 为既有 flaky**：随机端口起 HTTP 服务 + fetch 健康检查，全量 331 文件并发下偶发 `The socket connection was closed unexpectedly`/超时；单独跑 16/16 全过。与 P0 改动无关（未触及 `services/account`）。
