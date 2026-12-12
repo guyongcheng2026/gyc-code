@@ -685,6 +685,26 @@ title: "打开编辑器",
   }
 
   onMount(() => {
+    // 关键修复：OpenTUI 的 `onContentChange` 是 EditBufferRenderable 的**属性 setter**，
+    // 而 JSX 里 `on*` 前缀会被 reconciler 当**事件监听器**绑定（addEventListener），
+    // 导致 JSX 的 onContentChange 可能永不触发——斜杠面板因此静默不弹。
+    // 这里直接给 renderable 赋值，确保内容变化能驱动 autocomplete。
+    const el = input as unknown as {
+      onContentChange?: ((event: unknown) => void) | undefined
+    }
+    const handler = () => {
+      const value = input.plainText
+      diag("prompt.elContentChange", { value, hasAuto: auto() !== undefined })
+      setStore("prompt", "input", value)
+      auto()?.onInput(value)
+      syncExtmarksWithPromptParts()
+      setCursorVersion((version) => version + 1)
+    }
+    el.onContentChange = handler
+    onCleanup(() => {
+      el.onContentChange = undefined
+    })
+
     // 无 sessionID（如新会话）时不参与暂存，避免不同会话共用同一槽位
     const key = props.sessionID
     const saved = key === undefined ? undefined : stashed.get(key)
