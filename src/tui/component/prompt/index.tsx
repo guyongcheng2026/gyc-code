@@ -685,46 +685,45 @@ title: "打开编辑器",
   }
 
   onMount(() => {
-    // 关键修复：OpenTUI 的 `onContentChange` 是 EditBufferRenderable 的**属性 setter**，
-    // 而 JSX 里 `on*` 前缀会被 reconciler 当**事件监听器**绑定（addEventListener），
-    // 导致 JSX 的 onContentChange 可能永不触发——斜杠面板因此静默不弹。
-    // 这里直接给 renderable 赋值，确保内容变化能驱动 autocomplete。
+    // 【决定性方案】轮询内容变化。
+    //
+    // 背景（diag 实测）：gyccode 的 textarea 上，onContentChange / onCursorChange /
+    // onKeyDown 三个 JSX 回调与 OpenTUI 内部的 line-info-change 事件**全部不触发**
+    // （onContentChange 绑定成功、diag 确认 hasOnContentChange=true，但回调从未执行；
+    // onKeyDown / onCursorChange / line-info-change 同样零触发）。说明当前渲染路径下
+    // 这些事件管线均未接通——逐个换事件只会继续失败。
+    //
+    // 因此改为 100ms 轮询 input.plainText：读属性是 O(1)，开销可忽略；
+    // 内容有任何变化即驱动 autocomplete。查明渲染器真实事件面后再优化为事件方案。
     const handler = () => {
       const value = input.plainText
-      diag("prompt.elContentChange", { value, hasAuto: auto() !== undefined })
+      diag("prompt.pollContentChange", { value, hasAuto: auto() !== undefined })
       setStore("prompt", "input", value)
       auto()?.onInput(value)
       syncExtmarksWithPromptParts()
       setCursorVersion((version) => version + 1)
     }
-    // 时序保护：Solid 的 ref 回调可能晚于 onMount 执行，此时 input 仍是 undefined，
-    // 直接赋值会静默抛错。这里立即尝试 + 下一轮事件循环重试。
-    const bindContentChange = (): boolean => {
-      if (!input) return false
-      // gyccode 实测：`onContentChange` 属性赋值成功（diag 确认）但回调从不触发——
-      // OpenTUI 仅在构造期 setupEventListeners(options) 时注册内部监听，运行期
-      // 通过 setter 赋值的 handler 接不到事件。而内容变化时必 emit
-      // "line-info-change"（renderable 级标准事件，走 addEventListener 一定有效），
-      // 故直接监听它作为内容变化信号。
-      const emitter = input as unknown as {
-        on?: (event: string, cb: (event: unknown) => void) => void
-        off?: (event: string, cb: (event: unknown) => void) => void
-      }
-      if (typeof emitter.on !== "function") return false
-      emitter.on("line-info-change", handler)
-      diag("prompt.bindLineInfoChange", { ok: true })
-      return true
-    }
     diag("prompt.onMount", { hasInput: input !== undefined })
-    if (!bindContentChange()) {
-      setTimeout(() => {
-        bindContentChange()
-      }, 0)
-    }
-    onCleanup(() => {
-      if (!input) return
-      ;(input as unknown as { onContentChange?: unknown }).onContentChange = undefined
-    })
+    let lastText = input ? input.plainText : ""
+    const poll = setInterval(() => {
+      try {
+        const current = input as unknown as
+          | { plainText?: string; isDestroyed?: boolean }
+          | undefined
+        if (!current || current.isDestroyed) {
+          clearInterval(poll)
+          return
+        }
+        const text = current.plainText ?? ""
+        if (text !== lastText) {
+          lastText = text
+          handler()
+        }
+      } catch {
+        // 轮询绝不影响主流程
+      }
+    }, 100)
+    onCleanup(() => clearInterval(poll))
 
     // 无 sessionID（如新会话）时不参与暂存，避免不同会话共用同一槽位
     const key = props.sessionID
