@@ -24,6 +24,11 @@ export type LocalTheme = {
   info: RGBA
 }
 
+export function isModelValid(model: { providerID: string; modelID: string }, providers: { id: string; models: Record<string, unknown> }[]) {
+  const provider = providers.find((item) => item.id === model.providerID)
+  return !!provider?.models[model.modelID]
+}
+
 export function parseModel(model: string) {
   const [providerID, ...rest] = model.split("/")
   return {
@@ -60,19 +65,6 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
     const args = useArgs()
     const event = useEvent()
     const permission = usePermission()
-
-    function isModelValid(model: { providerID: string; modelID: string }) {
-      const provider = sync.data.provider.find((item) => item.id === model.providerID)
-      return !!provider?.models[model.modelID]
-    }
-
-    function getFirstValidModel(...modelFns: (() => { providerID: string; modelID: string } | undefined)[]) {
-      for (const modelFn of modelFns) {
-        const model = modelFn()
-        if (!model) continue
-        if (isModelValid(model)) return model
-      }
-    }
 
     function createAgent() {
       const agents = createMemo(() => sync.data.agent.filter((agent) => agent.mode !== "subagent" && !agent.hidden))
@@ -197,10 +189,18 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
           if (state.pending) save()
         })
 
+      function getFirstValidModel(...modelFns: (() => { providerID: string; modelID: string } | undefined)[]) {
+        for (const modelFn of modelFns) {
+          const model = modelFn()
+          if (!model) continue
+          if (isModelValid(model, sync.data.provider)) return model
+        }
+      }
+
       const fallbackModel = createMemo(() => {
         if (args.model) {
           const { providerID, modelID } = parseModel(args.model)
-          if (providerID && isModelValid({ providerID, modelID })) {
+          if (providerID && isModelValid({ providerID, modelID }, sync.data.provider)) {
             return {
               providerID,
               modelID,
@@ -210,7 +210,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
 
         if (sync.data.config.model) {
           const { providerID, modelID } = parseModel(sync.data.config.model)
-          if (providerID && isModelValid({ providerID, modelID })) {
+          if (providerID && isModelValid({ providerID, modelID }, sync.data.provider)) {
             return {
               providerID,
               modelID,
@@ -219,7 +219,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
         }
 
         for (const item of modelStore.recent) {
-          if (isModelValid(item)) {
+          if (isModelValid(item, sync.data.provider)) {
             return item
           }
         }
@@ -227,7 +227,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
         const provider = sync.data.provider[0]
         if (!provider) return undefined
         const defaultModel = sync.data.provider_default[provider.id]
-        if (defaultModel && isModelValid({ providerID: provider.id, modelID: defaultModel })) {
+        if (defaultModel && isModelValid({ providerID: provider.id, modelID: defaultModel }, sync.data.provider)) {
           return { providerID: provider.id, modelID: defaultModel }
         }
         const models = Object.values(provider.models)
@@ -300,7 +300,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
           setModelStore("model", a.name, { ...val })
         },
         cycleFavorite(direction: 1 | -1) {
-          const favorites = modelStore.favorite.filter((item) => isModelValid(item))
+          const favorites = modelStore.favorite.filter((item) => isModelValid(item, sync.data.provider))
           if (!favorites.length) {
             toast.show({
               variant: "info",
@@ -331,7 +331,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
         },
         set(model: { providerID: string; modelID: string }, options?: { recent?: boolean }) {
           batch(() => {
-            if (!isModelValid(model)) {
+            if (!isModelValid(model, sync.data.provider)) {
               toast.show({
                 message: `模型 ${model.providerID}/${model.modelID} 无效`,
                 variant: "warning",
@@ -350,7 +350,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
         },
         toggleFavorite(model: { providerID: string; modelID: string }) {
           batch(() => {
-            if (!isModelValid(model)) {
+            if (!isModelValid(model, sync.data.provider)) {
               toast.show({
                 message: `模型 ${model.providerID}/${model.modelID} 无效`,
                 variant: "warning",
@@ -544,7 +544,7 @@ export const { use: useLocal, provider: LocalProvider } = createSimpleContext({
     createEffect(() => {
       const value = agent.current()
       if (!value?.model) return
-      if (isModelValid(value.model)) {
+      if (isModelValid(value.model, sync.data.provider)) {
         lastInvalidModelKey = ""
         return
       }

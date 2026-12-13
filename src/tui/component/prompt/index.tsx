@@ -15,7 +15,7 @@ import { createEffect, createMemo, onMount, createSignal, onCleanup, on, Show, S
 import { registerGyccodeSpinner } from "../register-spinner"
 import path from "path"
 import { fileURLToPath } from "url"
-import { useLocal } from "../../context/local"
+import { useLocal, isModelValid } from "../../context/local"
 import { Flag } from "@gyccode/core/flag/flag"
 import { tint, useTheme } from "../../context/theme"
 import { EmptyBorder, SplitBorder } from "../../ui/border"
@@ -1084,7 +1084,7 @@ title: "打开编辑器",
       return true
     }
     const selectedModel = local.model.current()
-    if (!selectedModel) {
+    if (!selectedModel || !isModelValid(selectedModel, sync.data.provider)) {
       void promptModelWarning()
       return false
     }
