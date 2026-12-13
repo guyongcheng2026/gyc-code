@@ -11,10 +11,10 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 11 |
+| 总提交数 | 14 |
 | 首个提交日期 | 2026-12-13 |
 | 最近提交日期 | 2026-12-13 |
-| 当前 HEAD | `9f31bc7410` |
+| 当前 HEAD | `fb46fd3baa` |
 
 > 采集时间：2026-12-13。
 <!-- AUTO:HISTORY_STATS:END -->
@@ -31,6 +31,9 @@
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
+| 2026-12-13 | `fb46fd3baa` | fix(tui): 流式 delta 攒批窗口 30ms 改 16ms，对标 pi agent 16ms 流式节奏，降低快速流式输出时的窗口抖动 |
+| 2026-12-13 | `3cbf61ea2e` | fix: 静默 dotenv 加载日志；发送提示词失败改为用会话小模型做上下文压缩且不再 orDie；记忆抽取默认模型改为 deepseek-flash |
+| 2026-12-13 | `38501ad8d8` | docs: 刷新 ATLAS/HISTORY AUTO 数据区（gen-atlas.mjs 幂等） |
 | 2026-12-13 | `9f31bc7410` | fix(tui): 发送前拦截失效模型，避免 session.prompt 500 误导「发送提示词失败」 |
 | 2026-12-13 | `974be91dfd` | chore(build): bundle.gen.ts 随官方构建重生成（换行符归一 LF）；同时修复本次会话中断根因——15:34 稳定性修复 ddbc476547 未重建 dist，已重建并验证生效 |
 | 2026-12-13 | `ddbc476547` | fix(stability): 会话每隔几分钟中断根因修复及P0/P1/P2缺陷修复 |
