@@ -1235,6 +1235,32 @@ export function toPublicInfo(provider: Info): Info {
   return safe as Info
 }
 
+/**
+ * 归一化自带 provider 前缀的模型键。
+ *
+ * models.dev 目录里个别模型 ID 就是 "openrouter/free"、"openrouter/auto" 这种带前缀的形式，
+ * 与 `provider/model` 的解析规则冲突：配置写 `openrouter/free` 会被拆成
+ * provider=openrouter + model=free，而查找键是 "openrouter/free"，永远匹配不上，
+ * 每次发送都抛 ModelNotFound 并中断会话。这里把查找键归一化为去掉前缀的形式，
+ * api.id 保留原值（服务端仍认完整 ID）。
+ */
+export function normalizeSelfPrefixedModels(
+  providerID: string,
+  models: Record<string, { id: string; api: { id: string } }>,
+): void {
+  const prefix = `${providerID}/`
+  for (const [rawID, model] of Object.entries(models)) {
+    if (!rawID.startsWith(prefix)) continue
+    const stripped = rawID.slice(prefix.length)
+    // 归一化后的键已被真实模型占用时不动，避免覆盖目录里的正常条目。
+    if (!stripped || models[stripped] !== undefined) continue
+    model.api.id = model.api.id || model.id || rawID
+    delete models[rawID]
+    model.id = ModelV2.ID.make(stripped)
+    models[stripped] = model
+  }
+}
+
 export function defaultModelIDs<T extends { models: Record<string, { id: string }> }>(providers: Record<string, T>) {
   // 空 models（全部被状态过滤或尚未发现）时不能直接取 [0]：这是配置/HTTP 的
   // 热路径，一处 TypeError 会让整个 provider 列表解析失败。
@@ -1787,6 +1813,8 @@ const layer = Layer.effect(
           }
 
           const configProvider = cfg.provider?.[providerID]
+
+          normalizeSelfPrefixedModels(providerID, provider.models)
 
           for (const [modelID, model] of Object.entries(provider.models)) {
             model.api.id = model.api.id ?? model.id ?? modelID
