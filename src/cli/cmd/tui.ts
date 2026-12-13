@@ -201,11 +201,17 @@ export const TuiThreadCommand = cmd({
       const pool = createWorkerPool({ file, external })
       const ensureWorker = (): RpcClient => {
         const c = pool.ensure()
-        if (!c) {
-          UI.error("TUI worker unavailable (circuit breaker opened after repeated crashes). Restart gyc.")
-          process.exit(1)
+        if (c) return c
+        // P1-9：熔断后 ensure() 恒返回 undefined，此前直接 exit(1) —— 会丢掉整个会话，
+        // 而熔断往往只是瞬时问题（60s 内连续 3 次崩溃，之后进程已恢复）。
+        // 先自愈：重置熔断并重试一次；仍失败才提示并退出。
+        if (pool.isCircuitOpen()) {
+          pool.resetCircuit()
+          const retried = pool.ensure()
+          if (retried) return retried
         }
-        return c
+        UI.error("TUI worker unavailable (circuit breaker opened after repeated crashes). Restart gyc.")
+        process.exit(1)
       }
       // 立即预热：与主进程的 TuiConfig/网络选项准备并行（不等到首请求才冷启）。
       const client = ensureWorker()

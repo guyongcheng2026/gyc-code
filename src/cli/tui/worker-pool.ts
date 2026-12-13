@@ -45,9 +45,24 @@ export type WorkerPool = {
   stop: () => Promise<void>
   /** Check if pool is in circuit-breaker open state (too many restarts). */
   isCircuitOpen: () => boolean
+  /**
+   * 手动重置熔断（P1-9）。
+   * 熔断后 ensure() 恒返回 undefined、成功计数不再增长 → 没有自愈路径，
+   * 界面会一直「假死」。提供显式重置，供 UI 提示用户后恢复。
+   */
+  resetCircuit: () => void
 }
 
-export function createWorkerPool(opts: { file: URL | string; external: boolean }): WorkerPool {
+export function createWorkerPool(opts: {
+  file: URL | string
+  external: boolean
+  /**
+   * 会话是否正在生成（P1-9）。
+   * 为 true 时跳过空闲卸载——pendingCount 只反映 RPC 请求，
+   * 覆盖不到「已提交、正在流式生成」的状态，否则会聊到一半被卸载。
+   */
+  isBusy?: () => boolean
+}): WorkerPool {
   let currentWorker: Worker | undefined
   let currentClient: RpcClient | undefined
   let restarts = 0
@@ -159,6 +174,9 @@ export function createWorkerPool(opts: { file: URL | string; external: boolean }
         if (stopped || !currentWorker || !currentClient) return
         if (opts.external) return
         if (currentClient.pendingCount() > 0) return
+        // P1-9：会话正在生成时不得卸载。pendingCount 只统计 RPC 请求，
+        // 而流式生成期可能长时间无新 RPC → 会被误判为空闲并卸载，表现为「聊到一半断」。
+        if (opts.isBusy?.() === true) return
         if (Date.now() - lastActiveAt < IDLE_UNLOAD_SEC * 1000) return
         const worker = currentWorker
         currentWorker = undefined
@@ -193,5 +211,14 @@ export function createWorkerPool(opts: { file: URL | string; external: boolean }
 
   const isCircuitOpen = (): boolean => circuitOpen
 
-  return { ensure, touch: touchActive, stop, isCircuitOpen }
+  const resetCircuit = (): void => {
+    // 熔断后 ensure() 恒返回 undefined，成功计数不再增长 → 无自愈路径。
+    // 显式重置给 UI 一个恢复入口（提示用户后重试即可）。
+    restarts = 0
+    successfulRuns = 0
+    circuitOpen = false
+    lastRestartAt = 0
+  }
+
+  return { ensure, touch: touchActive, stop, isCircuitOpen, resetCircuit }
 }
