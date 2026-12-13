@@ -147,6 +147,16 @@ export class RenderHealthMonitor {
     return this.errorStamps.filter((at) => at >= cutoff).length >= this.errorBurstThreshold
   }
 
+  /**
+   * 清空突发计数（首次熔断后给一次恢复机会）。
+   *
+   * 为什么需要：熔断直接 exit(1) 会丢掉整个会话，比"界面短暂卡顿"代价大得多。
+   * 上层在首次达阈值时调用本方法重置窗口，若冷却后仍持续抛错才真正降级退出。
+   */
+  resetErrorBurst(): void {
+    this.errorStamps = []
+  }
+
   reset(): void {
     this.samples.length = 0
     this.errorCount = 0

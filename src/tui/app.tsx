@@ -393,13 +393,22 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
       // 那时 degradeToSafeModeAndExit 早已赋值。用 let + 可选调用避免时序假设。
       let degradeToSafeModeAndExit: ((error: unknown, code: number) => Promise<void>) | undefined
       // payload 结构已核实为 { error: Error, renderable }（chunk-node-wp7ct2m6.js:10163）
+      // 首次熔断只清计数给一次恢复机会；二次才真正降级退出。
+      // 依据：降级退出会丢掉整个会话（用户已多次反馈"经常中断退出"），
+      // 代价远大于界面短暂异常；而真正卡死的界面在恢复窗口内仍会继续抛错。
+      let renderBurstStrikes = 0
       const onRenderError = (payload: { error?: unknown }) => {
         const error = payload?.error ?? new Error("render:error 无 error 字段")
         renderHealth.noteError()
         // 突发熔断：opentui 渲染循环抛错后会按帧重试
         //（chunk-node-wp7ct2m6.js:10171-10174），流式期 60fps 即 60 次/秒。
-        // 界面此时已不可用，继续苟活只会空烧 CPU，降级到安全模式给出可读摘要。
         if (renderHealth.exceedsBurstThreshold()) {
+          if (renderBurstStrikes < 1) {
+            renderBurstStrikes += 1
+            renderHealth.resetErrorBurst()
+            logError("tui.render", error, { stage: "render", burst: "first-strike-recovered" })
+            return
+          }
           void degradeToSafeModeAndExit?.(error, 1)
           return
         }
@@ -540,12 +549,22 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
             writeMainCrash("uncaughtException", error)
             void degrade(error, 1)
           }
+          // 未知 rejection 也先给恢复机会：连续 3 次才降级退出。
+          // 依据（2026-12-13）：单个未知 rejection 往往是某个 fire-and-forget 的瞬时失败，
+          // 直接 exit 会丢掉整个会话（用户反馈"经常中断退出"）；真正的持续故障会在
+          // 短时间内连续触发，3 次阈值仍能兜住。
+          let unknownRejectionStrikes = 0
           const onUnhandledRejection = (reason: unknown) => {
             // 可恢复的瞬时错误（限流 429 / SSE 超时 / 网络抖动 / 原子写竞争）：
             // 记日志继续运行，不再降级/退出（2026-08-28 实证：这些错误曾多次
             // 以 unhandledRejection 击穿 TUI，表现为运行几分钟后回到终端）。
             if (isRecoverableRejection(reason)) {
               writeMainCrash("unhandledRejection-recoverable", reason)
+              return
+            }
+            unknownRejectionStrikes += 1
+            if (unknownRejectionStrikes < 3) {
+              writeMainCrash("unhandledRejection-deferred", reason)
               return
             }
             writeMainCrash("unhandledRejection", reason)
