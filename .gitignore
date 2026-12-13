@@ -9,6 +9,7 @@ Desktop.ini
 
 # 构建产物与依赖不入库
 node_modules/
+node/
 dist/
 dist.tmp/
 src/webapp/dist/
