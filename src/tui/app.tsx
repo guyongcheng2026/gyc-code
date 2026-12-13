@@ -637,6 +637,9 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
           // 堆自身超线也要求连续确认：单次采样可能正好落在 GC 前的瞬时峰值上，
           // 首次仅降载 + GC，避免为一个可恢复的尖峰销毁用户会话。
           let heapFatalStreak = 0
+      // P1-10：堆首次严重超标时先降载（GC + 告警）并重置观察窗，
+      // 二次严重才真正退出——堆刚过 85% 往往还能救回，直接退出会白丢会话。
+      let memoryDegraded = false
           const FATAL_STREAK_LIMIT = 5
           const totalMem = os.totalmem()
           const lowMemMachine = totalMem <= 4 * 1024 * 1024 * 1024
@@ -787,15 +790,30 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
                   // 且此处正是内存告急时刻，再走 logError 会额外分配、可能加剧压力。
                 })
                 runGc()
-                // 落屏提示 + 退出后 stderr 可见的原因说明（2026-08-28）
-                publishMemoryAlert({ level: "severe", rssMB, totalMB, freeMB })
-                exit.reason = new Error(
-                  `gyc tui 因系统内存不足已退出（已用 ${rssMB}MB / 总内存 ${totalMB}MB，可用 ${freeMB}MB）。建议关闭与 gyc tui 无关的程序（浏览器、大型 IDE、视频播放器等）释放内存后重试。`,
-                )
-                try {
-                  destroyRenderer(renderer)
-                } catch {
-                  // 退出前清理尽力而为：失败不阻断退出
+                if (!memoryDegraded) {
+                  // P1-10 首次严重：先降载而不是立刻退出。
+                  // 已做 runGc()；再告警用户、重置观察窗，给一个采样周期的喘息机会。
+                  // 若降载后仍连续超线，下一次会走下面的退出分支。
+                  memoryDegraded = true
+                  heapFatalStreak = 0
+                  publishMemoryAlert({ level: "severe", rssMB, totalMB, freeMB })
+                  void appendFile(
+                    join(global.log, "gyccode.log"),
+                    `timestamp=${new Date().toISOString()} level=Warn run=main memory-degrade-first-strike rss=${rssMB}MB heap=${heapUsedMB}/${heapLimitMB}MB\n`,
+                  ).catch(() => {
+                    // 诊断旁路失败可忽略
+                  })
+                } else {
+                  // 降载后仍连续超线 → 真致命，退出并给出可读原因。
+                  publishMemoryAlert({ level: "severe", rssMB, totalMB, freeMB })
+                  exit.reason = new Error(
+                    `gyc tui 因系统内存不足已退出（已用 ${rssMB}MB / 总内存 ${totalMB}MB，可用 ${freeMB}MB）。已尝试降载（GC）仍不足，建议关闭与 gyc tui 无关的程序（浏览器、大型 IDE、视频播放器等）释放内存后重试。`,
+                  )
+                  try {
+                    destroyRenderer(renderer)
+                  } catch {
+                    // 退出前清理尽力而为：失败不阻断退出
+                  }
                 }
               } else if (systemFatal) {
                 // 系统可用内存紧张：连续多轮确认才退出，防启动瞬态误杀

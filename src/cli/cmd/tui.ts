@@ -44,9 +44,40 @@ function createWorkerFetch(client: () => RpcClient): typeof fetch {
 function createEventSource(client: () => RpcClient): EventSource {
   return {
     subscribe: async (handler) => {
-      return client().on<GlobalEvent>("global.event", (e) => {
+      // P0-3：worker 崩溃重启 / 空闲卸载后会重建 client 并清空旧监听器。
+      // 若只在 subscribe 时绑一次，界面将永久收不到 global.event —— 表现为
+      // 「会话不再刷新、状态卡住」的假死。这里持有当前绑定，并在 client
+      // 实例发生变化时自动把订阅迁移到新实例。
+      let bound = client()
+      let off = bound.on<GlobalEvent>("global.event", (e) => {
         handler(e)
       })
+      let stopped = false
+      const reattach = () => {
+        if (stopped) return
+        let next: RpcClient
+        try {
+          next = client()
+        } catch {
+          // 重建窗口内取 client 可能抛错，下一轮再试
+          return
+        }
+        if (next === bound) return
+        off?.()
+        bound = next
+        off = bound.on<GlobalEvent>("global.event", (e) => {
+          handler(e)
+        })
+      }
+      // 轻量巡检（1s）：ensureWorker 会复用存活 worker 的 client，
+      // 因此正常路径下 next === bound，零副作用；只在真正重建后才重绑。
+      const timer = setInterval(reattach, 1000)
+      ;(timer as { unref?: () => void }).unref?.()
+      return () => {
+        stopped = true
+        clearInterval(timer)
+        off?.()
+      }
     },
   }
 }
