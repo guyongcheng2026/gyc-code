@@ -2,6 +2,7 @@
 import { Effect } from "effect"
 import { effectCmd } from "../effect-cmd"
 import { readFile, readdir } from "fs/promises"
+import { Dirent } from "node:fs"
 import path from "path"
 import { skillsRoot } from "@/learning/paths"
 
@@ -45,7 +46,7 @@ export const SkillsCommand = effectCmd({
   describe: "列出已沉淀技能及其信任评级",
   handler: Effect.fn("Cli.skills")(function* () {
     const root = skillsRoot()
-    let entries
+    let entries: Dirent[] = []
     try {
       entries = yield* Effect.promise(() => readdir(root, { withFileTypes: true }))
     } catch {

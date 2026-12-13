@@ -80,7 +80,7 @@ const TRUST_THRESHOLD = 60
 
 function isTrusted(skill: Pick<SkillInfo, "signed" | "trustScore">): boolean {
   if (skill.signed === true) return true
-  return Number.isFinite(skill.trustScore) && skill.trustScore >= TRUST_THRESHOLD
+  return Number.isFinite(skill.trustScore ?? 0) && (skill.trustScore ?? 0) >= TRUST_THRESHOLD
 }
 
 /** 验证技能签名：签名存在且非空，即视为来源可信。 */

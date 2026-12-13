@@ -12,15 +12,14 @@ import { render } from "@opentui/solid"
 test("generateSyntax/generateSubtleSyntax 绑定渲染器 scene 后可驱动 markdown", async () => {
   const theme = resolveTheme(DEFAULT_THEMES.gyccode!, "dark")
   const setup = await createTestRenderer({ width: 80, height: 12 })
-  const syntax = generateSyntax(theme, setup.renderer.nativeScene)
-  const subtle = generateSubtleSyntax(theme, setup.renderer.nativeScene)
+  const syntax = generateSyntax(theme)
+  const subtle = generateSubtleSyntax(theme)
   expect(syntax).toBeInstanceOf(SyntaxStyle)
   expect(subtle).toBeInstanceOf(SyntaxStyle)
   await render(
-    () => <box><markdown content={"# 标题\n\n**粗体** 与 `代码`"} syntaxStyle={syntax} /></box>,
+    () => <markdown content={"# 标题\n\n**粗体** 与 `代码`"} syntaxStyle={syntax} />,
     setup.renderer,
   )
   await setup.flush()
   expect(setup.captureCharFrame()).toContain("标题")
-  await setup.dispose()
 }, 30_000)

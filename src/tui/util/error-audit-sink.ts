@@ -13,7 +13,7 @@
  * 与 `core/observability/logging.ts` 的 fileLogger 同一文件、同一条 rotation
  * 链，保证错误事后可检索。写入失败一律吞掉：记错误绝不能成为新的故障源。
  */
-import { appendFile } from "node:fs/promises"
+import { appendFile, stat, rename } from "node:fs/promises"
 import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { Global } from "@core/global"
@@ -33,9 +33,21 @@ export function installTuiErrorAuditSink(file = path.join(Global.Path.log, "gycc
   const queue: string[] = []
   let scheduled = false
   const MAX_QUEUE = 500
-  const flush = () => {
+  const ROTATE_MAX_BYTES = 10 * 1024 * 1024 // 10MB，超过则轮转，防止 gyccode.log 无界增长
+  const rotateIfNeeded = async (): Promise<void> => {
+    try {
+      const { size } = await stat(file)
+      if (size < ROTATE_MAX_BYTES) return
+      const rotated = `${file}.1`
+      await rename(file, rotated)
+    } catch {
+      // 文件不存在或重命名失败：跳过轮转，写入失败本身会被 appendFile 的 catch 吞掉
+    }
+  }
+  const flush = async () => {
     scheduled = false
     if (queue.length === 0) return
+    await rotateIfNeeded()
     const batch = queue.splice(0, queue.length).join("")
     void appendFile(file, batch).catch(() => {
       // 审计写入失败不改变主流程

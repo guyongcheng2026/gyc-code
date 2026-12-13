@@ -1,4 +1,4 @@
-import { CliRenderEvents, SyntaxStyle, type NativeResourceOwner, type TerminalColors } from "@opentui/core"
+import { CliRenderEvents, SyntaxStyle, type TerminalColors } from "@opentui/core"
 import { useRenderer } from "@opentui/solid"
 import {
   DEFAULT_THEMES,
@@ -287,13 +287,13 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
 
     createEffect(() => renderer.setBackgroundColor(values().background))
 
-    const syntax = createSyntaxStyleMemo((owner) => generateSyntax(values(), owner))
-    const subtleSyntax = createSyntaxStyleMemo((owner) => generateSubtleSyntax(values(), owner))
+    const syntax = createSyntaxStyleMemo(() => generateSyntax(values()))
+    const subtleSyntax = createSyntaxStyleMemo(() => generateSubtleSyntax(values()))
 
     return {
       theme: new Proxy(values(), {
-        get(_target, prop) {
-          return values()[prop]
+        get(_target, prop: PropertyKey) {
+          return (values() as Record<PropertyKey, unknown>)[prop]
         },
       }),
       get selected() {
@@ -321,7 +321,7 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
   },
 })
 
-export function createSyntaxStyleMemo(factory: (owner: NativeResourceOwner) => SyntaxStyle) {
+export function createSyntaxStyleMemo(factory: () => SyntaxStyle) {
   const renderer = useRenderer()
   const retained = new Set<SyntaxStyle>()
   let current: SyntaxStyle | undefined
@@ -345,7 +345,7 @@ export function createSyntaxStyleMemo(factory: (owner: NativeResourceOwner) => S
 
   return createMemo(() => {
     const previous = current
-    current = factory(renderer.nativeScene)
+    current = factory()
     if (previous) release(previous)
     return current
   })

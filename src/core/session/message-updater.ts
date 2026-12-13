@@ -100,7 +100,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
 
     return Effect.gen(function* () {
     yield* (SessionEvent.All as any).match(event, {
-      "session.next.agent.switched": (event) => {
+      "session.next.agent.switched": (event: any) => {
         return adapter.appendMessage(
           SessionMessage.AgentSwitched.make({
             id: event.data.messageID,
@@ -111,7 +111,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
           }),
         )
       },
-      "session.next.model.switched": (event) => {
+      "session.next.model.switched": (event: any) => {
         return adapter.appendMessage(
           SessionMessage.ModelSwitched.make({
             id: event.data.messageID,
@@ -127,7 +127,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
       "session.cwd": () => Effect.void,
       "session.goal": () => Effect.void,
       "session.instructions": () => Effect.void,
-      "session.next.prompted": (event) => {
+      "session.next.prompted": (event: any) => {
         return adapter.appendMessage(
           SessionMessage.User.make({
             id: event.data.messageID,
@@ -141,7 +141,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
         )
       },
       "session.next.prompt.admitted": () => Effect.void,
-      "session.next.context.updated": (event) =>
+      "session.next.context.updated": (event: any) =>
         adapter.appendMessage(
           SessionMessage.System.make({
             id: event.data.messageID,
@@ -150,7 +150,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
             time: { created: event.data.timestamp },
           }),
         ),
-      "session.next.synthetic": (event) => {
+      "session.next.synthetic": (event: any) => {
         return adapter.appendMessage(
           SessionMessage.Synthetic.make({
             sessionID: event.data.sessionID,
@@ -161,7 +161,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
           }),
         )
       },
-      "session.next.shell.started": (event) => {
+      "session.next.shell.started": (event: any) => {
         return adapter.appendMessage(
           SessionMessage.Shell.make({
             id: event.data.messageID,
@@ -174,7 +174,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
           }),
         )
       },
-      "session.next.shell.ended": (event) => {
+      "session.next.shell.ended": (event: any) => {
         return Effect.gen(function* () {
           const currentShell = yield* adapter.getCurrentShell(event.data.callID)
           if (currentShell) {
@@ -187,7 +187,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
           }
         })
       },
-      "session.next.step.started": (event) => {
+      "session.next.step.started": (event: any) => {
         return Effect.gen(function* () {
           const currentAssistant = yield* adapter.getCurrentAssistant()
           if (currentAssistant) {
@@ -210,7 +210,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
           )
         })
       },
-      "session.next.step.ended": (event) => {
+      "session.next.step.ended": (event: any) => {
         return updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
           draft.time.completed = event.data.timestamp
           draft.finish = event.data.finish
@@ -224,33 +224,33 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
             }
         })
       },
-      "session.next.step.failed": (event) => {
+      "session.next.step.failed": (event: any) => {
         return updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
           draft.time.completed = event.data.timestamp
           draft.finish = "error"
           draft.error = event.data.error
         })
       },
-      "session.next.text.started": (event) => {
+      "session.next.text.started": (event: any) => {
         return updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
           draft.content.push(
             castDraft(SessionMessage.AssistantText.make({ type: "text", id: event.data.textID, text: "" })),
           )
         })
       },
-      "session.next.text.delta": (event) => {
+      "session.next.text.delta": (event: any) => {
         return updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
           const match = latestText(draft, event.data.textID)
           if (match) match.text += event.data.delta
         })
       },
-      "session.next.text.ended": (event) => {
+      "session.next.text.ended": (event: any) => {
         return updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
           const match = latestText(draft, event.data.textID)
           if (match) match.text = event.data.text
         })
       },
-      "session.next.tool.input.started": (event) => {
+      "session.next.tool.input.started": (event: any) => {
         return updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
           draft.content.push(
             castDraft(
@@ -266,13 +266,13 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
         })
       },
       "session.next.tool.input.delta": () => Effect.void,
-      "session.next.tool.input.ended": (event) => {
+      "session.next.tool.input.ended": (event: any) => {
         return updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
           const match = latestTool(draft, event.data.callID)
           if (match && match.state.status === "pending") match.state.input = event.data.text
         })
       },
-      "session.next.tool.called": (event) => {
+      "session.next.tool.called": (event: any) => {
         return updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
           const match = latestTool(draft, event.data.callID)
           if (match) {
@@ -289,7 +289,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
           }
         })
       },
-      "session.next.tool.progress": (event) => {
+      "session.next.tool.progress": (event: any) => {
         return updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
           const match = latestTool(draft, event.data.callID)
           if (match && match.state.status === "running") {
@@ -298,7 +298,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
           }
         })
       },
-      "session.next.tool.success": (event) => {
+      "session.next.tool.success": (event: any) => {
         return updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
           const match = latestTool(draft, event.data.callID)
           if (match && match.state.status === "running") {
@@ -321,7 +321,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
           }
         })
       },
-      "session.next.tool.failed": (event) => {
+      "session.next.tool.failed": (event: any) => {
         return updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
           const match = latestTool(draft, event.data.callID)
           if (match && (match.state.status === "pending" || match.state.status === "running")) {
@@ -344,7 +344,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
           }
         })
       },
-      "session.next.reasoning.started": (event) => {
+      "session.next.reasoning.started": (event: any) => {
         return updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
           draft.content.push(
             castDraft(
@@ -359,13 +359,13 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
           )
         })
       },
-      "session.next.reasoning.delta": (event) => {
+      "session.next.reasoning.delta": (event: any) => {
         return updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
           const match = latestReasoning(draft, event.data.reasoningID)
           if (match) match.text += event.data.delta
         })
       },
-      "session.next.reasoning.ended": (event) => {
+      "session.next.reasoning.ended": (event: any) => {
         return updateOwnedAssistant(event.data.assistantMessageID, (draft) => {
           const match = latestReasoning(draft, event.data.reasoningID)
           if (match) {
@@ -378,7 +378,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
       "session.next.retried": () => Effect.void,
       "session.next.compaction.started": () => Effect.void,
       "session.next.compaction.delta": () => Effect.void,
-      "session.next.compaction.ended": (event) => {
+      "session.next.compaction.ended": (event: any) => {
         return adapter.appendMessage(
           SessionMessage.Compaction.make({
             id: event.data.messageID,

@@ -488,7 +488,7 @@ const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const events = (yield* EventV2.Service) as any
     const { db } = yield* Database.Service
-    yield* events.project(SessionV1.Event.Created, (event) =>
+    yield* events.project(SessionV1.Event.Created, (event: any) =>
       Effect.gen(function* () {
         const stored = yield* db
           .insert(SessionTable)
@@ -508,7 +508,7 @@ const layer = Layer.effectDiscard(
         }
       }),
     )
-    yield* events.project(SessionV1.Event.Updated, (event) =>
+    yield* events.project(SessionV1.Event.Updated, (event: any) =>
       db
         .update(SessionTable)
         .set(sessionRow(event.data.info))
@@ -516,7 +516,7 @@ const layer = Layer.effectDiscard(
         .run()
         .pipe(Effect.orDie),
     )
-    yield* events.project(SessionEvent.Moved, (event) =>
+    yield* events.project(SessionEvent.Moved, (event: any) =>
       Effect.gen(function* () {
         yield* db
           .update(SessionTable)
@@ -532,10 +532,10 @@ const layer = Layer.effectDiscard(
         yield* SessionContextEpoch.reset(db, event.data.sessionID)
       }),
     )
-    yield* events.project(SessionV1.Event.Deleted, (event) =>
+    yield* events.project(SessionV1.Event.Deleted, (event: any) =>
       db.delete(SessionTable).where(eq(SessionTable.id, event.data.sessionID)).run().pipe(Effect.orDie),
     )
-    yield* events.project(SessionV1.Event.MessageUpdated, (event) =>
+    yield* events.project(SessionV1.Event.MessageUpdated, (event: any) =>
       Effect.gen(function* () {
         const time_created = event.data.info.time.created
         const id = event.data.info.id
@@ -549,7 +549,7 @@ const layer = Layer.effectDiscard(
           .pipe(Effect.orDie)
       }),
     )
-    yield* events.project(SessionV1.Event.MessageRemoved, (event) =>
+    yield* events.project(SessionV1.Event.MessageRemoved, (event: any) =>
       Effect.gen(function* () {
         const rows = yield* db
           .select()
@@ -568,7 +568,7 @@ const layer = Layer.effectDiscard(
           .pipe(Effect.orDie)
       }),
     )
-    yield* events.project(SessionV1.Event.PartRemoved, (event) =>
+    yield* events.project(SessionV1.Event.PartRemoved, (event: any) =>
       Effect.gen(function* () {
         const row = yield* db
           .select()
@@ -585,7 +585,7 @@ const layer = Layer.effectDiscard(
           .pipe(Effect.orDie)
       }),
     )
-    yield* events.project(SessionV1.Event.PartUpdated, (event) =>
+    yield* events.project(SessionV1.Event.PartUpdated, (event: any) =>
       Effect.gen(function* () {
         const id = event.data.part.id
         const messageID = event.data.part.messageID
@@ -617,7 +617,7 @@ const layer = Layer.effectDiscard(
         }
       }),
     )
-    yield* events.project(SessionEvent.AgentSwitched, (event) =>
+    yield* events.project(SessionEvent.AgentSwitched, (event: any) =>
       db
         .update(SessionTable)
         .set({ agent: event.data.agent, time_updated: DateTime.toEpochMillis(event.data.timestamp) })
@@ -625,7 +625,7 @@ const layer = Layer.effectDiscard(
         .run()
         .pipe(Effect.orDie, Effect.andThen(run(db, event))),
     )
-    yield* events.project(SessionEvent.ModelSwitched, (event) =>
+    yield* events.project(SessionEvent.ModelSwitched, (event: any) =>
       Effect.gen(function* () {
         yield* db
           .update(SessionTable)
@@ -636,7 +636,7 @@ const layer = Layer.effectDiscard(
         yield* run(db, event)
       }),
     )
-    yield* events.project(SessionEvent.Prompted, (event) =>
+    yield* events.project(SessionEvent.Prompted, (event: any) =>
       Effect.gen(function* () {
         if (event.durable === undefined) return yield* Effect.die("Durable Session event is missing aggregate sequence")
         yield* SessionInput.projectPrompted(db, {
@@ -650,7 +650,7 @@ const layer = Layer.effectDiscard(
         yield* run(db, event)
       }),
     )
-    yield* events.project(SessionEvent.PromptAdmitted, (event) =>
+    yield* events.project(SessionEvent.PromptAdmitted, (event: any) =>
       Effect.gen(function* () {
         if (event.durable === undefined) return yield* Effect.die("Durable Session event is missing aggregate sequence")
         yield* SessionInput.projectAdmitted(db, {
@@ -663,26 +663,26 @@ const layer = Layer.effectDiscard(
         })
       }),
     )
-    yield* events.project(SessionEvent.ContextUpdated, (event) => run(db, event))
-    yield* events.project(SessionEvent.Synthetic, (event) => run(db, event))
-    yield* events.project(SessionEvent.Shell.Started, (event) => run(db, event))
-    yield* events.project(SessionEvent.Shell.Ended, (event) => run(db, event))
-    yield* events.project(SessionEvent.Step.Started, (event) => run(db, event))
-    yield* events.project(SessionEvent.Step.Ended, (event) => run(db, event))
-    yield* events.project(SessionEvent.Step.Failed, (event) => run(db, event))
-    yield* events.project(SessionEvent.Text.Started, (event) => run(db, event))
-    yield* events.project(SessionEvent.Text.Ended, (event) => run(db, event))
-    yield* events.project(SessionEvent.Tool.Input.Started, (event) => run(db, event))
-    yield* events.project(SessionEvent.Tool.Input.Ended, (event) => run(db, event))
-    yield* events.project(SessionEvent.Tool.Called, (event) => run(db, event))
-    yield* events.project(SessionEvent.Tool.Progress, (event) => run(db, event))
-    yield* events.project(SessionEvent.Tool.Success, (event) => run(db, event))
-    yield* events.project(SessionEvent.Tool.Failed, (event) => run(db, event))
-    yield* events.project(SessionEvent.Reasoning.Started, (event) => run(db, event))
-    yield* events.project(SessionEvent.Reasoning.Ended, (event) => run(db, event))
-    // yield* events.project(SessionEvent.Retried, (event) => run(db, event))
-    yield* events.project(SessionEvent.Compaction.Ended, (event) => run(db, event))
-    yield* events.project(SessionEvent.RevertEvent.Staged, (event) =>
+    yield* events.project(SessionEvent.ContextUpdated, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Synthetic, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Shell.Started, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Shell.Ended, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Step.Started, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Step.Ended, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Step.Failed, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Text.Started, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Text.Ended, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Tool.Input.Started, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Tool.Input.Ended, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Tool.Called, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Tool.Progress, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Tool.Success, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Tool.Failed, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Reasoning.Started, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Reasoning.Ended, (event: any) => run(db, event))
+    // yield* events.project(SessionEvent.Retried, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.Compaction.Ended, (event: any) => run(db, event))
+    yield* events.project(SessionEvent.RevertEvent.Staged, (event: any) =>
       db
         .update(SessionTable)
         .set({
@@ -693,7 +693,7 @@ const layer = Layer.effectDiscard(
         .run()
         .pipe(Effect.orDie, Effect.asVoid),
     )
-    yield* events.project(SessionEvent.RevertEvent.Cleared, (event) =>
+    yield* events.project(SessionEvent.RevertEvent.Cleared, (event: any) =>
       db
         .update(SessionTable)
         .set({ revert: null, time_updated: DateTime.toEpochMillis(event.data.timestamp) })
@@ -701,7 +701,7 @@ const layer = Layer.effectDiscard(
         .run()
         .pipe(Effect.orDie, Effect.asVoid),
     )
-    yield* events.project(SessionEvent.RevertEvent.Committed, (event) =>
+    yield* events.project(SessionEvent.RevertEvent.Committed, (event: any) =>
       Effect.gen(function* () {
         const boundary = yield* db
           .select({ seq: SessionMessageTable.seq })

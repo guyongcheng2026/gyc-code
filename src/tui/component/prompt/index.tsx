@@ -265,7 +265,7 @@ export function Prompt(props: PromptProps) {
       setTimeout(() => {
         // setTimeout is a workaround and needs to be addressed properly
         if (!input || input.isDestroyed) return
-        ;(input.getLayout() as any).markDirty()
+        ;(input as any).getLayout?.().markDirty()
         input.gotoBufferEnd()
         renderer.requestRender()
       }, 0)
@@ -1343,7 +1343,7 @@ title: "打开编辑器",
 
     setTimeout(() => {
       if (!input || input.isDestroyed) return
-      ;(input.getLayout() as any).markDirty()
+      ;(input as any).getLayout?.().markDirty()
       renderer.requestRender()
     }, 0)
   }

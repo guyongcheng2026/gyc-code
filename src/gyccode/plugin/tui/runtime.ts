@@ -956,7 +956,9 @@ async function installPluginBySpec(
     }
   }
 
-  const manifest = (await readPluginManifest(install.target)) as { ok: boolean; code?: string; file?: string; targets?: any[] }
+  const target = install.target
+  if (typeof target !== "string") return { ok: false, message: "install target is missing" }
+  const manifest = (await readPluginManifest(target)) as { ok: boolean; code?: string; file?: string; targets?: any[] }
   if (!manifest.ok) {
     if (manifest.code === "manifest_no_targets") {
       return {
@@ -973,7 +975,7 @@ async function installPluginBySpec(
 
   const patch = (await patchPluginConfig({
     spec,
-    targets: manifest.targets,
+    targets: manifest.targets ?? [],
     global,
     vcs: dir.worktree && dir.worktree !== "/" ? "git" : undefined,
     worktree: dir.worktree,
@@ -993,7 +995,7 @@ async function installPluginBySpec(
     }
   }
 
-  const tui = manifest.targets.find((item) => item.kind === "tui")
+  const tui = (manifest.targets ?? []).find((item) => item.kind === "tui")
   if (tui) {
     const file = patch.items?.find((item) => item.kind === "tui")?.file
     const next = tui.opts ? ([spec, tui.opts] as ConfigPluginV1.Spec) : spec

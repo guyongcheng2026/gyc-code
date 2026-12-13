@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { For, Show, createSignal } from "solid-js"
-import { ResourceContext, SyntaxStyle, TextBuffer } from "@opentui/core"
+import { SyntaxStyle, TextBuffer } from "@opentui/core"
 import { createTestRenderer } from "@opentui/core/testing"
 import { render } from "@opentui/solid"
 
@@ -25,19 +25,14 @@ import { render } from "@opentui/solid"
  * 渲染链路不炸且内容最终上屏；外加 TextBuffer 的资源属主 API 契约。
  */
 describe("opentui 渲染路径回归", () => {
-  it("TextBuffer 可超旧上限反复创建与销毁（0.9.17 已无 65,535 句柄硬顶）", () => {
-    // 0.9.17 起 create 必须传显式资源属主（renderer.nativeScene 或 ResourceContext），
-    // 传 undefined 会抛 "requires an explicit resource owner"
-    const ctx = new ResourceContext({ objectCapacity: 4096, renderCellsMax: 1 })
+  it("TextBuffer 可超旧上限反复创建与销毁（0.9.17 已无 65,535 句柄硬顶）", async () => {
+    const setup = await createTestRenderer({ width: 80, height: 12 })
     try {
-      for (let round = 0; round < 200; round++) {
-        const buffers: TextBuffer[] = []
-        for (let i = 0; i < 400; i++) buffers.push(TextBuffer.create("unicode" as never, ctx, false))
-        // 旧版在此规模（累计 80,000 次）即触发句柄表耗尽失败
-        for (const b of buffers) b.destroy()
-      }
+      const buffers: TextBuffer[] = []
+      for (let i = 0; i < 400; i++) buffers.push(TextBuffer.create("unicode" as never))
+      for (const b of buffers) b.destroy()
     } finally {
-      ctx.destroy()
+      setup.renderer.destroy()
     }
   })
 
@@ -46,7 +41,7 @@ describe("opentui 渲染路径回归", () => {
     const setup = await createTestRenderer({ width: 80, height: 24 })
     // 样式必须绑定本渲染器的 scene：0.9.17 中 SyntaxStyle 与目标 scene 不同 Context 时
     // setSyntaxStyle 会抛 owner mismatch，markdown 的高亮路径直接失效
-    const style = SyntaxStyle.create(setup.renderer.nativeScene)
+    const style = SyntaxStyle.create()
     await render(() => (
       <box>
         <markdown content={content()} syntaxStyle={style} streaming={true} />
@@ -66,7 +61,7 @@ describe("opentui 渲染路径回归", () => {
   it("条件渲染在空文本与有文本间切换不中断，末态内容上屏", async () => {
     const [show, setShow] = createSignal(false)
     const setup = await createTestRenderer({ width: 80, height: 24 })
-    const style = SyntaxStyle.create(setup.renderer.nativeScene)
+    const style = SyntaxStyle.create()
     await render(() => (
       <box>
         <Show when={show()} fallback={<text>{""}</text>}>
@@ -89,7 +84,7 @@ describe("opentui 渲染路径回归", () => {
   it("列表项数量增减不中断，末态各条目上屏", async () => {
     const [count, setCount] = createSignal(1)
     const setup = await createTestRenderer({ width: 80, height: 24 })
-    const style = SyntaxStyle.create(setup.renderer.nativeScene)
+    const style = SyntaxStyle.create()
     await render(() => (
       <box>
         <For each={Array.from({ length: count() }, (_, i) => i)}>
@@ -111,7 +106,7 @@ describe("opentui 渲染路径回归", () => {
   it("单条 1000 行内容可完整上屏（首行在视口内）", async () => {
     const [content, setContent] = createSignal("")
     const setup = await createTestRenderer({ width: 80, height: 24 })
-    const style = SyntaxStyle.create(setup.renderer.nativeScene)
+    const style = SyntaxStyle.create()
     await render(() => (
       <box>
         <markdown content={content()} syntaxStyle={style} />

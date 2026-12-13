@@ -804,16 +804,17 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
                     // 诊断旁路失败可忽略
                   })
                 } else {
-                  // 降载后仍连续超线 → 真致命，退出并给出可读原因。
+                  // 降载后仍连续超线：不再因此直接退出进程（会丢掉整个会话）。
+                  // 堆使用率 >85% 未必会 OOM，V8 会自动 GC；只有系统物理内存真正耗尽
+                  //（systemFatal 分支，free<256MB 且本进程是内存大户）才会退出。
+                  // 此处继续降载（GC + 告警），保持会话存活，由 systemFatal 路径兜底真 OOM。
                   publishMemoryAlert({ level: "severe", rssMB, totalMB, freeMB })
-                  exit.reason = new Error(
-                    `gyc tui 因系统内存不足已退出（已用 ${rssMB}MB / 总内存 ${totalMB}MB，可用 ${freeMB}MB）。已尝试降载（GC）仍不足，建议关闭与 gyc tui 无关的程序（浏览器、大型 IDE、视频播放器等）释放内存后重试。`,
-                  )
-                  try {
-                    destroyRenderer(renderer)
-                  } catch {
-                    // 退出前清理尽力而为：失败不阻断退出
-                  }
+                  void appendFile(
+                    join(global.log, "gyccode.log"),
+                    `timestamp=${new Date().toISOString()} level=Warn run=main memory-degrade-strike-continues rss=${rssMB}MB heap=${heapUsedMB}/${heapLimitMB}MB\n`,
+                  ).catch(() => {
+                    // 诊断旁路失败可忽略
+                  })
                 }
               } else if (systemFatal) {
                 // 系统可用内存紧张：连续多轮确认才退出，防启动瞬态误杀

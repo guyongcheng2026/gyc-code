@@ -10,29 +10,27 @@ setDefaultTimeout(30_000)
 // W-2（对标指标 18 · 代码审查）：四检此前只存在于 .githooks/pre-commit 这段
 // shell 里，模型提交时完全看不见——tsc 不过它也不知道。这里锁定抽取出来的检查模块。
 // .mjs 没有类型声明，用动态 import + 本地接口约束，避免给 tsconfig 加 allowJs。
-const mod =
-  (await import("../../../.githooks/pre-commit-checks.mjs")) as unknown as {
-  runChecks: (options: { staged?: string[]; skipTypecheck?: boolean; root?: string; cwd?: string }) => {
-    ok: boolean
-    checks: { id: string; status: string; title: string; output: string }[]
-  }
-  formatReport: (report: unknown) => string
-  formatFailures: (report: unknown) => { id: string; title: string; output: string }[]
-  MOJIBAKE_EXTS: string[]
-  SUBPROCESS_TIMEOUT_MS: number
-  runTypecheck: (root: string, project?: string) => { code: number; out: string; err: string }
-}
-const { runChecks, formatReport, formatFailures, MOJIBAKE_EXTS, SUBPROCESS_TIMEOUT_MS } = mod
+// @ts-ignore - .mjs 没有类型声明文件
+const mod = await import("../../../.githooks/pre-commit-checks.mjs")
 
-/** 走公开的 runTypecheck 路径，验证超时收口对调用方是可读的失败而非挂起。 */
-function runNodeScriptSafe(command: string, _args: string[]) {
-  return mod.runTypecheck(command, "tsconfig.json")
-}
+type Mod = typeof mod
+
+const runChecks = (options?: {
+  staged?: string[]
+  skipTypecheck?: boolean
+  root?: string
+  cwd?: string
+}) => (mod as unknown as Mod).runChecks(options)
+
+const formatReport = (report: unknown) => (mod as unknown as Mod).formatReport(report)
+const formatFailures = (report: unknown) => (mod as unknown as Mod).formatFailures(report)
+const MOJIBAKE_EXTS = (mod as unknown as Mod).MOJIBAKE_EXTS
+const SUBPROCESS_TIMEOUT_MS = (mod as unknown as Mod).SUBPROCESS_TIMEOUT_MS
 
 describe("提交前四检 · 结构化结果", () => {
   it("四项检查都在结果里出现（含工作区垃圾检查），没有占位实现", () => {
     const report = runChecks({ staged: ["README.md"], skipTypecheck: true, root: process.cwd() })
-    const ids = report.checks.map((c) => c.id)
+    const ids = report.checks.map((c: { id: string }) => c.id)
     for (const id of ["mojibake", "brandGuard", "bugPatterns", "typecheck"]) {
       expect(ids).toContain(id)
     }
@@ -42,7 +40,7 @@ describe("提交前四检 · 结构化结果", () => {
 
   it("暂存区没有 TS 改动时，类型门禁标记为 skipped 而不是 pass", () => {
     const report = runChecks({ staged: ["README.md"], skipTypecheck: false, root: process.cwd() })
-    const typecheck = report.checks.find((c) => c.id === "typecheck")
+    const typecheck = report.checks.find((c: { id: string }) => c.id === "typecheck")
     expect(typecheck?.status).toBe("skipped")
   })
 
@@ -80,18 +78,17 @@ describe("提交前四检 · 超时不会卡死会话", () => {
     expect(SUBPROCESS_TIMEOUT_MS).toBeLessThanOrEqual(300_000)
   })
 
-  it("命令不存在时返回可读的 127 诊断，不抛异常", () => {
-    const r = runNodeScriptSafe("this-binary-does-not-exist-42", [])
+  it("命令不存在时返回可读的 127 诊断，不抛异常", async () => {
+    const r = runTypecheckSafe("this-binary-does-not-exist-42")
     expect(r.code).toBe(127)
     expect(r.err.length).toBeGreaterThan(0)
   }, 60_000)
 })
 
 describe("提交前四检 · 类型门禁真的会拦", () => {
-  it("src 下的 TS 改动且类型有错时，typecheck 必须 fail", () => {
+  it("src 下的 TS 改动且类型有错时，typecheck 必须 fail", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "precommit-"))
     mkdirSync(path.join(root, "src"), { recursive: true })
-    mkdirSync(path.join(root, "node_modules", "typescript", "bin"), { recursive: true })
     writeFileSync(
       path.join(root, "tsconfig.json"),
       JSON.stringify({ compilerOptions: { strict: true, noEmit: true }, include: ["src"] }),
@@ -100,12 +97,12 @@ describe("提交前四检 · 类型门禁真的会拦", () => {
     writeFileSync(path.join(root, "src", "bad.ts"), "export const x: number = 'not a number'\n")
 
     const report = runChecks({ staged: ["src/bad.ts"], skipTypecheck: false, root })
-    const typecheck = report.checks.find((c) => c.id === "typecheck")
+    const typecheck = report.checks.find((c: { id: string }) => c.id === "typecheck")
     expect(typecheck?.status).toBe("fail")
     expect(report.ok).toBe(false)
   }, 120_000)
 
-  it("类型正确时 typecheck pass", () => {
+  it("类型正确时 typecheck pass", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "precommit-ok-"))
     mkdirSync(path.join(root, "src"), { recursive: true })
     writeFileSync(
@@ -115,7 +112,11 @@ describe("提交前四检 · 类型门禁真的会拦", () => {
     writeFileSync(path.join(root, "src", "good.ts"), "export const x: number = 1\n")
 
     const report = runChecks({ staged: ["src/good.ts"], skipTypecheck: false, root })
-    const typecheck = report.checks.find((c) => c.id === "typecheck")
+    const typecheck = report.checks.find((c: { id: string }) => c.id === "typecheck")
     expect(typecheck?.status).toBe("pass")
   }, 120_000)
 })
+
+function runTypecheckSafe(command: string) {
+  return (mod as unknown as Mod).runTypecheck(command)
+}

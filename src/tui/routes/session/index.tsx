@@ -839,7 +839,7 @@ export function Session() {
         aliases: ["toggle-timestamps", "timestamps"],
       },
       run: () => {
-        ;(setTimestamps as any)((prev) => (prev === "show" ? ("hide" as const) : ("show" as const)))
+        ;(setTimestamps as any)((prev: any) => (prev === "show" ? ("hide" as const) : ("show" as const)))
         dialog.clear()
       },
     },
@@ -865,7 +865,7 @@ export function Session() {
       value: "session.toggle.actions",
       category: "会话",
       run: () => {
-        ;(setShowDetails as any)((prev) => (prev === "show" ? ("hide" as const) : ("show" as const)))
+        ;(setShowDetails as any)((prev: "show" | "hide") => (prev === "show" ? ("hide" as const) : ("show" as const)))
         dialog.clear()
       },
     },
@@ -874,7 +874,7 @@ export function Session() {
       value: "session.toggle.generic_tool_output",
       category: "会话",
       run: () => {
-        ;(setShowGenericToolOutput as any)((prev) => (prev === "show" ? ("hide" as const) : ("show" as const)))
+        ;(setShowGenericToolOutput as any)((prev: "show" | "hide") => (prev === "show" ? ("hide" as const) : ("show" as const)))
         dialog.clear()
       },
     },
@@ -2017,7 +2017,7 @@ function ReasoningPart(props: { last: boolean; part: ReasoningPart; message: Ass
     return end === undefined ? 0 : Math.max(0, end - props.part.time.start)
   })
   const summary = createMemo(() => reasoningSummary(content()))
-  const syntax = createSyntaxStyleMemo((owner) => generateSubtleSyntax(theme, owner))
+  const syntax = createSyntaxStyleMemo(() => generateSubtleSyntax(theme))
 
   const toggle = () => {
     if (!inMinimal()) return

@@ -1482,12 +1482,12 @@ const layer = Layer.effect(
         function mergeProvider(providerID: ProviderV2.ID, provider: Partial<Info>) {
           const existing = providers[providerID]
           if (existing) {
-            providers[providerID] = mergeDeep(existing, provider)
+            providers[providerID] = mergeDeep(existing, provider as any)
             return
           }
           const match = database[providerID]
           if (!match) return
-          providers[providerID] = mergeDeep(match, provider)
+          providers[providerID] = mergeDeep(match as any, provider as any)
         }
 
         // load plugins first so config() hook runs before reading cfg.provider

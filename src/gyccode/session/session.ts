@@ -339,16 +339,14 @@ export const getUsage = (input: { model: Provider.Model; usage: Usage; metadata?
   const reasoningTokens = safe(input.usage.reasoningTokens ?? 0)
 
   const cacheReadInputTokens = safe(input.usage.cacheReadInputTokens ?? 0)
+  const meta = input.metadata as any
   const cacheWriteInputTokens = safe(
     Number(
-      input.usage.cacheWriteInputTokens ??
-        input.metadata?.["anthropic"]?.["cacheCreationInputTokens"] ??
-        // google-vertex-anthropic returns metadata under "vertex" key
-        // (AnthropicMessagesLanguageModel custom provider key from 'vertex.anthropic.messages')
-        input.metadata?.["vertex"]?.["cacheCreationInputTokens"] ??
-        input.metadata?.["bedrock"]?.["usage"]?.["cacheWriteInputTokens"] ??
-        input.metadata?.["venice"]?.["usage"]?.["cacheCreationInputTokens"] ??
-        0,
+      (input.usage.cacheWriteInputTokens ?? 0)
+        || Number(meta?.["anthropic"]?.["cacheCreationInputTokens"] ?? 0)
+        || Number(meta?.["vertex"]?.["cacheCreationInputTokens"] ?? 0)
+        || Number(meta?.["bedrock"]?.["usage"]?.["cacheWriteInputTokens"] ?? 0)
+        || Number(meta?.["venice"]?.["usage"]?.["cacheCreationInputTokens"] ?? 0),
     ),
   )
 

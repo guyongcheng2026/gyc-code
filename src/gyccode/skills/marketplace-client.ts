@@ -175,7 +175,7 @@ export async function searchSkills(
     if (tags && !tags.some(t => skill.tags.includes(t))) continue
     // 信任评级过滤：已签名技能视为可信；否则按 trustScore 是否达阈值。
     if (minTrust !== undefined) {
-      const trusted = skill.signed === true || (Number.isFinite(skill.trustScore) && skill.trustScore >= minTrust)
+      const trusted = skill.signed === true || (Number.isFinite(skill.trustScore ?? 0) && (skill.trustScore ?? 0) >= minTrust)
       if (!trusted) continue
     }
 
@@ -421,7 +421,7 @@ export async function listSkills(
   const skills = index.skills
   if (minTrust === undefined) return skills
   return skills.filter(
-    (s) => s.signed === true || (Number.isFinite(s.trustScore) && s.trustScore >= minTrust)
+    (s) => s.signed === true || (Number.isFinite(s.trustScore ?? 0) && (s.trustScore ?? 0) >= minTrust)
   )
 }
 

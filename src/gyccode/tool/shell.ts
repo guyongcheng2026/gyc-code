@@ -821,7 +821,10 @@ export const ShellTool = Tool.define(
           if (process.platform === "win32" && cfg.experimental?.sandbox === true) {
             const mod = yield* Effect.promise(() => import("./shell/sandbox.win32"))
             job = yield* Effect.promise(() => Promise.resolve(mod.createJobForPid(handle.pid)))
-            if (job) yield* Effect.addFinalizer(() => Effect.sync(() => job.close()))
+            if (job) {
+              const j = job
+              yield* Effect.addFinalizer(() => Effect.sync(() => j.close()))
+            }
           }
 
           yield* Effect.forkScoped(

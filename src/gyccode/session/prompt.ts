@@ -2188,6 +2188,7 @@ const layer = Layer.effect(
               const existing = yield* Effect.promise(() => readMemories())
               const extractionPrompt = formatExtractionPrompt(recent, existing)
               const [providerID, modelID] = DEFAULT_EXTRACTION_CONFIG.model.split("/")
+              if (!providerID || !modelID) return
               const model = yield* provider
                 .getModel(ProviderV2.ID.make(providerID), ModelV2.ID.make(modelID))
                 .pipe(Effect.orDie)

@@ -1,7 +1,10 @@
 export * as NpmConfig from "./npm-config"
 
+// @ts-ignore - @npmcli/config 缺少 TS 声明文件，运行时通过 Bun Node 兼容层加载
 import { fileURLToPath } from "url"
+// @ts-ignore - @npmcli/config 缺少 TS 声明文件
 import Config from "@npmcli/config"
+// @ts-ignore - @npmcli/config 缺少 TS 声明文件
 import { definitions, flatten, nerfDarts, shorthands } from "@npmcli/config/lib/definitions/index.js"
 import { Effect } from "effect"
 

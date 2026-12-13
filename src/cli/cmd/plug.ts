@@ -127,7 +127,7 @@ export function createPlugTask(input: PlugInput, dep: PlugDeps = defaultPlugDeps
     }
 
     inspect.stop(
-      `检测到目标：${manifest.targets.map((item) => item.kind).join(" + ")}`,
+      `检测到目标：${(manifest.targets ?? []).map((item) => item.kind).join(" + ")}`,
     )
 
     const patch = dep.spinner()
@@ -158,7 +158,7 @@ export function createPlugTask(input: PlugInput, dep: PlugDeps = defaultPlugDeps
       return false
     }
     patch.stop("插件配置已更新")
-    for (const item of out.items) {
+    for (const item of out.items ?? []) {
       if (item.mode === "noop") {
         dep.log.info(`已在以下文件中配置：${item.file}`)
         continue

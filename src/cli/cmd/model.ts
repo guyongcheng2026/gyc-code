@@ -38,7 +38,7 @@ export const ModelCommand = effectCmd({
     if (!providerID || !modelID) {
       return yield* fail(`模型格式非法：${target}，应为 provider/model`)
     }
-    const p = providers[providerID]
+    const p = providers[providerID as ProviderV2.ID]
     if (!p || !p.models[modelID]) {
       return yield* fail(`未找到模型：${target}`)
     }
@@ -63,7 +63,7 @@ export const ModelCommand = effectCmd({
             modelID,
             priced: model.priced,
             cost: model.cost,
-            contextWindow: model.contextWindow,
+            contextWindow: (model as { contextWindow?: number }).contextWindow,
           },
           null,
           2,

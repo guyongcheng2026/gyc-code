@@ -168,7 +168,7 @@ const layer = Layer.effect(
           get serverUrl(): URL {
             return getActiveUrl() ?? new URL("http://localhost:4096")
           },
-          $: typeof Bun === "undefined" ? undefined : Bun.$,
+          $: (typeof Bun === "undefined" ? undefined : Bun.$) as any,
         }
 
         for (const plugin of flags.disableDefaultPlugins ? [] : internalPlugins(flags)) {

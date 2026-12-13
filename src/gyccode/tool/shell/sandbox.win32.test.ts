@@ -19,7 +19,7 @@ describe("sandbox.win32 createJobForPid", () => {
     await sleep(300)
     expect(child.exitCode).toBeNull()
 
-    const job = createJobForPid(child.pid)
+    const job = createJobForPid(child.pid ?? 0)
     // 降级契约：返回 null 或 符合 SandboxJob 接口的对象，绝不抛。
     expect(job === null || (typeof job.terminate === "function" && typeof job.close === "function")).toBe(true)
     if (job) {

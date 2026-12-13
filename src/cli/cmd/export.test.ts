@@ -182,7 +182,7 @@ describe("markdownExport（人类可读的会话记录）", () => {
   })
 
   test("标题缺失时显示（无标题）", () => {
-    const md = markdownExport({ ...sessionInfo, title: undefined } as Session.Info, [])
+    const md = markdownExport({ ...sessionInfo, title: undefined } as unknown as Session.Info, [])
     expect(md).toContain("# （无标题）")
   })
 
