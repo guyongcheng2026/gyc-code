@@ -2187,11 +2187,19 @@ const layer = Layer.effect(
               if (!recent.trim()) return
               const existing = yield* Effect.promise(() => readMemories())
               const extractionPrompt = formatExtractionPrompt(recent, existing)
-              const [providerID, modelID] = DEFAULT_EXTRACTION_CONFIG.model.split("/")
-              if (!providerID || !modelID) return
-              const model = yield* provider
-                .getModel(ProviderV2.ID.make(providerID), ModelV2.ID.make(modelID))
-                .pipe(Effect.orDie)
+              // 用会话自身 provider 的小模型做抽取，避免硬编码模型随目录变更失效。
+              // 历史 bug：此处写死 DEFAULT_EXTRACTION_CONFIG.model（deepseek/deepseek-chat），
+              // 服务商目录改名后每 3 步自动记忆抽取即 provider.getModel().orDie 抛出
+              // 不可捕获的 defect，绕过外层 Effect.catch，整轮 prompt 500 → TUI 弹
+              // 「发送提示词失败」。改为：优先会话 provider 的小模型，退化为会话当前模型；
+              // 都取不到就静默跳过抽取，绝不影响主流程。
+              const fallback = yield* provider
+                .getModel(lastUser.model.providerID, lastUser.model.modelID)
+                .pipe(Effect.option)
+              const model =
+                (yield* provider.getSmallModel(lastUser.model.providerID)) ??
+                (Option.isSome(fallback) ? fallback.value : undefined)
+              if (!model) return
               let raw = ""
               yield* (Stream.runForEach as any)(
                 llm.stream({

@@ -50,7 +50,10 @@ async function loadDotenv(): Promise<void> {
   ])
   for (const file of ENV_FILES) {
     if (!existsSync(file)) continue
-    const result = dotenv.config({ path: file, override: false })
+    // quiet: true 抑制 dotenv v17+ 的启动日志（每个 .env 一行
+    // 「◇ injected env (N) from <path>」打到 stderr），避免进入主界面前
+    // 出现多行英文。只抑制日志，不影响解析/注入语义。
+    const result = dotenv.config({ path: file, override: false, quiet: true })
     if (result.error) continue
     for (const [key, value] of Object.entries(result.parsed || {})) {
       if (process.env[key] !== undefined) continue

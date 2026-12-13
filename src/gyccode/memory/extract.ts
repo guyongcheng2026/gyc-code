@@ -13,7 +13,11 @@ export interface ExtractionConfig {
 
 export const DEFAULT_EXTRACTION_CONFIG: ExtractionConfig = {
   minTurns: 3,
-  model: "deepseek/deepseek-chat",
+  // 仅作为触发配置（shouldExtract 只读 minTurns）。实际抽取模型在
+  // session/prompt.ts 内按会话 provider 的小模型动态解析，绝不依赖此处的
+  // 硬编码模型——旧值 deepseek/deepseek-chat 已随服务商目录下线，曾导致
+  // 每 3 步自动记忆抽取触发 ProviderModelNotFoundError 并 500。
+  model: "deepseek/deepseek-flash",
   maxMemories: 5,
 }
 
