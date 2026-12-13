@@ -95,10 +95,24 @@ const globalEventListener = (event: unknown) => {
 }
 GlobalBus.on("event", globalEventListener)
 
-// Worker 退出时注销监听器
-process.on("exit", () => {
+// Worker 退出时注销监听器。
+// P2-16：只挂 exit 不够——worker 被 terminate() 强杀时 exit 钩子不保证执行，
+// 会导致 GlobalBus 上残留幽灵监听器（Worker 重建后同一事件被转发多次）。
+// 这里补齐 SIGTERM / SIGINT / disconnect 三条路径（terminate 仍无法拦截，
+// 故 pool 侧在 terminate 前应先发 shutdown RPC）。
+const cleanupGlobalListener = () => {
   GlobalBus.off("event", globalEventListener)
+}
+process.on("exit", cleanupGlobalListener)
+process.on("SIGTERM", () => {
+  cleanupGlobalListener()
+  process.exit(0)
 })
+process.on("SIGINT", () => {
+  cleanupGlobalListener()
+  process.exit(0)
+})
+process.on("disconnect", cleanupGlobalListener)
 
 let server: Listener | undefined
 
