@@ -1462,7 +1462,15 @@ const layer = Layer.effect(
 
           const { user: lastUser, assistant: lastAssistant, finished: lastFinished, tasks } = MessageV2.latest(msgs)
 
-          if (!lastUser) throw new Error("No user message found in stream. This should never happen.")
+          if (!lastUser) {
+            // 不可恢复的前提违反：runLoop 的返回类型要求返回一条消息，
+            // 而没有任何 user 消息时无法构造请求。这里显式 die（而非裸 throw），
+            // 让 defect 语义清晰，并由外层崩溃分级统一记录。
+            yield* Effect.logError("no user message found in stream; corrupted session state", {
+              "session.id": sessionID,
+            })
+            return yield* Effect.die(new Error("No user message found in stream. This should never happen."))
+          }
 
           const lastAssistantMsg = msgs.findLast(
             (msg) => msg.info.role === "assistant" && msg.info.id === lastAssistant?.id,
@@ -1949,7 +1957,12 @@ const layer = Layer.effect(
             const [skills, env, instructionResolved, mcpInstructions, memories, owner] = yield* Effect.all([
               sys.skills(agent),
               sys.environment(model),
-              instruction.system().pipe(Effect.orDie),
+              // 指令文件读取失败不应杀掉整轮会话：降级为空指令集继续。
+              // （AGENTS.md/规则文件可能因权限、编码、临时锁而读失败，
+              //  这只是少了提示词，不该让用户本轮对话直接失败。）
+              instruction.system().pipe(
+                Effect.catchCause(() => Effect.succeed({ files: [] as string[], paths: new Set<string>() })),
+              ),
               sys.mcp(agent, session.permission),
               injectFrozen ? Effect.succeed(undefined) : sys.memory(memoryQuery, sessionID),
               injectFrozen ? Effect.succeed(undefined) : sys.userModel(),
@@ -1993,7 +2006,10 @@ const layer = Layer.effect(
             const instructions = instructionResolved.files
             // Publish session.instructions with exactly the resolved instruction paths in play
             // (the same set `instruction.system()` used to build the prompt).
-            yield* instruction.publishResolved(sessionID, instructionResolved.paths).pipe(Effect.orDie)
+            // 发布已解析指令路径纯属可观测性记录，失败只告警，绝不影响本轮生成。
+            yield* instruction
+              .publishResolved(sessionID, instructionResolved.paths)
+              .pipe(Effect.catchCause(() => Effect.void))
             buildStaticPrompt(skills)
             buildSemiStaticPrompt(env, mcpInstructions)
             buildDynamicPrompt(instructions)

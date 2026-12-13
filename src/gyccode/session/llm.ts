@@ -416,10 +416,25 @@ const live: Layer.Layer<
             // 在流消费完 / 被中断时才关闭，permit 因此覆盖到消费结束——与上面
             // AbortController 用的是同一机制，两者生命周期自此一致。
             const start = Date.now()
-            yield* Effect.acquireRelease(
-              semaphore.take(1).pipe(Effect.timeout("30 seconds")),
-              () => semaphore.release(1),
+            // P1-6：并发许可等待超时不应让整条流失败。
+            // 原实现 30s 拿不到 permit 就 fail —— 多子代理并发时排队稍久即报错，
+            // 用户看到的是「子任务莫名失败」。改为：等待上限 120s；即便超时也放行
+            // （记告警），宁可短暂超出并发上限，也不让任务因排队而失败。
+            // permit 仍挂在本流 scope 上（addFinalizer 与 acquireRelease 等价），
+            // 消费结束才归还；未真正拿到时不 release，避免信号量计数错乱。
+            const acquired = yield* semaphore.take(1).pipe(
+              Effect.timeout("120 seconds"),
+              Effect.as(true),
+              Effect.catchCause(() => Effect.succeed(false)),
             )
+            if (acquired) {
+              yield* Effect.addFinalizer(() => semaphore.release(1))
+            } else {
+              yield* Effect.logWarning("llm concurrency permit wait timed out; proceeding without permit", {
+                "session.id": input.sessionID,
+                waitMs: Date.now() - start,
+              })
+            }
             const waitMs = Date.now() - start
             if (waitMs > 200) {
               yield* Effect.logDebug("llm stream waited for concurrency permit", {
