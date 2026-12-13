@@ -43,6 +43,17 @@ describe("isRecoverableRejection", () => {
     expect(isRecoverableRejection(new Error("Unexpected token '}'"))).toBe(false)
   })
 
+  // 移植自 C 盘副本的未提交测试（2026-12-13 双仓库核对时发现）。
+  // SQLite 锁竞争是 gyccode 最高频的瞬时错误（会话/消息/part 全写 SQLite），
+  // 判为 fatal 会直接降级退出 —— 表现为「会话跑一两分钟突然断开」。
+  it("treats SQLite transient lock contention as recoverable", () => {
+    expect(isRecoverableRejection(new Error("database is locked"))).toBe(true)
+    expect(isRecoverableRejection(new Error("sqlite_busy"))).toBe(true)
+    expect(isRecoverableRejection(new Error("database is locked: schema"))).toBe(true)
+    expect(isRecoverableRejection(new Error("SQLITE_LOCKED"))).toBe(true)
+    expect(isRecoverableRejection(new Error("database table is locked"))).toBe(true)
+  })
+
   it("treats non-Error values conservatively as fatal", () => {
     expect(isRecoverableRejection("plain string")).toBe(false)
     expect(isRecoverableRejection(undefined)).toBe(false)

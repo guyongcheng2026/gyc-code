@@ -21,6 +21,11 @@ const RECOVERABLE_PATTERNS = [
   /EPERM: operation not permitted, rename/i,
   // 瞬时网络失败
   /fetch failed|network request failed|ECONNREFUSED|ECONNRESET|ETIMEDOUT|socket hang up|ENOTFOUND|EAI_AGAIN/i,
+  // SQLite 瞬时锁竞争（并发写 / 长事务占用 / WAL checkpoint 阻塞）：
+  // 重试即可成功。gyccode 的会话、消息、part 全部写入 SQLite，这是最高频的
+  // 瞬时错误之一；若判为 fatal 会降级退出，表现为「会话跑一两分钟突然断开」
+  // （2026-12-13 排查确认：C 盘副本里已有对应测试断言，但两侧代码均未实现）。
+  /database is locked|database table is locked|SQLITE_BUSY|SQLITE_LOCKED/i,
 ] as const
 
 /** 判断一个 rejection/异常是否属于「可恢复的瞬时错误」（应记录而非崩溃）。 */
