@@ -11,12 +11,12 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 1250 |
-| 首个提交日期 | 2026-07-02 |
-| 最近提交日期 | 2026-12-12 |
-| 当前 HEAD | `8302e374` |
+| 总提交数 | 11 |
+| 首个提交日期 | 2026-12-13 |
+| 最近提交日期 | 2026-12-13 |
+| 当前 HEAD | `9f31bc7410` |
 
-> 采集时间：2026-12-12。
+> 采集时间：2026-12-13。
 <!-- AUTO:HISTORY_STATS:END -->
 
 ## 二、近期里程碑（自动）
@@ -26,31 +26,22 @@
 
 | 月份 | 提交 | 说明 |
 |---|---|---|
-| 2026-08 | `3d87adb6` | feat(gyc-cli): 品牌化落地 + LLM 层切换为复用 gyc TUI 的 @gyccode/llm |
-| 2026-09 | `f30dd748` | feat(tui): 斜杠命令补全改为英文名+中文注释并按使用频率置顶 |
-| 2026-10 | `78b14d43` | feat: 简化 Ctrl+P 连接提供商为一键自动连接 |
-| 2026-11 | `60f13f49` | feat: 吸收上游可适用修复（P0-P1） |
-| 2026-12 | `8302e374` | feat(tool): P0-3 工具暴露分层机制(direct/model-only/codemode/deferred/hidden, 默认全 direct 行为零变化)+tool_search 分层检索 |
 
 ### 2.2 最近 15 条提交
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
-| 2026-12-12 | `8302e374` | feat(tool): P0-3 工具暴露分层机制(direct/model-only/codemode/deferred/hidden, 默认全 direct 行为零变化)+tool_search 分层检索 |
-| 2026-12-12 | `8500cfb0` | docs: pi 借鉴计划落地记录(12项完成10项+4项未完成原因与分阶段方案)+ATLAS/HISTORY 刷新 |
-| 2026-12-12 | `468c240c` | feat(tool): P0-3 子项 tool_search 引入 BM25 词级相关度 |
-| 2026-12-12 | `bb0c57d5` | feat(cache): P0-1 预热调度器(与宿主解耦:决策/TTL/重放选项/失败静默)+config cache.warming/retention |
-| 2026-12-12 | `7109f8d1` | feat(cache): pi 借鉴 P1-1 压缩边界保存 system+tools 快照(压缩后前缀字节不变,缓存断点继续命中) |
-| 2026-12-12 | `c00a6774` | feat: pi 借鉴 P1-3 键盘输入抢占渲染 + P2-1 typed metrics(进程内可查) + P2-3 扩展决策失败自动回退契约 |
-| 2026-12-12 | `034b99f0` | feat(cache): pi 借鉴 P0-1 缓存预热核心(经济性投票+TTL推导+重放安全性) / P0-2 miss 三因子归因(成本/空闲/换模型) |
-| 2026-12-12 | `4b932790` | feat(cache): pi 借鉴第一批 P0-4 prompt_cache_key clamp+retention 档位 / P1-4 结构化截断元数据 / P2-4 启动分段计时 |
-| 2026-12-12 | `61c17a3a` | docs: PPT 新增「缓存命中率与运行速度（对标 pi agent）」特性页(44页)+pi v1.10.0 实测对比评估与 P0-P2 借鉴计划+手册第十七章 |
-| 2026-12-12 | `6a0a855c` | docs: 铁律第4步同步 PPT/PDF 数据口径(2846例2836通过45秒)+手册第十六章(验证闭环与记忆进化) |
-| 2026-12-12 | `075b783c` | docs: P1/P2 落地记录（Provider抽象/双触发/评审纪律/压缩前抽取/委派钩子/备份/图谱/profile/审批门/预算显示）+ ATLAS 刷新 |
-| 2026-12-12 | `e30450ad` | feat: P1-1 记忆Provider抽象 + P1-2a 沉淀双触发 + P1-3 /review 已验证vs仅读过 + P1-5b 委派钩子 + P2-9 记忆写审批门 |
-| 2026-12-12 | `33a7414c` | feat: P1-5a 压缩前记忆抽取(on_pre_compress) + P2-7 学习图谱(gyc learning graph) + P2-8 profile 隔离(GYCCODE_PROFILE) |
-| 2026-12-12 | `876561ed` | feat(learning): P1-4 技能 description<=60 硬校验 + P2-6 技能库备份(保留5份) + P2-10 记忆字符预算显示 |
-| 2026-12-12 | `c4b4c008` | docs: ATLAS 数据区刷新（源码 1803 文件/工具 58，含 verify 与 memory 工具） |
+| 2026-12-13 | `9f31bc7410` | fix(tui): 发送前拦截失效模型，避免 session.prompt 500 误导「发送提示词失败」 |
+| 2026-12-13 | `974be91dfd` | chore(build): bundle.gen.ts 随官方构建重生成（换行符归一 LF）；同时修复本次会话中断根因——15:34 稳定性修复 ddbc476547 未重建 dist，已重建并验证生效 |
+| 2026-12-13 | `ddbc476547` | fix(stability): 会话每隔几分钟中断根因修复及P0/P1/P2缺陷修复 |
+| 2026-12-13 | `1df3968099` | Merge branch 'main' of https://github.com/guyongcheng2026/gyc-code |
+| 2026-12-13 | `e20421b629` | perf(tui): P1-7 会话切换首屏优先(只等 session+messages, todo/diff 后填; 失败撤销同步标记以便重试) |
+| 2026-12-13 | `bf47c527c0` | fix(stability): P1-9 worker 熔断自愈(resetCircuit 重试,不再直接退出丢会话) + 空闲卸载加会话 busy 闸门能力 |
+| 2026-12-13 | `6f92703831` | chore: 忽略本地 node/ 运行时目录，避免二进制入库 |
+| 2026-12-13 | `0bb4c30e36` | fix(stability): P0-3 事件订阅随 worker 重建自动迁移(修复假死) + P1-10 内存致命前先降载观察窗 |
+| 2026-12-13 | `a53967f93f` | fix(stability): P1-11 指令读取失败降级(不再杀整轮) + P1-6 并发许可超时放行(120s) + P2-14 早到降级请求入队 + P2-15 onRenderError 整体护栏 + P2-16 GlobalBus 多信号注销 + P2-17 die 语义显式化 |
+| 2026-12-13 | `6f892bfd60` | fix(stability): SQLite 瞬时锁竞争(database is locked/SQLITE_BUSY)判为可恢复, 不再降级退出致会话中断; 测试移植自 C 盘副本未提交改动 |
+| 2026-12-13 | `97578d2af5` | fix(stability): P0-2 渲染熔断首次只清计数给恢复机会(二次才降级退出,避免单次抖动丢会话) + P0-4 未知 rejection 连续3次才降级 |
 
 > 完整历史：`git log --oneline`。阶段叙事见「三、阶段叙事」。
 <!-- AUTO:MILESTONES:END -->
