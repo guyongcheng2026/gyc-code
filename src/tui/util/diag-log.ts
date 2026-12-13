@@ -9,8 +9,8 @@ import { appendFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 
-/** 临时无条件开启（定位完成后改回 false）。 */
-const ALWAYS = true
+/** 取证已完成，恢复为「仅显式开启」——避免无条件同步写盘影响运行时性能。 */
+const ALWAYS = false
 
 function readEnv(name: string): string | undefined {
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env

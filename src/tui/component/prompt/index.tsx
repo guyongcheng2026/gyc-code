@@ -1506,16 +1506,7 @@ title: "打开编辑器",
                 syncExtmarksWithPromptParts()
                 setCursorVersion((value) => value + 1)
               }}
-              onCursorChange={() => {
-                setCursorVersion((value) => value + 1)
-                // 保底通道：onContentChange 在 OpenTUI 里是属性 setter（非事件监听器），
-                // 部分输入路径下可能不触发，导致斜杠面板静默不弹。
-                // 光标变化必定发生在字符输入之后，这里补一次 autocomplete 同步。
-                const current = input.plainText
-                diag("prompt.onCursorChange", { text: current, hasAuto: auto() !== undefined })
-                if (current !== store.prompt.input) setStore("prompt", "input", current)
-                auto()?.onInput(current)
-              }}
+              onCursorChange={() => setCursorVersion((value) => value + 1)}
               onKeyDown={(e: { preventDefault(): void }) => {
                 diag("prompt.onKeyDown", { text: input.plainText })
                 if (props.disabled) {

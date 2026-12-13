@@ -322,17 +322,7 @@ export function useCommandSlashes(): Accessor<readonly CommandSlashEntry[]> {
       filter: isVisiblePaletteCommand,
     }),
   )
-  // 诊断：keymap 层返回的原始条目数（区分「命令未注册/不可达」与「slashName 过滤后为空」）
-  createEffect(() => {
-    const raw = entries()
-    diag("keymap.commandEntries", {
-      count: raw.length,
-      sample: raw.slice(0, 6).map((entry) => ({
-        name: entry.command.name,
-        slashName: (entry.command as { slashName?: unknown }).slashName,
-      })),
-    })
-  })
+
 
   return createMemo<CommandSlashEntry[]>(() =>
     entries().flatMap((entry) => {
