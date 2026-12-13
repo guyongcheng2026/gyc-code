@@ -959,18 +959,17 @@ export const {
           const tracker = { messages: new Set<string>(), parts: new Set<string>() }
           hydratingSessions.set(sessionID, tracker)
           const task = (async () => {
-            const [session, messages, todo, diff] = await Promise.all([
+            // P1-7：首屏只等 session + messages（渲染必需）；todo / diff 属补充信息，
+            // 改为首屏渲染后再填，避免切换会话时多等两个往返（worker 冷启时尤其明显）。
+            const [session, messages] = await Promise.all([
               sdk.client.session.get({ sessionID }, { throwOnError: true }),
               sdk.client.session.messages({ sessionID, limit: 100 }),
-              sdk.client.session.todo({ sessionID }),
-              sdk.client.session.diff({ sessionID }),
             ])
             setStore(
               produce((draft) => {
                 const match = search(draft.session, sessionID, (s) => s.id)
                 if (match.found) draft.session[match.index] = session.data!
                 if (!match.found) draft.session.splice(match.index, 0, session.data!)
-                draft.todo[sessionID] = todo.data ?? []
                 const currentMessages = draft.message[sessionID] ?? []
                 const infos = (messages.data ?? []).flatMap((message) => {
                   if (!tracker.messages.has(message.info.id)) return [message.info]
@@ -1015,14 +1014,30 @@ export const {
                 }
                 for (const message of removed) delete draft.part[message.id]
                 draft.message[sessionID] = visible
-                const cappedDiff = capDiffByBytes(diff.data ?? [])
-                draft.session_diff[sessionID] = cappedDiff.diff
-                draft.session_diff_dropped[sessionID] = cappedDiff.dropped
               }),
             )
             fullSyncedSessions.add(sessionID)
             markRecent(sessionID)
             pruneHydratedSessions()
+            // P1-7：补充信息（todo / diff）不阻塞首屏。失败则撤销「完整同步」标记，
+            // 让下次切回时重试，避免 todo/diff 永久空白。
+            void Promise.all([
+              sdk.client.session.todo({ sessionID }),
+              sdk.client.session.diff({ sessionID }),
+            ])
+              .then(([todo, diff]) => {
+                setStore(
+                  produce((draft) => {
+                    draft.todo[sessionID] = todo.data ?? []
+                    const cappedDiff = capDiffByBytes(diff.data ?? [])
+                    draft.session_diff[sessionID] = cappedDiff.diff
+                    draft.session_diff_dropped[sessionID] = cappedDiff.dropped
+                  }),
+                )
+              })
+              .catch(() => {
+                fullSyncedSessions.delete(sessionID)
+              })
           })().finally(() => {
             syncingSessions.delete(sessionID)
             hydratingSessions.delete(sessionID)
