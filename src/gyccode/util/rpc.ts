@@ -256,7 +256,22 @@ export function client<T extends Definition>(target: {
       const handlers = listeners.get(parsed.event as string)
       if (handlers) {
         for (const handler of handlers) {
-          ;(handler as (data: unknown) => void)(parsed.data)
+          // 单个订阅者抛错不得击穿事件通道。
+          // 裸调用会让异常冒到 worker.on("message") → 进程级 uncaughtException
+          // → 降级/exit(1)，表现为「会话跑一两分钟突然断开」（2026-12-13 排查确认）。
+          // 这里逐个隔离：一个 handler 失败只记日志，其余订阅者与通道照常工作。
+          try {
+            ;(handler as (data: unknown) => void)(parsed.data)
+          } catch (error) {
+            try {
+              console.error(
+                `[rpc] event handler failed for "${String(parsed.event)}":`,
+                error instanceof Error ? error.message : error,
+              )
+            } catch {
+              // 日志本身失败也不得影响通道
+            }
+          }
         }
       }
     }

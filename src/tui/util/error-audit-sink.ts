@@ -13,7 +13,8 @@
  * 与 `core/observability/logging.ts` 的 fileLogger 同一文件、同一条 rotation
  * 链，保证错误事后可检索。写入失败一律吞掉：记错误绝不能成为新的故障源。
  */
-import { appendFileSync, mkdirSync } from "node:fs"
+import { appendFile } from "node:fs/promises"
+import { mkdirSync } from "node:fs"
 import path from "node:path"
 import { Global } from "@core/global"
 import { setErrorAuditSink } from "@core/observability/error-audit"
@@ -26,15 +27,37 @@ export function installTuiErrorAuditSink(file = path.join(Global.Path.log, "gycc
   } catch {
     // 目录创建失败不阻断安装：写入本身失败也会被 sink 内的 try/catch 吞掉
   }
+  // 异步有界队列：logError 挂在流式/渲染高频路径上，同步 appendFileSync 会直接卡帧
+  // （2026-12-13 排查：流式期每次错误都同步写盘）。改为攒批 + setImmediate 异步写；
+  // 队列超上限丢弃最旧——审计宁可少记，也不能拖慢 UI。
+  const queue: string[] = []
+  let scheduled = false
+  const MAX_QUEUE = 500
+  const flush = () => {
+    scheduled = false
+    if (queue.length === 0) return
+    const batch = queue.splice(0, queue.length).join("")
+    void appendFile(file, batch).catch(() => {
+      // 审计写入失败不改变主流程
+    })
+  }
+  const enqueue = (line: string) => {
+    queue.push(line)
+    if (queue.length > MAX_QUEUE) queue.splice(0, queue.length - MAX_QUEUE)
+    if (scheduled) return
+    scheduled = true
+    setImmediate(flush)
+  }
   setErrorAuditSink((record) => {
     const session = record.sessionID ? ` session.id=${record.sessionID}` : ""
     const fields = record.fields ? ` fields=${JSON.stringify(record.fields)}` : ""
-    const line = `timestamp=${new Date().toISOString()} level=Error run=tui scope=${record.scope}${session} message=${JSON.stringify(record.message)}${fields}\n`
-    try {
-      appendFileSync(file, line)
-    } catch {
-      // 审计写入失败不改变主流程
-    }
+    enqueue(
+      `timestamp=${new Date().toISOString()} level=Error run=tui scope=${record.scope}${session} message=${JSON.stringify(record.message)}${fields}\n`,
+    )
   })
-  return () => setErrorAuditSink(undefined)
+  return () => {
+    setErrorAuditSink(undefined)
+    // 卸载时尽力冲刷剩余队列（不等待，避免阻塞退出）
+    if (queue.length > 0) flush()
+  }
 }

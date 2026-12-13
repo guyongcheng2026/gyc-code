@@ -707,6 +707,9 @@ title: "打开编辑器",
     let lastText = input ? input.plainText : ""
     const poll = setInterval(() => {
       try {
+        // 门控：隐藏/禁用时不轮询。切换会话时被卸载但未销毁的 Prompt 实例
+        // 若继续 100ms 轮询，会与可见实例叠加 CPU（切换卡顿的叠加项之一）。
+        if (props.visible === false || props.disabled) return
         const current = input as unknown as
           | { plainText?: string; isDestroyed?: boolean }
           | undefined

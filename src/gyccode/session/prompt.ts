@@ -1411,7 +1411,9 @@ const layer = Layer.effect(
                 return typeof name === "string" ? [name] : []
               })
             const store = makeSkillStore(gycSkillsHome())
-            const existing = yield* Effect.promise(() => store.list())
+            // store.list() 失败不应让整次沉淀 fiber 直接终止（原先在 catchCause 之外，
+            // 一旦技能目录读取异常，本次沉淀会静默丢失）。降级为空列表继续。
+            const existing = yield* Effect.promise(() => store.list().catch(() => []))
             yield* runReview({
               root: gycSkillsHome(),
               sessionId: sessionID,

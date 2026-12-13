@@ -89,7 +89,9 @@ export function DialogWorkspaceList() {
   onMount(() => {
     dialog.setSize("large")
     void sdk.client.experimental.workspace.syncList().catch(() => undefined)
-    void project.workspace.sync()
+    // 与上一行保持一致：fire-and-forget 必须自带 catch，
+    // 否则 rejection 会冒到进程级 unhandledRejection（触发降级判定）。
+    void project.workspace.sync().catch(() => undefined)
   })
 
   return (
