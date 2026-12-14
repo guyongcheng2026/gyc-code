@@ -30,13 +30,13 @@ import { or } from "drizzle-orm"
 import { MessageTable, PartTable, SessionTable } from "@gyccode/core/session/sql"
 import { ProviderError } from "@/provider/error"
 import { readFile } from "node:fs/promises"
+import { fileURLToPath } from "node:url"
 import { iife } from "@/util/iife"
 import { errorMessage } from "@/util/error"
 import { isMedia } from "@/util/media"
 import { buildMediaNotice, modelAcceptsMedia } from "./media-notice"
 import { scanMessages } from "../security/prompt-injection"
 import type { Provider } from "@/provider/provider"
-import { logWarn } from "@core/observability/log-error"
 import { Cause, Effect, Schema } from "effect"
 
 /** Error shape thrown by Bun's fetch() when gzip/br decompression fails mid-stream */
@@ -446,18 +446,51 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
   }
 
   // P2-5：附件落盘引用——把会话里存的 content-addressed 文件路径在构建模型消息时
-  // 重新读回为 base64 data URL，模型端透明。不存在/不可读时保持原 url（降级）。
-  const resolveAttachment = (url: string, mime: string): Effect.Effect<string> =>
-    url.startsWith("data:")
-      ? Effect.succeed(url)
-      : Effect.promise(async () => {
-          try {
-            const bytes = await readFile(url)
-            return `data:${mime};base64,${bytes.toString("base64")}`
-          } catch {
-            return url
-          }
-        })
+  // 重新读回为 base64 data URL，模型端透明。
+  //
+  // 2026-12-14 修复：旧实现读不到时「保持原 url（降级）」，等于把 Windows 绝对路径
+  // （C:\Users\...\.local\share\gyccode\attachment\<hash>.png，见 image/image.ts:183）
+  // 原样交给 provider；@ai-sdk/provider-utils 的 validateDownloadUrl 只接受
+  // data:/http(s)，会抛 `URL scheme must be http, https, or data, got c:`，
+  // 整轮请求直接失败——用户看到的是「跑一两分钟后中断」。
+  // 现在读不到一律返回 undefined，由调用方降级成说明文字：模型知道自己没看到这张图，
+  // 会话继续可用，且永远不会把本地路径当 URL 丢给 provider。
+  //
+  // 归一化覆盖三种会话内可能出现的形态：
+  //   data:           → 原样透传（内联字节）
+  //   http(s)://      → 原样透传（provider 自行下载）
+  //   file:// 与路径  → 读盘转 base64 data URL（@ 引用文件、浏览器截图、附件库引用）
+  const resolveAttachment = (url: string, mime: string): Effect.Effect<string | undefined> => {
+    if (url.startsWith("data:")) return Effect.succeed(url)
+    if (/^https?:\/\//i.test(url)) return Effect.succeed(url)
+    return Effect.promise(async () => {
+      const local = iife(() => {
+        if (!url.startsWith("file:")) return url
+        try {
+          return fileURLToPath(url)
+        } catch {
+          return undefined
+        }
+      })
+      if (local === undefined) return undefined
+      try {
+        const bytes = await readFile(local)
+        return `data:${mime};base64,${bytes.toString("base64")}`
+      } catch {
+        return undefined
+      }
+    })
+  }
+
+  /** 附件无法送达时的说明：模型必须知道「没看到」，不能凭空描述。 */
+  const attachmentNotice = (files: ReadonlyArray<{ mime: string; filename?: string }>, reason: string) => {
+    const names = files.map((file) => file.filename ?? file.mime).join("、")
+    return (
+      `<attachment-unavailable>附件（${names}）未能送达：${reason}。` +
+      `你没有看到它们的内容，不得假设其为空或已读取，更不要凭空描述；` +
+      `请改用 read 等工具读取原文件，或请用户重新附加。</attachment-unavailable>`
+    )
+  }
 
   const toModelOutput = (options: { toolCallId: string; input: unknown; output: unknown }) => {
     const output = options.output
@@ -514,6 +547,7 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
         role: "user",
         parts: [],
       }
+      const unresolvedFiles: Array<{ mime: string; filename?: string }> = []
       for (const part of msg.parts) {
         // User message parts should never be empty
         if (part.type === "text" && !part.ignored && part.text !== "")
@@ -529,12 +563,18 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
               text: `[Attached ${part.mime}: ${part.filename ?? "file"}]`,
             })
           } else {
-            userMessage.parts.push({
-              type: "file",
-              url: part.url,
-              mediaType: part.mime,
-              filename: part.filename,
-            })
+            // 用户消息里的附件同样是「落盘引用」：粘贴图片经 image/image.ts 归一化后
+            // url 是绝对路径，@ 引用文件是 file:// URL。直接透传会被 provider 拒绝，
+            // 故一律先归一化成 data URL；读不到则降级成说明（不中断整轮）。
+            const url = yield* resolveAttachment(part.url, part.mime)
+            if (url === undefined) unresolvedFiles.push({ mime: part.mime, filename: part.filename })
+            else
+              userMessage.parts.push({
+                type: "file",
+                url,
+                mediaType: part.mime,
+                filename: part.filename,
+              })
           }
         }
 
@@ -550,6 +590,12 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
             text: "The following tool was executed by the user",
           })
         }
+      }
+      if (unresolvedFiles.length > 0) {
+        userMessage.parts.push({
+          type: "text",
+          text: attachmentNotice(unresolvedFiles, "附件文件已不存在或无法读取"),
+        })
       }
       // 日期/记忆前缀固定注入：仅追加到第一条 user 消息（历史 user 消息不含 →
       // 注入位置不再逐轮游走，前缀字节稳定）
@@ -638,20 +684,26 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
             if (keptMedia.length > 0) {
               media.push(...keptMedia)
             }
-            const finalAttachments = yield* Effect.forEach(
+            const resolvedAttachments = yield* Effect.forEach(
               attachments.filter((a) => !isMedia(a.mime) || supportsMediaInToolResult(a)),
-              (a) =>
-                resolveAttachment(a.url, a.mime).pipe(
-                  Effect.map((url) => ({ ...a, url })),
-                ),
+              (a) => resolveAttachment(a.url, a.mime).pipe(Effect.map((url) => ({ ...a, url }))),
             )
+            // 读不到字节的附件必须丢弃：留着原 url 会让 provider 抛
+            // `URL scheme must be http, https, or data, got c:`，整轮请求失败。
+            const finalAttachments = resolvedAttachments.filter(
+              (a): a is (typeof resolvedAttachments)[number] & { url: string } => a.url !== undefined,
+            )
+            const unresolvedAttachments = resolvedAttachments.filter((a) => a.url === undefined)
 
             let outputText = baseText
+            if (unresolvedAttachments.length > 0) {
+              outputText += `\n\n${attachmentNotice(unresolvedAttachments, "附件文件已不存在或无法读取")}`
+            }
             if (extractedMedia.length > 0) {
               outputText += buildMediaNotice(
                 extractedMedia,
                 droppedMedia.length > 0,
-                `当前模型（${model.id}）不支持 ${droppedMedia[0]!.mime} 输入`,
+                `当前模型（${model.id}）不支持 ${droppedMedia[0]?.mime ?? "该"} 输入`,
               )
             }
 
@@ -731,6 +783,14 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
         // Inject pending media as a user message for providers that don't support
         // media (images, PDFs) in tool results
         if (media.length > 0) {
+          const resolvedMedia = yield* Effect.forEach(media, (attachment) =>
+            resolveAttachment(attachment.url, attachment.mime).pipe(Effect.map((url) => ({ ...attachment, url }))),
+          )
+          const deliverable = resolvedMedia.filter(
+            (attachment): attachment is (typeof resolvedMedia)[number] & { url: string } =>
+              attachment.url !== undefined,
+          )
+          const undeliverable = resolvedMedia.filter((attachment) => attachment.url === undefined)
           result.push({
             id: MessageID.ascending(),
             role: "user",
@@ -739,18 +799,15 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
                 type: "text" as const,
                 text: SYNTHETIC_ATTACHMENT_PROMPT,
               },
-              ...(yield* Effect.forEach(
-                media,
-                (attachment) =>
-                  resolveAttachment(attachment.url, attachment.mime).pipe(
-                    Effect.map((url) => ({
-                      type: "file" as const,
-                      url,
-                      mediaType: attachment.mime,
-                      filename: attachment.filename,
-                    })),
-                  ),
-              )),
+              ...deliverable.map((attachment) => ({
+                type: "file" as const,
+                url: attachment.url,
+                mediaType: attachment.mime,
+                filename: attachment.filename,
+              })),
+              ...(undeliverable.length > 0
+                ? [{ type: "text" as const, text: attachmentNotice(undeliverable, "附件文件已不存在或无法读取") }]
+                : []),
             ],
           })
         }
@@ -760,15 +817,22 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
 
   const tools = Object.fromEntries(Array.from(toolNames).map((toolName) => [toolName, { toModelOutput }]))
 
-  // C4：模型输入侧提示注入扫描——对即将发给模型的每条消息文本扫描，
-  // 检测到即记录警告（不阻断，避免误报中断正常对话）。
+  // C4：模型输入侧提示注入扫描（旁路告警，不改变任何行为）。
+  //
+  // 2026-12-14 修复两个误报来源：
+  // ① 只扫 user 消息（见 prompt-injection.ts:scanMessages）。此前连助手自己的
+  //    正文与推理一起扫——一旦会话在讨论注入检测本身（本仓库就有这些关键字），
+  //    助手上一轮的输出必然命中，下一轮再告警自己，属于自指误报。
+  // ② 改走 Effect.logDebug，不再用 logWarn。logWarn 是直接 console.warn，
+  //    TUI 渲染期间会把一行裸文本糊在界面上（实测 `[prompt-injection.model-input]`
+  //    覆盖在输入框上）；Effect 通道只落 gyccode.log，且默认 INFO 级不落 Debug，
+  //    需要 GYCCODE_LOG_LEVEL=DEBUG 才可见。真正的拦截在 permission/index.ts 的
+  //    scanPatterns（命中即 deny），不受此处降级影响。
   const injection = scanMessages(result)
   if (injection.detected) {
-    yield* Effect.sync(() =>
-      logWarn("prompt-injection.model-input", `模型输入检测到提示注入模式：${injection.matched.join(", ")}`, {
-        matched: injection.matched,
-      }),
-    )
+    yield* Effect.logDebug(`模型输入检测到提示注入模式：${injection.matched.join(", ")}`, {
+      matched: injection.matched,
+    })
   }
 
   return yield* Effect.promise(() =>

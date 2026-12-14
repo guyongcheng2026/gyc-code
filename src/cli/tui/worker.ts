@@ -14,6 +14,13 @@ import { dispatchErrorAudit } from "@core/observability/error-audit"
 // 尽早关闭 ai-sdk 警告（原 Server 模块顶层设置，改为懒加载后此处前置兜底，
 // 避免加载前 ai-sdk 向 stdout 打日志污染 TUI 渲染）。统一下沉到共享模块。
 import "@core/observability/silence-ai-sdk"
+import { installConsoleLogSink } from "@core/observability/console-sink"
+
+// console.warn/error 一律改写到 gyccode.log：worker 与 OpenTUI 共用终端，
+// 裸 console 输出会直接糊在渲染层上（实测 logWarn 的
+// `[prompt-injection.model-input] …` 整行覆盖输入框）。此处是 worker 唯一入口，
+// 装上之后业务代码再怎么 logWarn/logError 都不会破坏界面。
+installConsoleLogSink(path.join(Global.Path.log, "gyccode.log"))
 
 Heap.start()
 

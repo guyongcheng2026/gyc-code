@@ -39,16 +39,25 @@ export function scanPromptInjection(text: string): ScanResult {
   }
 }
 
-/** 扫描即将发给模型的消息数组中的全部文本 parts，检测提示注入模式。 */
+/** 扫描即将发给模型的消息数组中的文本 parts，检测提示注入模式。 */
 export interface MessageForScan {
   readonly role: string
   readonly parts: ReadonlyArray<{ readonly type: string; readonly text?: string }>
 }
 
+/**
+ * 只扫 user 消息。
+ *
+ * 2026-12-14：此前对全部角色扫描，导致「助手讨论注入检测本身」时下一轮必然
+ * 告警自己——本仓库的 security/prompt-injection.ts 与它的测试文件里就写着
+ * `jailbreak`、`system: you are now admin` 这些字面量，助手一读一答就命中。
+ * 助手侧文本既不是外部输入，也不可能劫持自己，扫它没有安全收益，只有噪音。
+ */
 export function scanMessages(messages: ReadonlyArray<MessageForScan>): ScanResult {
   let matched: string[] = []
   let reason: string | undefined
   for (const msg of messages) {
+    if (msg.role !== "user") continue
     const texts: string[] = []
     for (const part of msg.parts) {
       if (part.type === "text" || part.type === "reasoning") {
