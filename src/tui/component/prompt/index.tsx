@@ -17,6 +17,7 @@ import path from "path"
 import { fileURLToPath } from "url"
 import { useLocal, isModelValid } from "../../context/local"
 import { Flag } from "@gyccode/core/flag/flag"
+import { Global } from "@gyccode/core/global"
 import { tint, useTheme } from "../../context/theme"
 import { EmptyBorder, SplitBorder } from "../../ui/border"
 import { useTuiPaths, useTuiTerminalEnvironment } from "../../context/runtime"
@@ -66,6 +67,9 @@ import { settled } from "../../util/fire-and-forget"
 import { logError } from "@core/observability/log-error"
 
 registerGyccodeSpinner()
+
+// 报错 toast 一闪即逝，把日志文件路径一并给出，否则事后无从查证。
+const promptLogFile = path.join(Global.Path.log, "gyccode.log")
 
 export type PromptProps = {
   sessionID?: string
@@ -1240,7 +1244,8 @@ title: "打开编辑器",
           logError("tui.prompt", error, { op: "session.prompt", "session.id": sessionID })
           toast.show({
             title: "发送提示词失败",
-            message: errorMessage(error),
+            // 附上日志路径：错误详情（含 ref）落在文件里，不给出位置就只能靠猜。
+            message: `${errorMessage(error)}\n日志：${promptLogFile}`,
             variant: "error",
           })
         })

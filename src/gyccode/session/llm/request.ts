@@ -143,7 +143,7 @@ const resolveProviderOptions = Effect.fn("LLMRequestPrep.resolveProviderOptions"
     const useInstructions = isOpenaiOauth || isDeepSeek || input.provider.options?.["useInstructions"] === true
 
     const variant =
-      !input.small && input.model.variants && input.user.model.variant
+      !input.small && input.model.variants && input.user?.model?.variant
         ? input.model.variants[input.user.model.variant]
         : {}
 

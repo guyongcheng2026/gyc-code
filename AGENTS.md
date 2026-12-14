@@ -20,6 +20,7 @@
 - 构建：`bun run build`（= `bun build.mjs`；`GYCCODE_SKIP_WEBAPP=1` 跳过 webapp 预构建）
 - **标准验证顺序**：`bun run typecheck` → `bun run test`；对外发布再 `bun run build`。
 - **不要裸跑 `bun test`**：bunfig 的 `exclude` 对自动发现不生效，会扫入 `src/webapp` 产生 jsdom 假失败。
+- **日志在 `~/.local/share/gyccode/log/gyccode.log`**（轮转为 `gyccode.log.1`）。Windows 上 `xdgData` 解析为 `~/.local/share`，**不是** `%LOCALAPPDATA%`；也**不在** `~/.gyc/` 下。排障先看这里：`gyc debug paths` 输出该文件路径与写入状态，`gyc debug info` 打印路径，CLI 首次报错也会自动提示。
 
 ## dist 陷阱（必读，极易踩坑）
 

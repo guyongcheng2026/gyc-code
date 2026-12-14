@@ -491,11 +491,14 @@ const layer = Layer.effect(
             const full = part.state.output
             const saved = yield* truncate
               .write(full)
-              .pipe(Effect.catchCause((cause) => Effect.logError("compaction spill failed", { cause })))
-            part.state.output =
-              saved === null || saved === undefined
-                ? `${full.slice(0, TOOL_OUTPUT_MAX_CHARS)}\n\n[输出已截断：此处省略了 ${full.length - TOOL_OUTPUT_MAX_CHARS} 个字符（共 ${full.length}），且原文落盘失败、已不可回查。不要仅凭以上片段断言整个输出的内容。]`
-                : summarizeToolOutput(full, saved as string, part.tool)
+              .pipe(Effect.catchCause(() => Effect.succeed(null as string | null)))
+            if (saved === null || saved === undefined) {
+              // 落盘失败：保留原始完整输出，不截断、不销毁原文，避免数据丢失。
+              // 仅记录错误，由下游按需截断显示。
+              yield* Effect.logError("compaction spill failed; retaining full output", { outputLength: full.length })
+            } else {
+              part.state.output = summarizeToolOutput(full, saved, part.tool)
+            }
           }
           yield* session.updatePart(part)
           changed = true

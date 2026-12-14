@@ -277,7 +277,9 @@ const layer = Layer.effect(
       return {
         cancel: (sessionID: SessionID) => cancel(sessionID),
         resolvePromptParts: (template: string) => resolvePromptParts(template),
-        prompt: (input: PromptInput) => prompt(input).pipe(Effect.catch(Effect.die)),
+        // 任务工具约定 prompt 失败通道为 never：这里统一转成 defect（保留原始 cause 便于定位），
+        // 用 Effect.fail 会让 E 退化为 unknown，进而污染整条 TaskPromptOps 的返回类型。
+        prompt: (input: PromptInput) => prompt(input).pipe(Effect.catchCause((cause) => Effect.die(Cause.squash(cause)))),
       } satisfies TaskPromptOps
     })
 
@@ -575,10 +577,10 @@ const layer = Layer.effect(
                     .pipe(
                       Stream.filter(LLMEvent.is.textDelta),
                       Stream.map((e) => e.text),
-                      Stream.mkString,
-                      Effect.orDie,
-                    )
-                  return parseExtractionResult(text)
+                Stream.mkString,
+                Effect.catchCause(() => Effect.succeed("")),
+              )
+              return parseExtractionResult(text)
                 }),
               sink: memorySink,
               existing,
@@ -1801,7 +1803,27 @@ const layer = Layer.effect(
             )
           }
 
-          const model = yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID)
+          // 会话记录的模型可能已从服务商目录消失（改名/下线/切换 provider）。此时不直接崩，
+          // 先退化到配置里的默认模型，仍拿不到才抛 defect——getModel 自身就是 die 语义，这里保持一致，
+          // 避免把失败通道改成 E=unknown 污染 runLoop 的 Effect.Effect<WithParts> 签名。
+          const model = yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID).pipe(
+            Effect.catchCause((cause) =>
+              provider.defaultModel().pipe(
+                Effect.flatMap((d) =>
+                  getModel(d.providerID, d.modelID, sessionID).pipe(
+                    Effect.catchCause(() =>
+                      Effect.die(
+                        new NamedError.Unknown({
+                          message: `无法解析模型 ${lastUser.model.providerID}/${lastUser.model.modelID}，且默认模型也不可用: ${Cause.squash(cause)}`,
+                        }),
+                      ),
+                    ),
+                  ),
+                ),
+                Effect.orDie,
+              ),
+            ),
+          )
           const task = tasks.pop()
 
           if (task?.type === "subtask") {
@@ -2172,11 +2194,10 @@ const layer = Layer.effect(
           // P1-6 会话结束自动记忆：对话结束时萃取关键事实写入跨会话记忆，失败不影响主流程。
           const shouldExtractMemory = shouldExtract(step, DEFAULT_EXTRACTION_CONFIG)
           if (shouldExtractMemory) {
-            yield* (
-            (Effect.gen(function* () {
+            yield* Effect.gen(function* () {
               const recent = msgs
-                  .slice(-10)
-                  .map(
+                .slice(-10)
+                .map(
                   (m) =>
                     `${String(m.info.role)}: ${(m.parts ?? [])
                       .filter((p) => p.type === "text")
@@ -2199,30 +2220,45 @@ const layer = Layer.effect(
               const model =
                 (yield* provider.getSmallModel(lastUser.model.providerID)) ??
                 (Option.isSome(fallback) ? fallback.value : undefined)
-              if (!model) return
+              if (!model) {
+                yield* Effect.logWarning("memory extraction skipped: no model available", { "session.id": sessionID })
+                return
+              }
+              // llm.stream 要求完整的 Agent.Info，这里取会话当前 agent；取不到同样静默跳过。
+              const extractionAgent = yield* agents.get(lastUser.agent)
+              if (!extractionAgent) {
+                yield* Effect.logWarning("memory extraction skipped: agent not found", {
+                  "session.id": sessionID,
+                  agent: lastUser.agent,
+                })
+                return
+              }
               let raw = ""
-              yield* (Stream.runForEach as any)(
+              yield* Stream.runForEach(
                 llm.stream({
-                  user: { role: "user" as const, parts: [{ type: "text" as const, text: extractionPrompt }] } as any,
-                  agent: (session as { readonly agent?: unknown }).agent as any,
+                  user: lastUser,
+                  agent: extractionAgent,
                   sessionID,
                   parentSessionID: undefined,
                   system: [],
-                  messages: [] as SessionV1.WithParts[],
+                  // 抽取指令必须走 messages：StreamInput.user 是消息元信息（无 parts 字段），
+                  // 旧代码把它塞进 user.parts 被静默丢弃，等于从未把抽取提示词发给模型。
+                  messages: [{ role: "user", content: extractionPrompt }],
                   tools: {},
                   model,
                   toolChoice: undefined,
-                } as any),
-                (event: any) => {
-                  if (event.type === "text-delta") raw += event.text
-                },
+                }),
+                (event) =>
+                  Effect.sync(() => {
+                    if (event.type === "text-delta") raw += event.text
+                  }),
               )
               const memories = parseExtractionResult(raw)
               const count = yield* persistExtractedMemories(memories)
               if (count > 0) {
                 yield* Effect.logInfo("auto memory extracted", { "session.id": sessionID, count })
               }
-            })) as unknown as Effect.Effect<void, never, never>).pipe(Effect.catch(() => Effect.void))
+            }).pipe(Effect.catch(() => Effect.void))
           }
           if (outcome === "break") break
           continue

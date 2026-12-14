@@ -29,6 +29,8 @@ interface GitResult {
   readonly code: ChildProcessSpawner.ExitCode
   readonly text: string
   readonly stderr: string
+  /** 子进程启动/执行层面的错误（如 git 不存在、权限不足）。为 undefined 表示 git 正常退出。 */
+  readonly error?: string
 }
 
 type State = Omit<Interface, "init">
@@ -84,22 +86,38 @@ const TASK_REF = "refs/gyc/task"
 /** history 输出用 unit separator 分隔三段，避免 message 里含分隔符时解析错位。 */
 const FIELD_SEP = "\u001f"
 
+// 快照目录级别的 git 互斥锁。放在模块作用域而不是 layer 内部：同一进程内多个
+// layer 实例（多项目/多 worktree 并发）必须共用同一把锁，否则各自的 Map 互不可见，
+// 同一 gitdir 上的 add/rm 会并发写 index 导致快照错乱。
+// 用 refs 引用计数回收：锁一旦没人用就从表里删掉，避免长进程里按项目数无限增长。
+type LockEntry = { sem: Semaphore.Semaphore; refs: number }
+const locks = new Map<string, LockEntry>()
+
+const lock = (key: string) => {
+  const hit = locks.get(key)
+  if (hit) {
+    hit.refs++
+    return hit.sem
+  }
+  const next: LockEntry = { sem: Semaphore.makeUnsafe(1), refs: 1 }
+  locks.set(key, next)
+  return next.sem
+}
+
+/** 归还一次引用；归零时移出表，下次按需重建。 */
+const releaseLock = (key: string) => {
+  const entry = locks.get(key)
+  if (!entry) return
+  entry.refs--
+  if (entry.refs <= 0) locks.delete(key)
+}
+
 const layer: Layer.Layer<Service, never, FSUtil.Service | AppProcess.Service | Config.Service> = Layer.effect(
   Service,
   Effect.gen(function* () {
     const fs = yield* FSUtil.Service
     const appProcess = yield* AppProcess.Service
     const config = yield* Config.Service
-    const locks = new Map<string, Semaphore.Semaphore>()
-
-    const lock = (key: string) => {
-      const hit = locks.get(key)
-      if (hit) return hit
-
-      const next = Semaphore.makeUnsafe(1)
-      locks.set(key, next)
-      return next
-    }
 
     const state = yield* InstanceState.make<State>(
       Effect.fn("Snapshot.state")(function* (ctx) {
@@ -130,9 +148,10 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | AppProcess.Service | C
           },
           Effect.catch((err) =>
             Effect.succeed({
-              code: ChildProcessSpawner.ExitCode(1),
+              code: ChildProcessSpawner.ExitCode(-1),
               text: "",
               stderr: err instanceof Error ? err.message : String(err),
+              error: err instanceof Error ? err.message : String(err),
             }),
           ),
         )
@@ -200,7 +219,10 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | AppProcess.Service | C
         const exists = (file: string) => fs.exists(file).pipe(Effect.orDie)
         const read = (file: string) => fs.readFileString(file).pipe(Effect.catch(() => Effect.succeed("")))
         const remove = (file: string) => fs.remove(file).pipe(Effect.catch(() => Effect.void))
-        const locked = <A, E, R>(fx: Effect.Effect<A, E, R>) => lock(state.gitdir).withPermits(1)(fx)
+        const locked = <A, E, R>(fx: Effect.Effect<A, E, R>) =>
+          lock(state.gitdir)
+            .withPermits(1)(fx)
+            .pipe(Effect.ensuring(Effect.sync(() => releaseLock(state.gitdir))))
         // 缓存最近一次 write-tree 结果：add() 返回 false（无变更）时直接复用，
         // 避免每次 step-finish 都启动 git write-tree 进程（磁盘 I/O 热点）。
         let lastTreeHash: string | undefined

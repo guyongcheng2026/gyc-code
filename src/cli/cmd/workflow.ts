@@ -3,6 +3,8 @@ import type { Argv } from "yargs"
 import { Effect, ManagedRuntime } from "effect"
 import { WorkflowV2, Service } from "@gyccode/core/workflow"
 import { AppNodeBuilder } from "@gyccode/core/effect/app-node-builder"
+import { SessionExecution } from "@gyccode/core/session/execution"
+import { SessionExecutionLocal } from "@gyccode/core/session/execution/local"
 import type { WorkflowRun } from "@gyccode/schema/workflow"
 
 /**
@@ -15,7 +17,13 @@ import type { WorkflowRun } from "@gyccode/schema/workflow"
 type WorkflowRuntime = ReturnType<typeof makeRuntime>
 
 function makeRuntime() {
-  return ManagedRuntime.make(AppNodeBuilder.build(WorkflowV2.node))
+  // WorkflowV2 依赖 SessionV2，而 SessionV2 的依赖里 SessionExecution 是 unbound 节点
+  // （LayerNode.unbound，必须由组合方替换）。不替换时 LayerNode.compile 直接抛
+  // 「Unbound layer node: @gyccode/v2/SessionExecution」，CLI 所有子命令都会报
+  // Unexpected error。这里与 server 侧（server.ts 的同名替换）保持一致。
+  return ManagedRuntime.make(
+    AppNodeBuilder.build(WorkflowV2.node, [[SessionExecution.node, SessionExecutionLocal.node]]),
+  )
 }
 
 function runInRuntime<A, E>(effect: Effect.Effect<A, E, Service>, runtime: WorkflowRuntime) {

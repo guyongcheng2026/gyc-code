@@ -12,6 +12,10 @@ const CMD_DIR = join(__dirname, "..", "src", "cli", "cmd")
 const ALIAS_MAP: Record<string, string> = {
   "auth": "providers",
   "plug": "PluginCommand", // plug.ts exports PluginCommand
+  // 注册表键按文件名生成，而 plug.ts 的命令名是 `plugin`（plug 才是别名）。
+  // 入口分发用 COMMANDS[首个非选项参数] 预查，缺 `plugin` 键时 `gyc plugin`
+  // 会被当成默认入口的 <project> 路径，报「无法切换目录到 …\plugin」。
+  "plugin": "plug",
 }
 
 // Commands to exclude from --help listing (but still available)

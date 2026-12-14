@@ -1,5 +1,7 @@
 import { EOL } from "os"
+import { join } from "path"
 import { Schema } from "effect"
+import { Global } from "@gyccode/core/global"
 import { logo as glyphs } from "./logo"
 import { TokyoNight, Typography, theme } from "./theme"
 
@@ -136,11 +138,18 @@ export async function input(prompt: string): Promise<string> {
   })
 }
 
+// 首次报错时提示日志位置：错误详情（含 ref）落在文件里，不给位置就无从归因。
+// 只提示一次，避免同一会话内每条错误都重复刷屏。
+let logHintShown = false
+
 export function error(message: string) {
   if (message.startsWith("Error: ")) {
     message = message.slice("Error: ".length)
   }
   println(Style.TEXT_DANGER_BOLD + "错误： " + Style.TEXT_NORMAL + message)
+  if (logHintShown) return
+  logHintShown = true
+  println(Style.TEXT_NORMAL + "日志： " + join(Global.Path.log, "gyccode.log"))
 }
 
 // ============================================================================

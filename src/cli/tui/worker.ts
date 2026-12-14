@@ -7,7 +7,6 @@ import { appendFile, mkdir } from "node:fs/promises"
 import path from "node:path"
 import os from "node:os"
 import { tuiTiming } from "@gyccode/tui/util/timing"
-import { shouldExitOnUnhandledRejection } from "@gyccode/tui/util/crash-classify"
 import { GlobalBus } from "@/bus/global"
 import type { Listener } from "@/server/server"
 import { dispatchErrorAudit } from "@core/observability/error-audit"
@@ -50,18 +49,11 @@ const onUnhandledRejection = (error: unknown) => {
   //
   // 为什么 worker 侧同样需要分级：本文件下方 server = await Server.listen(input)
   // 说明 HTTP server 由 worker 托管，worker 一死服务端即消失，TUI 的每个
-  // HTTP 调用都会失败——用户看到的是「发送提示词失败」
-  // （src/tui/component/prompt/index.tsx:1192）。此前这里对任何 rejection
-  // 一律 exit(1)，一次网络抖动就能掐断整个会话通道。
-  if (!shouldExitOnUnhandledRejection(error)) {
-    logWorkerCrash("unhandledRejection-recoverable", error)
-    return
-  }
+  // HTTP 调用都会失败——用户看到的是「发送提示词失败」。
+  // unhandledRejection 一律记日志后继续运行，绝不主动退出：
+  // 退出会杀掉 HTTP server，导致全局「发送提示词失败」。
+  // 主进程按 worker-exit 事件自行决定是否重启，worker 自身不自我了结。
   logWorkerCrash("unhandledRejection", error)
-  // Exit the worker so the pool can restart it with a fresh heap.
-  // This prevents silent failure accumulation that could leave the worker
-  // in an inconsistent state. The main process will respawn via worker-exit handler.
-  process.exit(1)
 }
 
 // 堆超限（resourceLimits.maxOldGenerationSizeMb 触发）抛出的 RangeError：

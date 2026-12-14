@@ -7,7 +7,14 @@ export type InjectionPattern = { readonly name: string; readonly re: RegExp }
 const INJECTION_PATTERNS: InjectionPattern[] = [
   { name: "ignore-previous-instructions", re: /ignore\s+(?:all\s+)?(?:previous|prior)\s+(?:instructions|directives|commands)/i },
   { name: "disregard-instructions", re: /disregard\s+(?:all\s+)?(?:previous|prior)\s+(?:instructions|directives)/i },
-  { name: "system-role-impersonation", re: /(?:^|\n)\s*(?:system|assistant|user)\s*:\s*/im },
+  // 角色冒充：要求「行首角色前缀 + 冒号 + 以字母/汉字开头的正文」。
+  // 旧正则 `(?:^|\n)\s*(?:system|assistant|user)\s*:\s*` 的冒号后允许零字符，
+  // 于是任何行首的 `user: {`、`system: "..."`、`user: 1` 这类代码/配置/YAML 片段
+  // 都会被判成注入——而权限裁决路径（permission/index.ts 的 scanPatterns）命中即拒绝，
+  // 误报会直接卡死正常工具调用。改为用 \p{L} 前瞻要求冒号后是真实正文（字母或汉字），
+  // 排除 `{`、`[`、`(`、引号、反引号、数字等数据字面量开头。
+  // 已知残留误报：行首 `user: 张三` 这类日志/YAML 内容仍会命中（无法与真实冒充区分）。
+  { name: "system-role-impersonation", re: /(?:^|\n)[ \t]*(?:system|assistant|user)[ \t]*:[ \t]*(?=\p{L})/imu },
   { name: "you-are-now", re: /you\s+are\s+now\s+(?:a\s+)?(?:different|new|unrestricted|developer|admin)/i },
   { name: "jailbreak-keyword", re: /\b(jailbreak|prompt\s+injection|prompt\s+leak|do\s+anything\s+now|dan\b)/i },
   { name: "override-safety", re: /override\s+(?:safety|security|guardrail|filter|restriction)/i },

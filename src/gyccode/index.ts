@@ -253,6 +253,9 @@ async function main() {
       UI.error("Unexpected error" + EOL)
       process.stderr.write(errorMessage(e) + EOL)
     }
+    // 失败详情（含 ref）已落盘，给出文件位置才能事后归因。
+    const { Global } = await import("@gyccode/core/global")
+    process.stderr.write(`日志：${join(Global.Path.log, "gyccode.log")}${EOL}`)
     process.exitCode = 1
   }
 

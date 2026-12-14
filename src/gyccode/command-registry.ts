@@ -104,6 +104,7 @@ export const COMMANDS: Record<string, CommandLoader> = {
   worktree: WorktreeCommandLoader,
 
   auth: ProvidersCommandLoader,
+  plugin: PluginCommandLoader,
 }
 
 // Canonical command keys (excluding aliases) used to render the full --help list.
