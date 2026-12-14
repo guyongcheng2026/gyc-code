@@ -773,9 +773,12 @@ const layer = Layer.effect(
         : Option.none<Provider.Model>()
       const smallModel = agent.model ? undefined : yield* provider.getSmallModel(userMessage.model.providerID)
       const sessionModel = yield* tryModel(userMessage.model.providerID, userMessage.model.modelID)
+      // 注意 tryModel 已返回 Option，这里不能再套 Effect.option：
+      // 双层 Option 会让 defaultModel 变成 Option<Option<Model>>，
+      // 下面 Option.isSome 判断拿到的是内层 Option 而不是模型，类型直接崩。
       const defaultModel = yield* provider.defaultModel().pipe(
         Effect.flatMap((d) => tryModel(d.providerID, d.modelID)),
-        Effect.option,
+        Effect.catch(() => Effect.succeed(Option.none<Provider.Model>())),
       )
       const model =
         (Option.isSome(agentModel) ? agentModel.value : undefined) ??

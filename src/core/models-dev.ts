@@ -73,7 +73,11 @@ export const Model = Schema.Struct({
   release_date: Schema.String,
   attachment: Schema.Boolean,
   reasoning: Schema.Boolean,
-  temperature: Schema.Boolean,
+  // 上游对 embedding / router 这类非对话模型不标 temperature（实测 azure 的
+  // text-embedding-*、model-router 缺该项）。此前写成必填，导致整份内置快照
+  // 解码失败——离线启动时 disk → snapshot 兜底直接失效，模型目录整体为空。
+  // 该字段当前无消费方，缺省视为不支持调温即可。
+  temperature: Schema.optional(Schema.Boolean),
   tool_call: Schema.Boolean,
   reasoning_options: Schema.optional(Schema.Array(ReasoningOption)),
   interleaved: Schema.optional(

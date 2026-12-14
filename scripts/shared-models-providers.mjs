@@ -16,9 +16,13 @@ export const DENYLIST = new Set([
 export const WHITELIST = [
   // 国内
   "zhipuai", "deepseek", "moonshotai", "moonshotai-cn",
-  "minimax", "minimax-cn", "stepfun", "siliconflow", "modelscope", "qiniu-ai", "xiaomi",
+  "minimax", "minimax-cn", "stepfun", "siliconflow", "siliconflow-cn", "modelscope", "qiniu-ai",
+  "xiaomi", "volcengine", "tencent-tokenhub", "sensenova",
   // 国际
   "anthropic", "openai", "google", "meta", "mistral", "cohere", "nvidia", "xai",
   "groq", "openrouter", "huggingface", "togetherai", "amazon-bedrock", "azure",
   "cloudflare-ai-gateway", "fireworks-ai", "deepinfra", "cerebras", "perplexity",
+  // 自有网关与带内置集成的供应商：opencode 即 gyccode 网关的上游品牌，
+  // 免费模型（deepseek-v4.1-flash-free 等）只在该键下，无网络兜底时必须有。
+  "opencode", "github-copilot",
 ]

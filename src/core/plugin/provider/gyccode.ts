@@ -179,24 +179,25 @@ export const GyccodePlugin = define<HttpClient.HttpClient | EventV2.Service | Sc
         provider.name = "OpenCode Zen"
       })
 
-      // 内置登记 Zen 网关的免费模型 deepseek-v4-flash-free（三端默认 LLM，
+      // 内置登记 Zen 网关的最新免费模型 deepseek-v4.1-flash-free（三端默认 LLM，
       // public key 即可调用，零成本条目在无凭据时保持 enabled）。
-      if (!catalog.model.get(ProviderV2.ID.gyccode, ModelV2.ID.make("deepseek-v4-flash-free"))) {
-        catalog.model.update(ProviderV2.ID.gyccode, "deepseek-v4-flash-free", (model) => {
-          model.name = "DeepSeek V4 Flash Free"
+      if (!catalog.model.get(ProviderV2.ID.gyccode, ModelV2.ID.make("deepseek-v4.1-flash-free"))) {
+        catalog.model.update(ProviderV2.ID.gyccode, "deepseek-v4.1-flash-free", (model) => {
+          model.name = "DeepSeek V4.1 Flash Free"
           model.api = {
-            id: "deepseek-v4-flash-free",
+            id: "deepseek-v4.1-flash-free",
             type: "aisdk",
             package: "@ai-sdk/openai-compatible",
             url: "https://opencode.ai/zen/v1",
           }
           model.capabilities.tools = true
           model.cost = []
-          model.limit = { context: 128_000, output: 16_384 }
-          // TODO: 2026-08-17 实测（curl 直连 Zen /chat/completions）：Bearer public 与
-          // 真实 key、流式与非流式、free 与付费模型一律返回 500 Internal server error，
-          // /v1/models 可正常列出——组装链本身已通，断点在上游网关 chat 接口。
-          // 上游恢复后把 enabled 改回 true 即可。
+          model.limit = { context: 200_000, output: 32_000 }
+          // 2026-12-14 实测（curl 直连 Zen /chat/completions，Bearer public）：
+          // 网关已恢复，返回 429 FreeUsageLimitError「Free usage limit reached」——
+          // 不再是 2026-08-17 那轮的 500。免费额度按上游策略限量，不是链路故障，
+          // 故仍保持 enabled=false：无凭据用户默认落到其它可用免费模型，
+          // 免得一开箱就撞额度报错。上游放开额度后把 enabled 改回 true 即可。
           model.status = "active"
           model.enabled = false
         })

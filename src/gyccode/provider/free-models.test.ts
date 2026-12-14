@@ -65,4 +65,11 @@ describe("免费模型识别", () => {
     expect(FREE_MODELS.every((m) => m.trim().length > 0)).toBe(true)
     expect(new Set(FREE_MODELS).size).toBe(FREE_MODELS.length)
   })
+
+  test("清单条目是裸模型 ID，不带 provider 前缀", () => {
+    // pickDefaultFreeModel 拿清单条目去比对单个 provider 的 models 表，
+    // 而该表的键就是裸模型 ID；带 `provider/` 前缀的条目永远匹配不上，
+    // 会让优先级静默失效（历史缺陷：清单曾写 gyccode/glm-4.5-air）。
+    expect(FREE_MODELS.every((m) => !m.includes("/"))).toBe(true)
+  })
 })

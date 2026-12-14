@@ -14,10 +14,15 @@
  * 已知可匿名调用的免费模型，按推荐优先级排列（顺序即回退优先级）。
  * 仅为「兜底首选」用；实际可用集合仍以 provider 在无凭据时暴露的模型为准，
  * 避免清单与上游实际能力脱节时把用户指向不可用的模型。
+ *
+ * 条目必须是**裸模型 ID**（不带 `provider/` 前缀）：本清单只被
+ * pickDefaultFreeModel 拿去比对单个 provider 的 models 表，而该表的键就是模型 ID。
+ * 早先写成 `gyccode/glm-4.5-air` 这类带前缀形式，永远匹配不上，优先级形同虚设。
+ * 上游条目随 models.dev 更新，改名/下线时同步改这里（`gyc models` 可查当前清单）。
  */
 export const FREE_MODELS: ReadonlyArray<string> = [
-  "gyccode/glm-4.5-air",
-  "gyccode/deepseek-v3.2",
+  "deepseek-v4.1-flash-free",
+  "nemotron-3.5-lightning-free",
 ]
 
 /** 最小模型信息形状：只需要知道定价与是否标价，用于判断免费 */
