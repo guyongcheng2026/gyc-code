@@ -130,7 +130,7 @@ const layer = Layer.effect(
             },
           },
           model: {
-            get: (providerID, modelID) => draft.providers.get(providerID)?.models.get(modelID) as unknown as ModelV2.Info | undefined,
+            get: (providerID, modelID) => draft.providers.get(providerID)?.models.get(modelID),
             update: (providerID, modelID, fn) => {
               let record = draft.providers.get(providerID)
               if (!record) {
@@ -197,15 +197,15 @@ const layer = Layer.effect(
         get: Effect.fn("CatalogV2.model.get")(function* (providerID, modelID) {
           const record = state.get().providers.get(providerID)
           if (!record) return
-          const model = record.models.get(modelID) as unknown as ModelV2.Info | undefined
-          return model && projectModel(model, record.provider as unknown as ProviderV2.Info)
+          const model = record.models.get(modelID)
+          return model && projectModel(model, record.provider)
         }),
 
         all: Effect.fn("CatalogV2.model.all")(function* () {
           return pipe(
             Array.fromIterable(state.get().providers.values()),
             Array.flatMap((record) => {
-              return Array.fromIterable(record.models.values()).map((model) => projectModel(model as unknown as ModelV2.Info, record.provider as unknown as ProviderV2.Info))
+              return Array.fromIterable(record.models.values()).map((model) => projectModel(model, record.provider))
             }),
             Array.sortWith((item) => item.time.released, Order.flip(Order.Number)),
           )
@@ -254,7 +254,7 @@ const layer = Layer.effect(
 
           if (providerID === ProviderV2.ID.gyccode) {
             const gpt5Nano = record.models.get(ModelV2.ID.make("gpt-5-nano"))
-            if (gpt5Nano?.enabled && gpt5Nano.status === "active") return projectModel(gpt5Nano as unknown as ModelV2.Info, provider as unknown as ProviderV2.Info)
+            if (gpt5Nano?.enabled && gpt5Nano.status === "active") return projectModel(gpt5Nano, provider)
           }
 
           const maxAge = heuristicConfig.max_age_months ?? 18
@@ -293,7 +293,7 @@ const layer = Layer.effect(
                 (item) => (item.cost / maxCost) * normalizedCostW + (item.age / maxAge) * normalizedAgeW,
                 Order.Number,
               ),
-              Array.map((item) => projectModel(item.model as unknown as ModelV2.Info, provider as unknown as ProviderV2.Info)),
+              Array.map((item) => projectModel(item.model, provider)),
               Array.head,
             )
           }

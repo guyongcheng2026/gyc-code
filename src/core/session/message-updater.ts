@@ -99,7 +99,7 @@ export function update(adapter: Adapter, event: SessionEvent.Event) {
     })
 
     return Effect.gen(function* () {
-    yield* (SessionEvent.All as any).match(event, {
+    yield* SessionEvent.All.match(event, {
       "session.next.agent.switched": (event: any) => {
         return adapter.appendMessage(
           SessionMessage.AgentSwitched.make({
