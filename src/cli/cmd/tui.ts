@@ -1,5 +1,7 @@
 import { readStdin } from "@core/util/read-stdin"
 import { logError, logWarn } from "@core/observability/log-error"
+import { installConsoleLogSink } from "@core/observability/console-sink"
+import { Global } from "@core/global"
 import { cmd } from "./cmd"
 import { Rpc } from "@/util/rpc"
 import { type rpc } from "../tui/worker"
@@ -165,6 +167,9 @@ export const TuiThreadCommand = cmd({
     // TUI 进程没有 Database.Service，error_audit 的落库 sink 在 app-runtime 那条
     // 链上注入、这里拿不到 —— 不补这一步，渲染/运行期错误在表与日志里都不留痕迹。
     installTuiErrorAuditSink()
+    // 主进程同样不能把 logWarn/logError 打到终端：OpenTUI 独占 stdout，一行裸文本
+    // 就会糊在界面上。只接管 console（不接管 stdout/stderr —— 渲染器就写在那里）。
+    installConsoleLogSink(path.join(Global.Path.log, "gyccode.log"), { run: "tui" })
     const unguard = win32InstallCtrlCGuard()
     try {
       if (args.fork && !args.continue && !args.session) {

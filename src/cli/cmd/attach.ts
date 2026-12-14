@@ -3,6 +3,9 @@ import { UI } from "../ui"
 import { errorMessage } from "@gyccode/tui/util/error"
 import { validateSession } from "../tui/validate-session"
 import { installTuiErrorAuditSink } from "@gyccode/tui/util/error-audit-sink"
+import { installConsoleLogSink } from "@core/observability/console-sink"
+import { Global } from "@core/global"
+import path from "node:path"
 import { ServerAuth } from "@/server/auth"
 
 export const AttachCommand = cmd({
@@ -49,6 +52,9 @@ export const AttachCommand = cmd({
     // 在表与日志里都不留痕迹（与 cmd/tui.ts 保持同一注册时机：任何 early
     // return 之前，确保后续所有分支都被覆盖）。
     installTuiErrorAuditSink()
+    // 同 cmd/tui.ts：OpenTUI 独占 stdout，logWarn/logError 的裸 console 输出会糊在
+    // 渲染层上，一律改写进 gyccode.log。
+    installConsoleLogSink(path.join(Global.Path.log, "gyccode.log"), { run: "tui" })
     const directory = (() => {
       if (!args.dir) return undefined
       try {

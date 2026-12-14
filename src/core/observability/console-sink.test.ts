@@ -37,6 +37,23 @@ describe("installConsoleLogSink", () => {
     })
   })
 
+  test("redirectStreams 时 process.stdout/stderr 直写也落盘（worker 专用）", async () => {
+    await withFile(async (file) => {
+      const uninstall = installConsoleLogSink(file, { run: "worker", redirectStreams: true })
+      try {
+        process.stdout.write("[core.models-dev] Failed to fetch models.dev\n")
+        process.stderr.write("stderr 直写\n")
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        const content = readFileSync(file, "utf8")
+        expect(content).toContain("Failed to fetch models.dev")
+        expect(content).toContain("stderr 直写")
+        expect(content).toContain('"run":"worker"')
+      } finally {
+        uninstall()
+      }
+    })
+  })
+
   test("卸载后恢复原生 console，不再写文件", async () => {
     await withFile(async (file) => {
       const originalWarn = console.warn

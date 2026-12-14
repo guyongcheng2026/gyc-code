@@ -1,7 +1,7 @@
 import path from "path"
 import { safeJsonParse } from "./util/safe-json"
-import { logError } from "./observability/log-error"
-import { Context, Duration, Effect, Layer, Option, Schedule, Schema } from "effect"
+import { logWarn } from "./observability/log-error"
+import { Cause, Context, Duration, Effect, Layer, Option, Schedule, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/unstable/http"
 import { ModelsDev } from "@gyccode/schema/models-dev"
 import { Global } from "./global"
@@ -23,6 +23,17 @@ const InterleavedField = Schema.Union([
 ])
 
 const USER_AGENT = `gyccode/${InstallationChannel}/${InstallationVersion}/${Flag.GYCCODE_CLIENT}`
+
+/**
+ * 把 Effect Cause 压成一行原因。
+ *
+ * 2026-12-14：这两处原本是 `logError(scope, new Error(...), { cause })`，
+ * cause 是整个 Cause 对象，console.error 会把它连同调用栈一起铺满屏幕
+ * （现场：TUI 上糊出十几行 `at Object.~effect/Effect/args (...)`）。
+ * 而这里的失败是**预期内**的降级路径（网络不可达 → 用磁盘缓存/内置快照），
+ * 不值得一条 ERROR + 全栈。压成一行、降到 WARN 才是准确的分级。
+ */
+const causeBrief = (cause: Cause.Cause<unknown>): string => Cause.pretty(cause).split("\n")[0] ?? "未知原因"
 
 const CostTier = Schema.Struct({
   input: Schema.Finite,
@@ -316,7 +327,11 @@ const layer = Layer.effect(
         // 此前只有 refresh 写标记，导致这条路径每次调用都空转 10s 超时 + 2 次重试。
         Effect.tapCause((cause) =>
           Effect.gen(function* () {
-            yield* Effect.sync(() => logError("core.models-dev", new Error("Failed to populate models.dev cache"), { cause: cause }))
+            yield* Effect.sync(() =>
+              logWarn("core.models-dev", "models.dev 目录拉取失败，本次改用内置快照", {
+                reason: causeBrief(cause),
+              }),
+            )
             yield* fs.writeFileString(failureMarker, String(Date.now())).pipe(Effect.ignore) // 写失败标记是辅助记录，失败不应再抛出覆盖原错误
           })),
         // 网络不可达且无磁盘缓存/快照时，不抛错：返回 null，下方按空记录处理，
@@ -363,7 +378,11 @@ const layer = Layer.effect(
       ).pipe(
         Effect.tapCause((cause) =>
           Effect.gen(function* () {
-            yield* Effect.sync(() => logError("core.models-dev", new Error("Failed to fetch models.dev"), { cause: cause }))
+            yield* Effect.sync(() =>
+              logWarn("core.models-dev", "models.dev 目录刷新失败，继续使用磁盘缓存/内置快照", {
+                reason: causeBrief(cause),
+              }),
+            )
             yield* fs.writeFileString(failureMarker, String(Date.now())).pipe(Effect.ignore) // 写失败标记是辅助记录，失败不应再抛出覆盖原错误
           }),
         ),
