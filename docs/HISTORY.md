@@ -11,10 +11,10 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 2 |
+| 总提交数 | 5 |
 | 首个提交日期 | 2026-12-13 |
 | 最近提交日期 | 2026-12-14 |
-| 当前 HEAD | `1b0776c883` |
+| 当前 HEAD | `eb1866ccaa` |
 
 > 采集时间：2026-12-14。
 <!-- AUTO:HISTORY_STATS:END -->
@@ -26,11 +26,15 @@
 
 | 月份 | 提交 | 说明 |
 |---|---|---|
+| 2026-12 | `eb1866ccaa` | feat(models): 刷新提供商与 LLM 目录到最新，DeepSeek 对齐 V4.1 Flash |
 
 ### 2.2 最近 15 条提交
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
+| 2026-12-14 | `eb1866ccaa` | feat(models): 刷新提供商与 LLM 目录到最新，DeepSeek 对齐 V4.1 Flash |
+| 2026-12-14 | `b9a1cfce12` | fix(session): 彻底收敛「发送提示词失败」——压缩/子任务/命令路径的模型下线兜底 |
+| 2026-12-14 | `cebbb4776b` | docs(manual,atlas): 回写 plugin/debug 命令现状并刷新 ATLAS/HISTORY 数据区 |
 | 2026-12-14 | `1b0776c883` | fix(session,security,cli): 修复模型兜底与记忆抽取链路、提示注入误报、两处命令分发缺陷 |
 | 2026-12-13 | `e0a95ee053` | fix(provider): 归一化自带 provider 前缀的模型键，修复发送提示词必失败 |
 
