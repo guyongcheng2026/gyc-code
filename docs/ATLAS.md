@@ -11,15 +11,15 @@
 <!-- AUTO:STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 源码文件（.ts + .tsx，排除 node_modules/dist/gen） | 1834 |
-| 源码总行数 | 260,681 |
+| 源码文件（.ts + .tsx，排除 node_modules/dist/gen） | 1837 |
+| 源码总行数 | 261,016 |
 
 | 模块 | 文件数 | 行数 |
 |---|---|---|
-| `src/gyccode/` | 615 | 100,940 |
+| `src/gyccode/` | 616 | 101,145 |
 | `src/tui/` | 335 | 51,168 |
-| `src/core/` | 426 | 47,127 |
-| `src/cli/` | 110 | 20,562 |
+| `src/core/` | 428 | 47,250 |
+| `src/cli/` | 110 | 20,569 |
 | `src/llm/` | 64 | 10,826 |
 | `src/protocol/` | 99 | 9,070 |
 | `src/codemode/` | 25 | 6,972 |
@@ -83,13 +83,13 @@
 ## 四、测试规模（自动）
 
 <!-- AUTO:TESTS:BEGIN -->
-测试文件共 **363** 个（全仓 *.test.ts(x)，含 webapp）。
+测试文件共 **365** 个（全仓 *.test.ts(x)，含 webapp）。
 
 | 模块 | 测试文件数 |
 |---|---|
-| `src/gyccode/` | 181 |
+| `src/gyccode/` | 182 |
 | `src/tui/` | 85 |
-| `src/core/` | 63 |
+| `src/core/` | 64 |
 | `src/webapp/` | 16 |
 | `src/cli/` | 7 |
 | `src/llm/` | 5 |
