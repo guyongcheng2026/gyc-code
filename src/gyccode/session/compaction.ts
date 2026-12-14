@@ -13,7 +13,7 @@ import { Config } from "@/config/config"
 import { NotFoundError } from "@/storage/storage"
 import { Truncate } from "@/tool/truncate"
 
-import { Effect, Layer, Context } from "effect"
+import { Effect, Layer, Context, Option } from "effect"
 import { InstanceState } from "@/effect/instance-state"
 import { isOverflow as overflow, usable } from "./overflow"
 import { serviceUse } from "@gyccode/core/effect/service-use"
@@ -761,10 +761,35 @@ const layer = Layer.effect(
       const agent = yield* agents.get("compaction")
       // P0-3：压缩摘要属低强度任务（manual 十一章），compaction agent 未显式配置
       // 模型时优先 small_model，无可用小模型再回退主对话模型，避免摘要占用主力模型。
-      const model = agent.model
-        ? yield* provider.getModel(agent.model.providerID, agent.model.modelID).pipe(Effect.orDie)
-        : ((yield* provider.getSmallModel(userMessage.model.providerID)) ??
-          (yield* provider.getModel(userMessage.model.providerID, userMessage.model.modelID).pipe(Effect.orDie)))
+      //
+      // 会话记录的模型 / small_model / compaction agent 指定的模型都可能已从服务商目录
+      // 消失（改名、下线、切换 provider）。此处原先直接 orDie：一旦发生，压缩阶段抛出
+      // 不可捕获的 defect，整轮 prompt 500，TUI 弹「发送提示词失败」——与 runLoop 主模型
+      // 解析修复前是同一个坑。改为与主循环同一策略：逐个尝试，最终退化到配置里的默认模型。
+      const tryModel = (providerID: ProviderV2.ID, modelID: ModelV2.ID) =>
+        provider.getModel(providerID, modelID).pipe(Effect.option)
+      const agentModel = agent.model
+        ? yield* tryModel(agent.model.providerID, agent.model.modelID)
+        : Option.none<Provider.Model>()
+      const smallModel = agent.model ? undefined : yield* provider.getSmallModel(userMessage.model.providerID)
+      const sessionModel = yield* tryModel(userMessage.model.providerID, userMessage.model.modelID)
+      const defaultModel = yield* provider.defaultModel().pipe(
+        Effect.flatMap((d) => tryModel(d.providerID, d.modelID)),
+        Effect.option,
+      )
+      const model =
+        (Option.isSome(agentModel) ? agentModel.value : undefined) ??
+        smallModel ??
+        (Option.isSome(sessionModel) ? sessionModel.value : undefined) ??
+        (Option.isSome(defaultModel) ? defaultModel.value : undefined)
+      if (!model) {
+        // 连默认模型都取不到＝配置层面没有可用模型，属不可恢复，保留 defect 语义但给出可定位信息。
+        return yield* Effect.die(
+          new Error(
+            `压缩无法进行：会话模型 ${userMessage.model.providerID}/${userMessage.model.modelID} 与默认模型均不可用`,
+          ),
+        )
+      }
       const cfg = yield* config.get()
       const history = compactionPart && messages.at(-1)?.info.id === input.parentID ? messages.slice(0, -1) : messages
       const prior = completedCompactions(history)
@@ -925,16 +950,20 @@ const layer = Layer.effect(
 
         if (!replay) {
           const info = yield* provider.getProvider(userMessage.model.providerID)
+          // 会话模型可能已下线：autocontinue 只是压缩后的续跑装饰，取不到模型就跳过它，
+          // 绝不让「模型目录变更」演变成整轮 prompt 的 defect（历史表现为「发送提示词失败」）。
+          const continueModel = yield* provider
+            .getModel(userMessage.model.providerID, userMessage.model.modelID)
+            .pipe(Effect.option)
           if (
             info &&
+            Option.isSome(continueModel) &&
             (yield* plugin.trigger(
               "experimental.compaction.autocontinue",
               {
                 sessionID: input.sessionID,
                 agent: userMessage.agent,
-                model: yield* provider
-                  .getModel(userMessage.model.providerID, userMessage.model.modelID)
-                  .pipe(Effect.orDie),
+                model: continueModel.value,
                 provider: {
                   source: info.source,
                   info,

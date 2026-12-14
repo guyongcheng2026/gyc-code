@@ -261,7 +261,9 @@ const layer = Layer.effect(
         Effect.gen(function* () {
           const session = yield* sessions.get(sessionID).pipe(Effect.orDie)
           if (!session.model) return yield* Effect.die(new Error(`Session ${sessionID} has no model`))
-          const model = yield* getModel(session.model.providerID, session.model.id, sessionID).pipe(Effect.orDie)
+          const model = yield* getModel(session.model.providerID, session.model.id, sessionID, false).pipe(
+            Effect.orDie,
+          )
           const language = yield* provider.getLanguage(model).pipe(Effect.orDie)
           const messages = yield* MessageV2.toModelMessagesEffect(msgs, model)
           return yield* Goal.judge({ condition, messages, model: language })
@@ -398,7 +400,19 @@ const layer = Layer.effect(
       const ctx = yield* InstanceState.context
       const promptOps = yield* ops()
       const { task: taskTool } = yield* registry.named()
-      const taskModel = task.model ? yield* getModel(task.model.providerID, task.model.modelID, sessionID) : model
+      // 子任务可以显式指定模型：该模型同样可能已下线。取不到就退回父会话已解析出的
+      // 模型，不让「任务工具指定了一个消失的模型」把整轮 prompt 打成 500。
+      const requestedModel = task.model
+      const taskModel = requestedModel
+        ? yield* getModel(requestedModel.providerID, requestedModel.modelID, sessionID, false).pipe(
+            Effect.catchCause(() =>
+              Effect.logWarning("subtask model missing; using session model", {
+                "session.id": sessionID,
+                requested: `${requestedModel.providerID}/${requestedModel.modelID}`,
+              }).pipe(Effect.as(model)),
+            ),
+          )
+        : model
       const assistantMessage: SessionV1.Assistant = yield* sessions.updateMessage({
         id: MessageID.ascending(),
         role: "assistant",
@@ -557,9 +571,9 @@ const layer = Layer.effect(
               extractor: ({ conversation: conv, existing: ex }) =>
                 Effect.gen(function* () {
                   const mdl = cfg?.model
-                    ? yield* getModel(...(cfg.model.split("/") as [ProviderV2.ID, ModelV2.ID]), sessionID)
+                    ? yield* getModel(...(cfg.model.split("/") as [ProviderV2.ID, ModelV2.ID]), sessionID, false)
                     : ((yield* provider.getSmallModel(lastUser.model.providerID)) ??
-                      (yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID)))
+                      (yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID, false)))
                   const ag = yield* agents.get("summary")
                   if (!ag) return [] as string[]
                   const text = yield* llm
@@ -781,11 +795,17 @@ const layer = Layer.effect(
       providerID: ProviderV2.ID,
       modelID: ModelV2.ID,
       sessionID: SessionID,
+      /**
+       * 是否在模型不存在时向界面发布错误事件。
+       * 兜底链路（会话模型下线 → 退化到默认模型）必须传 false：兜底成功时
+       * 用户不该看到红色报错，否则「发送提示词失败」的观感依旧存在。
+       */
+      notify = true,
     ) {
       const exit = yield* provider.getModel(providerID, modelID).pipe(Effect.exit)
       if (Exit.isSuccess(exit)) return exit.value
       const err = Cause.squash(exit.cause)
-      if (Provider.ModelNotFoundError.isInstance(err)) {
+      if (notify && Provider.ModelNotFoundError.isInstance(err)) {
         const hint = err.suggestions?.length ? ` Did you mean: ${err.suggestions.join(", ")}?` : ""
         yield* events.publish(Session.Event.Error, {
           sessionID,
@@ -1332,9 +1352,9 @@ const layer = Layer.effect(
           ({ conversation, existing: ex }) =>
             Effect.gen(function* () {
               const mdl = model
-                ? yield* getModel(...(model.split("/") as [ProviderV2.ID, ModelV2.ID]), sessionID)
+                ? yield* getModel(...(model.split("/") as [ProviderV2.ID, ModelV2.ID]), sessionID, false)
                 : ((yield* provider.getSmallModel(lastUser.model.providerID)) ??
-                  (yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID)))
+                  (yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID, false)))
               const ag = yield* agents.get("summary")
               if (!ag) return [] as string[]
               const text = yield* llm
@@ -1426,9 +1446,9 @@ const layer = Layer.effect(
               reviewer: ({ prompt }) =>
                 Effect.gen(function* () {
                   const mdl = learningCfg?.model
-                    ? yield* getModel(...(learningCfg.model.split("/") as [ProviderV2.ID, ModelV2.ID]), sessionID)
+                    ? yield* getModel(...(learningCfg.model.split("/") as [ProviderV2.ID, ModelV2.ID]), sessionID, false)
                     : ((yield* provider.getSmallModel(lastUser.model.providerID)) ??
-                      (yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID)))
+                      (yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID, false)))
                   const ag = yield* agents.get("summary")
                   if (!ag) return ""
                   return yield* llm
@@ -1759,9 +1779,9 @@ const layer = Layer.effect(
                   Effect.gen(function* () {
                     const cfg = memoryCfg
                     const mdl = cfg?.model
-                      ? yield* getModel(...(cfg.model.split("/") as [ProviderV2.ID, ModelV2.ID]), sessionID)
+                      ? yield* getModel(...(cfg.model.split("/") as [ProviderV2.ID, ModelV2.ID]), sessionID, false)
                       : ((yield* provider.getSmallModel(lastUser.model.providerID)) ??
-                        (yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID)))
+                        (yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID, false)))
                     const ag = yield* agents.get("summary")
                     if (!ag) return ""
                     const text = yield* llm
@@ -1806,17 +1826,33 @@ const layer = Layer.effect(
           // 会话记录的模型可能已从服务商目录消失（改名/下线/切换 provider）。此时不直接崩，
           // 先退化到配置里的默认模型，仍拿不到才抛 defect——getModel 自身就是 die 语义，这里保持一致，
           // 避免把失败通道改成 E=unknown 污染 runLoop 的 Effect.Effect<WithParts> 签名。
-          const model = yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID).pipe(
+          //
+          // notify=false：兜底链路成功时不该向界面抛红色报错（否则用户看到「Model not found」
+          // 仍会以为发送失败）。只有整条链路都拿不到模型时，才在最后统一发布错误事件。
+          const staleModel = `${lastUser.model.providerID}/${lastUser.model.modelID}`
+          const model = yield* getModel(lastUser.model.providerID, lastUser.model.modelID, sessionID, false).pipe(
             Effect.catchCause((cause) =>
               provider.defaultModel().pipe(
                 Effect.flatMap((d) =>
-                  getModel(d.providerID, d.modelID, sessionID).pipe(
+                  getModel(d.providerID, d.modelID, sessionID, false).pipe(
+                    Effect.tap(() =>
+                      Effect.logWarning("session model missing; fell back to default model", {
+                        "session.id": sessionID,
+                        stale: staleModel,
+                        fallback: `${d.providerID}/${d.modelID}`,
+                      }),
+                    ),
                     Effect.catchCause(() =>
-                      Effect.die(
-                        new NamedError.Unknown({
-                          message: `无法解析模型 ${lastUser.model.providerID}/${lastUser.model.modelID}，且默认模型也不可用: ${Cause.squash(cause)}`,
-                        }),
-                      ),
+                      Effect.gen(function* () {
+                        const message = `无法解析模型 ${staleModel}，且默认模型 ${d.providerID}/${d.modelID} 也不可用`
+                        yield* events.publish(Session.Event.Error, {
+                          sessionID,
+                          error: new NamedError.Unknown({
+                            message: `${message}: ${Cause.squash(cause)}`,
+                          }).toObject(),
+                        })
+                        return yield* Effect.die(new NamedError.Unknown({ message }))
+                      }),
                     ),
                   ),
                 ),
@@ -2365,7 +2401,16 @@ const layer = Layer.effect(
         return yield* currentModel(input.sessionID)
       })
 
-      yield* getModel(taskModel.providerID, taskModel.modelID, input.sessionID)
+      // 这里只做存在性校验（结果不参与后续逻辑）。会话模型可能已从目录消失，
+      // 校验失败不该让整条斜杠命令 500——交给 prompt 的兜底链路处理即可。
+      yield* getModel(taskModel.providerID, taskModel.modelID, input.sessionID, false).pipe(
+        Effect.catchCause(() =>
+          Effect.logWarning("command model missing; deferred to prompt fallback", {
+            "session.id": input.sessionID,
+            model: `${taskModel.providerID}/${taskModel.modelID}`,
+          }),
+        ),
+      )
 
       const agent = agentName ? yield* agents.get(agentName) : yield* agents.defaultInfo()
       if (!agent) {
