@@ -11,15 +11,15 @@
 <!-- AUTO:STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 源码文件（.ts + .tsx，排除 node_modules/dist/gen） | 1833 |
-| 源码总行数 | 260,334 |
+| 源码文件（.ts + .tsx，排除 node_modules/dist/gen） | 1834 |
+| 源码总行数 | 260,570 |
 
 | 模块 | 文件数 | 行数 |
 |---|---|---|
-| `src/gyccode/` | 614 | 100,646 |
-| `src/tui/` | 335 | 51,163 |
+| `src/gyccode/` | 615 | 100,851 |
+| `src/tui/` | 335 | 51,168 |
 | `src/core/` | 426 | 47,105 |
-| `src/cli/` | 110 | 20,536 |
+| `src/cli/` | 110 | 20,562 |
 | `src/llm/` | 64 | 10,826 |
 | `src/protocol/` | 99 | 9,070 |
 | `src/codemode/` | 25 | 6,972 |
@@ -27,13 +27,13 @@
 | `src/schema/` | 66 | 3,825 |
 | `src/effect-drizzle-sqlite/` | 18 | 3,317 |
 
-> 采集时间：2026-12-13 · 口径见「七、数据口径」。
+> 采集时间：2026-12-14 · 口径见「七、数据口径」。
 <!-- AUTO:STATS:END -->
 
 ## 二、命令全景（自动）
 
 <!-- AUTO:COMMANDS:BEGIN -->
-共 **48** 个注册键（含别名，如 `auth`→providers、`plug`→plugin）。
+共 **49** 个注册键（含别名，如 `auth`→providers、`plug`→plugin）。
 
 | 命令 | 命令 | 命令 | 命令 |
 |---|---|---|---|
@@ -49,6 +49,7 @@
 | `skills` | `stats` | `task` | `tui` |
 | `undo` | `uninstall` | `upgrade` | `usage` |
 | `web` | `workflow` | `worktree` | `auth` |
+| `plugin` | `` | `` | `` |
 
 > 来源：`src/gyccode/command-registry.ts`（生成物，`bun run scripts/generate-command-registry.ts` 重生）。
 <!-- AUTO:COMMANDS:END -->
@@ -82,11 +83,11 @@
 ## 四、测试规模（自动）
 
 <!-- AUTO:TESTS:BEGIN -->
-测试文件共 **362** 个（全仓 *.test.ts(x)，含 webapp）。
+测试文件共 **363** 个（全仓 *.test.ts(x)，含 webapp）。
 
 | 模块 | 测试文件数 |
 |---|---|
-| `src/gyccode/` | 180 |
+| `src/gyccode/` | 181 |
 | `src/tui/` | 85 |
 | `src/core/` | 63 |
 | `src/webapp/` | 16 |

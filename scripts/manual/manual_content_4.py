@@ -181,9 +181,6 @@ def chapter14(doc):
         ["编排命令", "提供 gyc compose plan 命令",
          "当前版本未注册该命令，执行时会回落至默认命令。"
          "相关能力现由 gyc workflow 承担"],
-        ["排错命令", "提供 gyc debug 命令",
-         "当前版本未在主命令列表中注册。"
-         "排错请使用 --log-level DEBUG 与 --print-logs 参数"],
         ["补全命令", "提供 gyc completion 命令",
          "当前版本未在主命令列表中注册"],
         ["浏览器界面鉴权", "gyc web 支持 --password 参数",

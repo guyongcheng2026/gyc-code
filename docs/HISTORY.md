@@ -11,12 +11,12 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 14 |
+| 总提交数 | 2 |
 | 首个提交日期 | 2026-12-13 |
-| 最近提交日期 | 2026-12-13 |
-| 当前 HEAD | `fb46fd3baa` |
+| 最近提交日期 | 2026-12-14 |
+| 当前 HEAD | `1b0776c883` |
 
-> 采集时间：2026-12-13。
+> 采集时间：2026-12-14。
 <!-- AUTO:HISTORY_STATS:END -->
 
 ## 二、近期里程碑（自动）
@@ -31,20 +31,8 @@
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
-| 2026-12-13 | `fb46fd3baa` | fix(tui): 流式 delta 攒批窗口 30ms 改 16ms，对标 pi agent 16ms 流式节奏，降低快速流式输出时的窗口抖动 |
-| 2026-12-13 | `3cbf61ea2e` | fix: 静默 dotenv 加载日志；发送提示词失败改为用会话小模型做上下文压缩且不再 orDie；记忆抽取默认模型改为 deepseek-flash |
-| 2026-12-13 | `38501ad8d8` | docs: 刷新 ATLAS/HISTORY AUTO 数据区（gen-atlas.mjs 幂等） |
-| 2026-12-13 | `9f31bc7410` | fix(tui): 发送前拦截失效模型，避免 session.prompt 500 误导「发送提示词失败」 |
-| 2026-12-13 | `974be91dfd` | chore(build): bundle.gen.ts 随官方构建重生成（换行符归一 LF）；同时修复本次会话中断根因——15:34 稳定性修复 ddbc476547 未重建 dist，已重建并验证生效 |
-| 2026-12-13 | `ddbc476547` | fix(stability): 会话每隔几分钟中断根因修复及P0/P1/P2缺陷修复 |
-| 2026-12-13 | `1df3968099` | Merge branch 'main' of https://github.com/guyongcheng2026/gyc-code |
-| 2026-12-13 | `e20421b629` | perf(tui): P1-7 会话切换首屏优先(只等 session+messages, todo/diff 后填; 失败撤销同步标记以便重试) |
-| 2026-12-13 | `bf47c527c0` | fix(stability): P1-9 worker 熔断自愈(resetCircuit 重试,不再直接退出丢会话) + 空闲卸载加会话 busy 闸门能力 |
-| 2026-12-13 | `6f92703831` | chore: 忽略本地 node/ 运行时目录，避免二进制入库 |
-| 2026-12-13 | `0bb4c30e36` | fix(stability): P0-3 事件订阅随 worker 重建自动迁移(修复假死) + P1-10 内存致命前先降载观察窗 |
-| 2026-12-13 | `a53967f93f` | fix(stability): P1-11 指令读取失败降级(不再杀整轮) + P1-6 并发许可超时放行(120s) + P2-14 早到降级请求入队 + P2-15 onRenderError 整体护栏 + P2-16 GlobalBus 多信号注销 + P2-17 die 语义显式化 |
-| 2026-12-13 | `6f892bfd60` | fix(stability): SQLite 瞬时锁竞争(database is locked/SQLITE_BUSY)判为可恢复, 不再降级退出致会话中断; 测试移植自 C 盘副本未提交改动 |
-| 2026-12-13 | `97578d2af5` | fix(stability): P0-2 渲染熔断首次只清计数给恢复机会(二次才降级退出,避免单次抖动丢会话) + P0-4 未知 rejection 连续3次才降级 |
+| 2026-12-14 | `1b0776c883` | fix(session,security,cli): 修复模型兜底与记忆抽取链路、提示注入误报、两处命令分发缺陷 |
+| 2026-12-13 | `e0a95ee053` | fix(provider): 归一化自带 provider 前缀的模型键，修复发送提示词必失败 |
 
 > 完整历史：`git log --oneline`。阶段叙事见「三、阶段叙事」。
 <!-- AUTO:MILESTONES:END -->

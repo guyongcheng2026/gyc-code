@@ -315,15 +315,14 @@ def appendix_a(doc):
          "gyc mcp debug 服务器名称    # 调试连接")
 
     cmd(doc, "场景：管理插件")
-    code(doc, "gyc plug list")
+    code(doc, "gyc plugin list")
     code(doc, "实测输出：\n"
               "暂无通过市场安装的插件")
     code(doc,
-         "gyc plug search 关键词\n"
-         "gyc plug install 模块名")
-    note(doc, "注意：插件命令的正确写法为 plug 或其别名 plugin。"
-              "经实测，别名 plugin 在当前版本无法调用，"
-              "而 plug 可正常使用，详见第二十一章。")
+         "gyc plugin search 关键词\n"
+         "gyc plugin install 模块名")
+    note(doc, "注意：插件命令的正式写法为 plugin，简写 plug 完全等价，"
+              "两者均可正常调用。")
 
     cmd(doc, "场景：跨会话记住偏好")
     code(doc,

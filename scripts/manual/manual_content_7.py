@@ -288,9 +288,6 @@ def chapter21(doc):
          "编排能力另有内置的 compose 智能体可在界面内使用",
          "使用 gyc workflow start 启动工作流"],
         ["gyc completion", "源码中无此命令文件，无补全生成能力", "无替代命令"],
-        ["gyc debug",
-         "命令实现文件存在，但未纳入命令注册表，因此无法通过命令行调用",
-         "使用 --log-level DEBUG 与 --print-logs 排错"],
     ], widths=[3.2, 6.0, 5.8])
     note(doc, "提示：如需确认某个命令在当前版本是否存在，"
               "直接执行该命令并加 --help 参数，"
