@@ -23,8 +23,8 @@ import * as TaskProjector from "./task-projector"
 
 type DatabaseService = Database.Interface["db"]
 
-const decodeMessage = Schema.decodeUnknownSync(SessionMessage.Message as unknown as any) as any
-const encodeMessage = Schema.encodeSync(SessionMessage.Message as unknown as any) as any
+const decodeMessage = Schema.decodeUnknownSync(SessionMessage.Message)
+const encodeMessage = Schema.encodeSync(SessionMessage.Message)
 
 export class SessionAlreadyProjected extends Error {}
 
@@ -373,11 +373,11 @@ function run(db: DatabaseService, event: SessionEvent.Event): Effect.Effect<void
       decodeMessage({ ...row.data, id: row.id, type: row.type }) as SessionMessage.Message
     const updateMessage = (message: SessionMessage.Message) => {
       if (event.durable === undefined) return Effect.die("Durable Session event is missing aggregate sequence")
-      const encoded = encodeMessage(message) as { id: string; type: string; data: Record<string, unknown> }
+      const encoded = encodeMessage(message) as unknown as { id: string; type: string; data: Record<string, unknown> }
       const { id, type, ...data } = encoded
       return db
         .update(SessionMessageTable)
-        .set({ type, time_created: DateTime.toEpochMillis(message.time.created), data } as any)
+        .set({ type, time_created: DateTime.toEpochMillis(message.time.created), data } as unknown as typeof SessionMessageTable.$inferInsert)
         .where(
           and(
             eq(SessionMessageTable.id, SessionMessage.ID.make(id)),
@@ -445,7 +445,7 @@ function run(db: DatabaseService, event: SessionEvent.Event): Effect.Effect<void
       appendMessage,
     }
     yield* SessionMessageUpdater.update(adapter, event)
-  }) as any)
+  }).pipe(Effect.orDie)) as Effect.Effect<void, never, never>
 }
 
 /** 任务标题取用户消息的首段文本，截断在写入时完成。 */
@@ -459,7 +459,7 @@ function userTitle(message: SessionMessage.Message): string {
 
 function insertMessage(db: DatabaseService, event: SessionEvent.Event, message: SessionMessage.Message) {
   if (event.durable === undefined) return Effect.die("Durable Session event is missing aggregate sequence")
-  const encoded = encodeMessage(message) as { id: string; type: string; data: Record<string, unknown> }
+  const encoded = encodeMessage(message) as unknown as { id: string; type: string; data: Record<string, unknown> }
   const { id, type, ...data } = encoded
     return db
     .insert(SessionMessageTable)
@@ -470,7 +470,7 @@ function insertMessage(db: DatabaseService, event: SessionEvent.Event, message: 
       seq: event.durable.seq,
       time_created: DateTime.toEpochMillis(message.time.created),
       data,
-    } as any)
+    } as unknown as typeof SessionMessageTable.$inferInsert)
 .run()
     .pipe(
       Effect.orDie,
@@ -486,7 +486,7 @@ function insertMessage(db: DatabaseService, event: SessionEvent.Event, message: 
 
 const layer = Layer.effectDiscard(
   Effect.gen(function* () {
-    const events = (yield* EventV2.Service) as any
+    const events = yield* EventV2.Service
     const { db } = yield* Database.Service
     yield* events.project(SessionV1.Event.Created, (event: any) =>
       Effect.gen(function* () {
@@ -744,4 +744,4 @@ const layer = Layer.effectDiscard(
   }),
 )
 
-export const node = makeGlobalNode({ name: "session-projector", layer, deps: [EventV2.node, Database.node] } as any)
+export const node = makeGlobalNode({ name: "session-projector", layer, deps: [EventV2.node, Database.node] })

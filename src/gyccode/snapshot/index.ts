@@ -7,6 +7,7 @@ import { AppProcess } from "@gyccode/core/process"
 import { InstanceState } from "@/effect/instance-state"
 import { FSUtil } from "@gyccode/core/fs-util"
 import { Hash } from "@gyccode/core/util/hash"
+import { EffectFlock } from "@gyccode/core/util/effect-flock"
 import { Config } from "@/config/config"
 import { Global } from "@gyccode/core/global"
 import { Info } from "@gyccode/schema/file-diff"
@@ -112,12 +113,13 @@ const releaseLock = (key: string) => {
   if (entry.refs <= 0) locks.delete(key)
 }
 
-const layer: Layer.Layer<Service, never, FSUtil.Service | AppProcess.Service | Config.Service> = Layer.effect(
+const layer: Layer.Layer<Service, never, FSUtil.Service | AppProcess.Service | Config.Service | EffectFlock.Service> = Layer.effect(
   Service,
   Effect.gen(function* () {
     const fs = yield* FSUtil.Service
     const appProcess = yield* AppProcess.Service
     const config = yield* Config.Service
+    const flock = yield* EffectFlock.Service
 
     const state = yield* InstanceState.make<State>(
       Effect.fn("Snapshot.state")(function* (ctx) {
@@ -188,7 +190,7 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | AppProcess.Service | C
 
         const drop = Effect.fnUntraced(function* (files: string[]) {
           if (!files.length) return
-          yield* git(
+          const result = yield* git(
             [
               ...cfg,
               ...args(["rm", "--cached", "-f", "--ignore-unmatch", "--pathspec-from-file=-", "--pathspec-file-nul"]),
@@ -198,6 +200,13 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | AppProcess.Service | C
               stdin: encodeTopLevelLiteralPathspecs(files),
             },
           )
+          if (result.code !== 0) {
+            yield* Effect.logWarning("failed to drop snapshot files", {
+              exitCode: result.code,
+              stderr: result.stderr,
+              count: files.length,
+            })
+          }
         })
 
         const stage = Effect.fnUntraced(function* (files: string[]) {
@@ -220,9 +229,11 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | AppProcess.Service | C
         const read = (file: string) => fs.readFileString(file).pipe(Effect.catch(() => Effect.succeed("")))
         const remove = (file: string) => fs.remove(file).pipe(Effect.catch(() => Effect.void))
         const locked = <A, E, R>(fx: Effect.Effect<A, E, R>) =>
-          lock(state.gitdir)
-            .withPermits(1)(fx)
-            .pipe(Effect.ensuring(Effect.sync(() => releaseLock(state.gitdir))))
+          Effect.gen(function* () {
+            return yield* flock.withLock(state.gitdir)(
+              lock(state.gitdir).withPermits(1)(fx),
+            )
+          }).pipe(Effect.orDie, Effect.ensuring(Effect.sync(() => releaseLock(state.gitdir))))
         // 缓存最近一次 write-tree 结果：add() 返回 false（无变更）时直接复用，
         // 避免每次 step-finish 都启动 git write-tree 进程（磁盘 I/O 热点）。
         let lastTreeHash: string | undefined
@@ -390,7 +401,7 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | AppProcess.Service | C
         const track = Effect.fnUntraced(function* () {
           return yield* locked(
             Effect.gen(function* () {
-              if (!(yield* enabled())) return
+              if (!(yield* enabled())) return undefined
               const existed = yield* exists(state.gitdir)
               const head = path.join(state.gitdir, "HEAD")
               const isValidRepo = existed && (yield* exists(head))
@@ -1045,7 +1056,7 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | AppProcess.Service | C
 export const node = LayerNode.make({
   service: Service,
   layer: layer,
-  deps: [FSUtil.node, AppProcess.node, Config.node],
+  deps: [FSUtil.node, AppProcess.node, Config.node, EffectFlock.node],
 })
 
 export * as Snapshot from "."

@@ -44,29 +44,37 @@ const layer = Layer.effect(
 
     return Service.of({
       get: Effect.fn("SessionStore.get")(function* (sessionID) {
-        const row = yield* db.select().from(SessionTable).where(eq(SessionTable.id, sessionID)).get().pipe(Effect.orDie)
+        const row = yield* db
+          .select()
+          .from(SessionTable)
+          .where(eq(SessionTable.id, sessionID))
+          .get()
+          .pipe(Effect.catch(() => Effect.succeed(undefined)))
         return row ? fromRow(row) : undefined
       }),
       context: Effect.fn("SessionStore.context")(function* (sessionID) {
-        return yield* SessionHistory.load(db, sessionID) as any
-      }) as any,
+        return yield* SessionHistory.load(db, sessionID)
+      }),
       runnerContext: Effect.fn("SessionStore.runnerContext")(function* (sessionID, baselineSeq) {
-        return yield* SessionHistory.loadForRunner(db, sessionID, baselineSeq) as any
-      }) as any,
+        return yield* SessionHistory.loadForRunner(db, sessionID, baselineSeq)
+      }),
       message: Effect.fn("SessionStore.message")(function* (messageID) {
         const row = yield* db
           .select()
           .from(SessionMessageTable)
           .where(eq(SessionMessageTable.id, messageID))
           .get()
-          .pipe(Effect.orDie)
-        return row
-          ? {
-              sessionID: SessionSchema.ID.make(row.session_id),
-              message: (yield* decodeMessage({ ...row.data, id: row.id, type: row.type }).pipe(Effect.orDie)) as any,
-            }
-          : undefined
-      }) as any,
+          .pipe(Effect.catch(() => Effect.succeed(undefined)))
+        if (!row) return undefined
+        const message = yield* decodeMessage({ ...row.data, id: row.id, type: row.type }).pipe(
+          Effect.catch(() => Effect.succeed(undefined)),
+        )
+        if (!message) return undefined
+        return {
+          sessionID: SessionSchema.ID.make(row.session_id),
+          message,
+        }
+      }),
       costStats: Effect.fn("SessionStore.costStats")(function* () {
         // 2026-09-30（每任务成本 P0）：applyUsage 现已把子代理用量逐级上卷到祖先
         // （projector.ts rollupUsage），因此父会话的 cost 已包含整棵子树。若这里
@@ -95,7 +103,7 @@ const layer = Layer.effect(
           })
           .from(SessionTable)
           .all()
-          .pipe(Effect.orDie)
+          .pipe(Effect.catch(() => Effect.succeed([])))
 
         const ids = new Set(rows.map((row) => row.id as string))
         const isRoot = (row: (typeof rows)[number]) =>
