@@ -14,13 +14,13 @@ import { Duration, Effect, Option, Stream } from "effect"
  * thinking is unaffected. When no value arrives within the window we switch to
  * a failing stream so the processor's error/retry path fires promptly.
  *
- * The default is 600s (10 min) to accommodate deep-reasoning models like
- * DeepSeek V4 (Flash/Pro) whose first-token latency can exceed 90s under
- * heavy load or when routed through a proxy/queue. Users can override via
+ * The default is 120s (2 min). Most providers reply within this window; deep-reasoning
+ * models like DeepSeek V4 (Flash/Pro) whose first-token latency can exceed 90s under
+ * heavy load or when routed through a proxy/queue can override via
  * `llm.stream_idle_timeout_ms` in gyccode.json.
  */
-export const LLM_STREAM_IDLE_TIMEOUT_MS = 600_000
-export const LLM_FIRST_TOKEN_TIMEOUT_MS = 180_000 // 首个事件超时：连接建立后长时间无任何事件则快速失败
+export const LLM_STREAM_IDLE_TIMEOUT_MS = 120_000
+export const LLM_FIRST_TOKEN_TIMEOUT_MS = 60_000 // 首个事件超时：连接建立后长时间无任何事件则快速失败
 
 /**
  * Max number of LLM streams that may run concurrently across all sessions

@@ -1242,10 +1242,17 @@ title: "打开编辑器",
           // toast 一闪即逝，事后无从归因（2026-10-07 排查「发送提示词失败」
           // 时只能靠猜）。落 logError 并带 session 维度，与其他调用点一致。
           logError("tui.prompt", error, { op: "session.prompt", "session.id": sessionID })
+          const msg = errorMessage(error)
+          const isTimeout = /timeout|timed out|idle/i.test(msg)
           toast.show({
-            title: "发送提示词失败",
-            // 附上日志路径：错误详情（含 ref）落在文件里，不给出位置就只能靠猜。
-            message: `${errorMessage(error)}\n日志：${promptLogFile}`,
+            title: isTimeout ? "发送提示词超时" : "发送提示词失败",
+            message: isTimeout
+              ? [
+                  msg,
+                  "建议：检查网络连接，或稍后重新发送；如需更长等待时间，可在 gyccode.json 的 llm.stream_idle_timeout_ms 调高超时。",
+                  `日志：${promptLogFile}`,
+                ].join("\n")
+              : `${msg}\n日志：${promptLogFile}`,
             variant: "error",
           })
         })
