@@ -278,7 +278,7 @@ export const { use: useData, provider: DataProvider } = createSimpleContext({
         case "session.next.text.ended":
           message.update(event.data.sessionID, (draft) => {
             const match = message.latestText(message.assistant(draft, event.data.assistantMessageID), event.data.textID)
-            if (match) match.text = event.data.text
+            if (match) match.text = stripDangerousControlSequences(event.data.text)
           })
           break
         case "session.next.tool.input.started":
@@ -301,7 +301,7 @@ export const { use: useData, provider: DataProvider } = createSimpleContext({
         case "session.next.tool.input.ended":
           message.update(event.data.sessionID, (draft) => {
             const match = message.latestTool(message.assistant(draft, event.data.assistantMessageID), event.data.callID)
-            if (match?.state.status === "pending") match.state.input = event.data.text
+            if (match?.state.status === "pending") match.state.input = stripDangerousControlSequences(event.data.text)
           })
           break
         case "session.next.tool.called":
@@ -386,7 +386,7 @@ export const { use: useData, provider: DataProvider } = createSimpleContext({
               event.data.reasoningID,
             )
             if (match) {
-              match.text = event.data.text
+              match.text = stripDangerousControlSequences(event.data.text)
               if (event.data.providerMetadata !== undefined) match.providerMetadata = event.data.providerMetadata
             }
           })
@@ -401,7 +401,7 @@ export const { use: useData, provider: DataProvider } = createSimpleContext({
               id: event.data.messageID,
               type: "compaction",
               reason: event.data.reason,
-              summary: event.data.text,
+              summary: stripDangerousControlSequences(event.data.text),
               recent: event.data.recent,
               time: { created: event.data.timestamp },
             })
@@ -589,3 +589,26 @@ export const { use: useData, provider: DataProvider } = createSimpleContext({
     return dataResult
   },
 })
+
+/** SEC3：过滤模型/工具输出中的危险终端控制序列，防止注入到渲染终端。
+ *  保留 SGR 颜色序列（\x1b[...m），移除 OSC（OSC52 剪贴板/OSC8 超链接）、BEL、
+ *  以及其余 CSI 序列。不改变换行等可见文本。
+ */
+function stripDangerousControlSequences(text: string): string {
+  if (!text) return text
+  // 1. 先把 SGR 颜色序列抽离，避免被后续 CSI 正则误伤
+  const sgr: string[] = []
+  let result = text.replace(/\x1b\[[0-9;]*m/g, (m) => {
+    sgr.push(m)
+    return `\x00SGR${sgr.length - 1}\x00`
+  })
+  // 2. OSC 序列（OSC52 剪贴板、OSC8 超链接等），含未终止情形
+  result = result.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?/g, "")
+  // 3. BEL
+  result = result.replace(/\x07/g, "")
+  // 4. 其余 CSI 序列（光标移动、模式设置等）
+  result = result.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "")
+  // 5. 恢复 SGR
+  result = result.replace(/\x00SGR(\d+)\x00/g, (_m, i) => sgr[Number(i)] ?? "")
+  return result
+}
