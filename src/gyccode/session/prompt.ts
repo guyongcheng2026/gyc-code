@@ -1755,7 +1755,12 @@ const layer = Layer.effect(
                   model: cfg?.model ?? "",
                   maxMemories: cfg?.max_memories ?? 5,
                 },
-              })
+              }).pipe(
+                // 抽取是后台非阻塞任务，任何缺陷（模型下线/网络抖动/目录变更）
+                // 必须被吞掉，绝不能冒泡到 runLoop 导致整轮 prompt 500、TUI 弹
+                // 「发送提示词失败」。失败时 result 为 []，主流程不受任何影响。
+                Effect.catch(() => Effect.succeed([] as string[])),
+              )
               yield* Effect.logInfo("memory extraction complete", { "session.id": sessionID, count: result.length })
               // Compact the memory file after extraction: dedup normalized
               // content and enforce the entry cap so the file does not grow
