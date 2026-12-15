@@ -2270,6 +2270,9 @@ const layer = Layer.effect(
                 return
               }
               let raw = ""
+              // 抽取文本累积长度上限：防止模型异常输出超大文本导致内存暴涨。
+              // 超过上限后停止读取，已累积内容仍可用于后续解析。
+              const MAX_EXTRACT_CHARS = 64 * 1024
               yield* Stream.runForEach(
                 llm.stream({
                   user: lastUser,
@@ -2286,7 +2289,9 @@ const layer = Layer.effect(
                 }),
                 (event) =>
                   Effect.sync(() => {
-                    if (event.type === "text-delta") raw += event.text
+                    if (event.type === "text-delta") {
+                      if (raw.length < MAX_EXTRACT_CHARS) raw += event.text
+                    }
                   }),
               )
               const memories = parseExtractionResult(raw)

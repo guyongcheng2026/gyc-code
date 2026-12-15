@@ -710,14 +710,20 @@ export const ShellTool = Tool.define(
         : process.platform === "win32"
           ? ["/c", input.command]
           : ["-c", input.command]
-      const proc = Bun.spawn({
-        cmd: [input.shell, ...args],
-        cwd: input.cwd,
-        env: input.env,
-        stdin: "inherit",
-        stdout: "inherit",
-        stderr: "inherit",
-      })
+      let proc
+      try {
+        proc = Bun.spawn({
+          cmd: [input.shell, ...args],
+          cwd: input.cwd,
+          env: input.env,
+          stdin: "inherit",
+          stdout: "inherit",
+          stderr: "inherit",
+        })
+      } catch {
+        // 启动失败（如 shell 路径不存在），返回失败状态而不抛出未捕获的 Promise rejection
+        return Promise.resolve({ code: 1, timedOut: false })
+      }
       let timedOut = false
       const timer =
         input.timeout > 0

@@ -872,7 +872,14 @@ const layer = Layer.effect(
         yield* session.updateMessage(msg)
         result = "continue"
       } else {
-        const msgs = structuredClone(selected.head)
+        let msgs: SessionV1.WithParts[]
+        try {
+          msgs = structuredClone(selected.head)
+        } catch {
+          // structuredClone 无法克隆含函数/Date/RegExp/循环引用的对象，
+          // 克隆失败时降级为原对象，避免压缩路径中断。
+          msgs = selected.head
+        }
         yield* plugin.trigger("experimental.chat.messages.transform", {}, { messages: msgs })
         const modelMessages = yield* MessageV2.toModelMessagesEffect(msgs, model, {
           stripMedia: true,

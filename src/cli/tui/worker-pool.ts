@@ -71,6 +71,10 @@ export function createWorkerPool(opts: {
   const RESTART_WINDOW_MS = 60_000 // reset restarts after 60s of success
   let circuitOpen = false
   let lastRestartAt = 0
+  // spawning 守卫：防止多个并发 ensure() 调用同时触发 spawnWorker，
+  // 导致重复创建 Worker。spawnWorker 是同步的，但守卫可防止未来
+  // 异步化时的 TOCTOU 竞态。
+  let spawning = false
 
   // Idle unload (saves memory): after no RPC activity for idleSec, terminate worker.
   // Typical resident 200-400MB (isolate overhead + effect/drizzle/ai-sdk modules + instance).
@@ -131,6 +135,18 @@ export function createWorkerPool(opts: {
 
       if (restarts > MAX_WORKER_RESTARTS) {
         circuitOpen = true
+        // 熔断后自动恢复：5 分钟后尝试重新 spawn worker，避免长期「假死」无自愈路径
+        setTimeout(() => {
+          if (stopped) return
+          resetCircuit()
+          if (!currentWorker) {
+            try {
+              spawnWorker()
+            } catch (e) {
+              logError("cli.tui", e, { code, restarts })
+            }
+          }
+        }, 5 * 60_000).unref?.()
         return
       }
 
@@ -163,7 +179,12 @@ export function createWorkerPool(opts: {
     if (circuitOpen) {
       return undefined // Caller must handle this (show error to user)
     }
+    if (spawning) {
+      return currentClient
+    }
+    spawning = true
     spawnWorker()
+    spawning = false
     return currentClient
   }
 

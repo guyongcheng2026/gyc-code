@@ -122,8 +122,9 @@ function destroyStream(stream: NodeJS.ReadableStream): void {
   if (typeof target.destroy === "function") target.destroy()
 }
 
-// SIGTERM 后多久升级为 SIGKILL
-const FORCE_KILL_DELAY_MS = 3_000
+// SIGTERM 后多久升级为 SIGKILL。截断后子进程已不可信，尽快升级 SIGKILL，
+// 避免进程忽略 SIGTERM 导致 proc.exited 永不 resolve、run() 永久挂起。
+const FORCE_KILL_DELAY_MS = 1_000
 
 // Helper to consume stream with max buffer limit
 // 超过 maxBytes 后截断返回，并关闭读端 + 终止子进程：
