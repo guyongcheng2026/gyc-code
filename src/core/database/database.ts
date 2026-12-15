@@ -15,6 +15,7 @@ import { makeGlobalNode } from "../effect/app-node"
 
 const makeDatabase = EffectDrizzleSqlite.makeWithDefaults()
 type DatabaseShape = Effect.Success<typeof makeDatabase>
+export type { DatabaseShape }
 
 // INCREMENTAL auto-vacuum reclaims freed pages into the freelist on demand
 // (incremental_vacuum) instead of letting deleted rows leave permanent holes

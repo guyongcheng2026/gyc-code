@@ -62,9 +62,8 @@ import { EventV2Bridge } from "@/event-v2-bridge"
 import { Database } from "@gyccode/core/database/database"
 import { ModelV2 } from "@gyccode/core/model"
 import { ProviderV2 } from "@gyccode/core/provider"
-import { eq } from "drizzle-orm"
-import { SessionTable } from "@gyccode/core/session/sql"
 import { SessionReminders } from "./reminders"
+import { makeSessionRepository } from "./session-repository"
 import { CronSchedulerService, CronScheduler } from "@/tool/cron"
 import { SessionTools } from "./tools"
 import { Hook } from "../hook/service"
@@ -818,17 +817,13 @@ const layer = Layer.effect(
     })
 
     const currentModel = Effect.fnUntraced(function* (sessionID: SessionID) {
-      const current = yield* db
-        .select({ model: SessionTable.model })
-        .from(SessionTable)
-        .where(eq(SessionTable.id, sessionID))
-        .get()
-        .pipe(Effect.orDie)
-      if (current?.model) {
+      const repository = makeSessionRepository(db)
+      const current = yield* repository.getSessionModel(sessionID)
+      if (current) {
         return {
-          providerID: ProviderV2.ID.make(current.model.providerID),
-          modelID: ModelV2.ID.make(current.model.id),
-          ...(current.model.variant && current.model.variant !== "default" ? { variant: current.model.variant } : {}),
+          providerID: ProviderV2.ID.make(current.providerID),
+          modelID: ModelV2.ID.make(current.id),
+          ...(current.variant && current.variant !== "default" ? { variant: current.variant } : {}),
         }
       }
       const match = yield* sessions
