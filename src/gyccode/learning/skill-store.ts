@@ -43,6 +43,7 @@ export type RejectReason =
   | "invalid-support-path"
   | "invalid-content"
   | "description-too-long"
+  | "path-traversal"
 
 export type ApplyResult = { ok: true } | { ok: false; reason: RejectReason; message: string }
 
@@ -443,7 +444,11 @@ export function make(root: string): SkillStore {
         return reject("not-writable", `技能 ${name} 不归 agent 所有或已被钉住，只读`)
       }
 
-      const target = path.join(dir, ...filePath.split("/"))
+      const target = path.resolve(dir, ...filePath.split("/"))
+      // 路径穿越防护：解析后的目标路径必须落在技能目录子树内
+      if (!target.startsWith(dir + path.sep) && target !== dir) {
+        return reject("path-traversal", `技能文件路径 ${filePath} 试图访问技能目录之外`)
+      }
       // 新增文件无需先读；覆盖已有文件必须先在 readSupportFile 里读过
       if ((await pathExists(target)) && !readMark.has(path.resolve(target))) {
         return reject("read-before-write", `覆盖 ${filePath} 前必须先读它`)

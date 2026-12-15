@@ -151,7 +151,9 @@ export async function writeStream(
   await pipeline(nodeStream as any, writeStream)
 
   if (mode) {
-    await chmod(p, mode)
+    // 权限掩码：仅允许所有者读写、组读、其他读；拒绝所有执行位和非所有者写位
+    const safeMode = mode & 0o644
+    await chmod(p, safeMode)
   }
 }
 

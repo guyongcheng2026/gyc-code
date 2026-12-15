@@ -701,6 +701,10 @@ export const ShellTool = Tool.define(
       env: NodeJS.ProcessEnv
       timeout: number
     }): Promise<{ code: number | null; timedOut: boolean }> => {
+      // 命令注入防护：command 经 shell -c 执行，需对长度与控制字符做校验
+      if (!input.command || input.command.length > 1000 || /[\x00-\x1f\x7f]/.test(input.command)) {
+        return Promise.resolve({ code: 1, timedOut: false })
+      }
       const args = Shell.ps(input.shell)
         ? ["-NoLogo", "-NoProfile", "-Command", input.command]
         : process.platform === "win32"

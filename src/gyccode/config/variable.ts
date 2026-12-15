@@ -64,6 +64,20 @@ export async function substitute(input: SubstituteInput) {
     }
 
     const resolvedPath = path.isAbsolute(filePath) ? filePath : path.resolve(configDir, filePath)
+    // 路径穿越防护：解析后的路径必须落在配置目录子树内
+    const resolvedNormalized = path.normalize(resolvedPath)
+    const configDirNormalized = path.normalize(configDir)
+    if (
+      !resolvedNormalized.startsWith(configDirNormalized + path.sep) &&
+      resolvedNormalized !== configDirNormalized
+    ) {
+      throw new InvalidError(
+        {
+          path: configSource,
+          message: `文件引用 ${token} 试图访问配置目录之外`,
+        },
+      )
+    }
     const fileContent = (
       await Filesystem.readText(resolvedPath).catch((error: NodeJS.ErrnoException) => {
         if (missing === "empty") return ""

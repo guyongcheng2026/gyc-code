@@ -1637,7 +1637,8 @@ function App(props: { onSnapshot?: () => Promise<string[]>; pluginHost: TuiPlugi
         run: () => {
           renderer.suspend()
           process.once("SIGCONT", () => renderer.resume())
-          process.kill(0, "SIGTSTP")
+          // 仅向当前进程发送 SIGTSTP，避免向整个进程组广播信号
+          process.kill(process.pid, "SIGTSTP")
         },
       },
       {

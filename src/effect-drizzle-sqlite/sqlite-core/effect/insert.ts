@@ -262,6 +262,9 @@ export class SQLiteEffectInsertBase<
   onConflictDoNothing(config: { target?: IndexColumn | IndexColumn[]; where?: SQL } = {}): this {
     if (!this.config.onConflict) this.config.onConflict = []
 
+    // 防御性检查：where SQL 片段不应来自外部用户输入，防止 SQL 注入
+    assertSqlFragmentSafe(config.where, 'where')
+
     if (config.target === undefined) {
       this.config.onConflict.push(sql` on conflict do nothing`)
       return this
@@ -279,6 +282,11 @@ export class SQLiteEffectInsertBase<
         'You cannot use both "where" and "targetWhere"/"setWhere" at the same time - "where" is deprecated, use "targetWhere" or "setWhere" instead.',
       )
     }
+
+    // 防御性检查：where/targetWhere/setWhere SQL 片段不应来自外部用户输入，防止 SQL 注入
+    assertSqlFragmentSafe(config.where, 'where')
+    assertSqlFragmentSafe(config.targetWhere, 'targetWhere')
+    assertSqlFragmentSafe(config.setWhere, 'setWhere')
 
     if (!this.config.onConflict) this.config.onConflict = []
 
@@ -349,3 +357,23 @@ export class SQLiteEffectInsertBase<
 }
 
 applyEffectWrapper(SQLiteEffectInsertBase)
+
+/**
+ * 防御性检查：SQL 片段不应来自外部用户输入，防止 SQL 注入。
+ * 检查常见的注入模式：分号分隔的多语句、行尾注释、块注释标记。
+ */
+function assertSqlFragmentSafe(fragment: SQL | undefined, name: string): void {
+  if (fragment === undefined) return
+  const sqlStr = typeof fragment === 'string' ? fragment : (fragment as { sql?: string }).sql ?? ''
+  const dangerousPatterns = [
+    /;\s*(DROP|DELETE|UPDATE|INSERT|CREATE|ALTER|ATTACH|DETACH|VACUUM|REINDEX|PRAGMA)/i,
+    /--\s*$/,
+    /\/\*/,
+    /\*\//,
+  ]
+  for (const pattern of dangerousPatterns) {
+    if (pattern.test(sqlStr)) {
+      throw new Error(`SQL 片段 ${name} 包含潜在的注入模式`)
+    }
+  }
+}

@@ -625,6 +625,18 @@ export const maybeParseApplyPatchVerified = Effect.fn("Patch.maybeParseApplyPatc
           effectiveCwd,
           hunk.type === "update" && hunk.move_path ? hunk.move_path : hunk.path,
         )
+        // 路径穿越防护：解析后的路径必须落在 effectiveCwd 子树内
+        const resolvedNormalized = path.normalize(resolvedPath)
+        const cwdNormalized = path.normalize(effectiveCwd)
+        if (
+          !resolvedNormalized.startsWith(cwdNormalized + path.sep) &&
+          resolvedNormalized !== cwdNormalized
+        ) {
+          return {
+            type: MaybeApplyPatchVerified.CorrectnessError,
+            error: new Error(`补丁路径 ${hunk.path} 试图访问工作区之外`),
+          } satisfies MaybeApplyPatchVerifiedResult
+        }
 
         switch (hunk.type) {
           case "add":
@@ -635,12 +647,13 @@ export const maybeParseApplyPatchVerified = Effect.fn("Patch.maybeParseApplyPatc
             break
 
           case "delete": {
-            const deletePath = path.resolve(effectiveCwd, hunk.path)
-            const content = yield* fs.readFileString(deletePath).pipe(Effect.catch(() => Effect.succeed(undefined)))
+            const content = yield* fs
+              .readFileString(resolvedPath)
+              .pipe(Effect.catch(() => Effect.succeed(undefined)))
             if (content === undefined) {
               return {
                 type: MaybeApplyPatchVerified.CorrectnessError,
-                error: new Error(`Failed to read file for deletion: ${deletePath}`),
+                error: new Error(`Failed to read file for deletion: ${resolvedPath}`),
               } satisfies MaybeApplyPatchVerifiedResult
             }
             changes.set(resolvedPath, {
@@ -651,12 +664,11 @@ export const maybeParseApplyPatchVerified = Effect.fn("Patch.maybeParseApplyPatc
           }
 
           case "update": {
-            const updatePath = path.resolve(effectiveCwd, hunk.path)
             const originalText = yield* fs
-              .readFileString(updatePath)
+              .readFileString(resolvedPath)
               .pipe(
                 Effect.catch((cause) =>
-                  Effect.succeed(new Error(`Failed to read file ${updatePath}: ${cause}`, { cause })),
+                  Effect.succeed(new Error(`Failed to read file ${resolvedPath}: ${cause}`, { cause })),
                 ),
               )
             if (originalText instanceof Error) {
@@ -666,7 +678,7 @@ export const maybeParseApplyPatchVerified = Effect.fn("Patch.maybeParseApplyPatc
               } satisfies MaybeApplyPatchVerifiedResult
             }
             try {
-              const fileUpdate = deriveNewContentsFromChunks(updatePath, hunk.chunks, originalText)
+              const fileUpdate = deriveNewContentsFromChunks(resolvedPath, hunk.chunks, originalText)
               changes.set(resolvedPath, {
                 type: "update",
                 unified_diff: fileUpdate.unified_diff,
