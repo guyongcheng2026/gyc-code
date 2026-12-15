@@ -176,10 +176,12 @@ export function createSpinner(message: string): { start: () => void; stop: () =>
 
   return {
     start: () => {
-      // 重入守卫：二次 start 会覆盖 interval 引用，第一次起的定时器就再也 clear
-      // 不掉了 —— spinner 已经 stop，输出却还在动。
+      // 重入守卫：已有定时器时直接返回，避免重复启动导致定时器引用被覆盖、
+      // 旧定时器永远无法 clear、spinner 输出却持续在动。
       if (interval) return
       interval = setInterval(render, 80)
+      // unref 避免 spinner 定时器阻止 Node 进程退出（CLI 命令执行完后应能正常退出）。
+      interval.unref?.()
       render()
     },
     stop: () => {
