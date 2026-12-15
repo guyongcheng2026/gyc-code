@@ -2,6 +2,7 @@
 Thumbs.db
 .DS_Store
 Desktop.ini
+Microsoft/
 
 # Temp / installer
 *.exe
