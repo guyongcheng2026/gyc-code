@@ -8,5 +8,6 @@ export function filetype(input?: string) {
   if (!input) return "none"
   const language = LANGUAGE_EXTENSIONS[path.extname(input)]
   if (language !== undefined && ["typescriptreact", "javascriptreact", "javascript"].includes(language)) return "typescript"
-  return language
+  // 未识别的扩展名返回英文占位，避免 undefined 传给 diff/语法高亮组件导致文案不一致
+  return language ?? "none"
 }
