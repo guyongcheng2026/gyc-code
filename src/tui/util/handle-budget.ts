@@ -25,7 +25,7 @@ export const NATIVE_HANDLE_LIMIT = 65_535
  *
  * 取 15,000 约占上限 23%，为这些常驻节点 + 布局中间态留出 4 倍余量。
  */
-export const RESERVED_HANDLES = 15_000
+export const RESERVED_HANDLES = 15_000 // knip:ignore（与 PERSISTENT_HANDLE_BUDGET 数值相等但语义不同：前者是预留额度，后者是常驻池大小）
 
 /** 内容区可用句柄预算 = 总上限 − 常驻预留。 */
 export const CONTENT_HANDLE_BUDGET = NATIVE_HANDLE_LIMIT - RESERVED_HANDLES
@@ -37,7 +37,7 @@ export const CONTENT_HANDLE_BUDGET = NATIVE_HANDLE_LIMIT - RESERVED_HANDLES
  * 「减掉」，常驻节点的真实占用不进任何计数器：闸门只管内容区，常驻节点把
  * 句柄表撑爆时没有任何信号。现在常驻节点单独占一个池，与内容池分账。
  */
-export const PERSISTENT_HANDLE_BUDGET = RESERVED_HANDLES
+export const PERSISTENT_HANDLE_BUDGET = RESERVED_HANDLES // knip:ignore（与 RESERVED_HANDLES 数值相等但语义不同：前者是常驻池大小，后者是预留额度）
 
 /** 单个 <text> 每渲染行占用的句柄数（text_buffer + view + native_renderable）。 */
 export const HANDLES_PER_TEXT_ROW = 3

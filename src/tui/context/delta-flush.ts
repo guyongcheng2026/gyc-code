@@ -5,6 +5,11 @@
 // - 洪泛：按固定窗口合并为一次 store 写，避免每 token 触发整块 markdown
 //   重解析（tree-sitter WASM），这正是旧版 30ms 固定攒批的初衷
 export const DELTA_FLUSH_MS = 16
+// 洪泛期检测：短时间内 flush 次数过多，自动拉长合并窗口，避免每 token
+// 触发整块 markdown 重解析（tree-sitter WASM O(n²)）。
+export const FLOOD_WINDOW_MS = 500
+export const FLOOD_MAX_FLUSHES = 10
+export const FLOOD_INTERVAL_MS = 100
 
 export function nextFlushDelayMs(lastFlushAt: number, now: number, intervalMs = DELTA_FLUSH_MS): number {
   const elapsed = now - lastFlushAt
@@ -27,15 +32,21 @@ export type DeltaFlushController = {
 export function createDeltaFlushController(flush: () => void, intervalMs = DELTA_FLUSH_MS): DeltaFlushController {
   let timer: ReturnType<typeof setTimeout> | undefined
   let lastFlushAt = 0
+  const flushTimes: number[] = []
+  let floodUntil = 0
+  const getIntervalMs = () => (performance.now() < floodUntil ? FLOOD_INTERVAL_MS : intervalMs)
   const run = () => {
     timer = undefined
     lastFlushAt = performance.now()
+    flushTimes.push(lastFlushAt)
+    while (flushTimes.length > 0 && lastFlushAt - flushTimes[0]! > FLOOD_WINDOW_MS) flushTimes.shift()
+    if (flushTimes.length > FLOOD_MAX_FLUSHES) floodUntil = lastFlushAt + FLOOD_WINDOW_MS
     flush()
   }
   return {
     schedule() {
       if (timer !== undefined) return
-      timer = setTimeout(run, nextFlushDelayMs(lastFlushAt, performance.now(), intervalMs))
+      timer = setTimeout(run, nextFlushDelayMs(lastFlushAt, performance.now(), getIntervalMs()))
     },
     flushNow() {
       if (timer !== undefined) {

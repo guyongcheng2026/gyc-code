@@ -18,10 +18,10 @@ import { gycMemoryHome } from "./home"
 const SEP = "\n§\n"
 
 /** 画像层字符上限，对齐 Hermes 的 USER.md 限额（1375），取整便于文案。 */
-export const USER_CHAR_LIMIT = 1_400
+export const USER_CHAR_LIMIT = 1_400 // knip:ignore（与 USER_MODEL_INJECTION_BUDGET 数值相等但语义不同：前者是上限，后者是预算）
 
 /** 注入系统提示的字符预算，与上限一致——画像层本身就很小，无需二次裁剪。 */
-export const USER_MODEL_INJECTION_BUDGET = USER_CHAR_LIMIT
+export const USER_MODEL_INJECTION_BUDGET = USER_CHAR_LIMIT // knip:ignore（与 USER_CHAR_LIMIT 数值相等但语义不同：前者是上限，后者是预算）
 
 export interface UserModelEntry {
   key: string

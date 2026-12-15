@@ -738,13 +738,15 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
                     statsLine += ` renderHealth errors=${errs}${trendLine}`
                   }
                 }
-                void appendFile(
-                  join(global.log, "gyccode.log"),
-                  `timestamp=${new Date().toISOString()} level=Info run=main memory-sample rss=${rssMB}MB heap=${heapUsedMB}/${heapLimitMB}MB total=${totalMB}MB free=${freeMB}MB${statsLine}\n`,
-                ).catch(() => {
-                  // 可忽略（纯诊断旁路）：内存采样日志写入失败不影响任何业务路径；
-                  // 且此处正是内存告急时刻，再走 logError 会额外分配、可能加剧压力。
-                })
+                if (process.env.GYCCODE_DEBUG_METER === "1") {
+                  void appendFile(
+                    join(global.log, "gyccode.log"),
+                    `timestamp=${new Date().toISOString()} level=Info run=main memory-sample rss=${rssMB}MB heap=${heapUsedMB}/${heapLimitMB}MB total=${totalMB}MB free=${freeMB}MB${statsLine}\n`,
+                  ).catch(() => {
+                    // 可忽略（纯诊断旁路）：内存采样日志写入失败不影响任何业务路径；
+                    // 且此处正是内存告急时刻，再走 logError 会额外分配、可能加剧压力。
+                  })
+                }
               }
               // 启动宽限期内只记录不退出，给 V8 堆稳定留时间
               if (startupGracePeriod) {
@@ -797,12 +799,7 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
                   memoryDegraded = true
                   heapFatalStreak = 0
                   publishMemoryAlert({ level: "severe", rssMB, totalMB, freeMB })
-                  void appendFile(
-                    join(global.log, "gyccode.log"),
-                    `timestamp=${new Date().toISOString()} level=Warn run=main memory-degrade-first-strike rss=${rssMB}MB heap=${heapUsedMB}/${heapLimitMB}MB\n`,
-                  ).catch(() => {
-                    // 诊断旁路失败可忽略
-                  })
+
                 } else {
                   // 降载后仍连续超线：不再因此直接退出进程（会丢掉整个会话）。
                   // 堆使用率 >85% 未必会 OOM，V8 会自动 GC；只有系统物理内存真正耗尽
