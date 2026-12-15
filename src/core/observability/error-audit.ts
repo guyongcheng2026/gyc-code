@@ -66,6 +66,10 @@ function pruneDedupe(now: number): void {
   }
 }
 
+/** fields 落库 JSON 字符数上限：超过只保留预览，防止单条大 payload 撑爆审计库。 */
+export const MAX_FIELDS_JSON_CHARS = 16 * 1024
+const FIELDS_PREVIEW_CHARS = 4 * 1024
+
 export interface ErrorAuditRecord {
   scope: string
   message: string
@@ -83,7 +87,17 @@ export interface ErrorAuditRecord {
 function encodeFields(fields: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
   if (!fields || Object.keys(fields).length === 0) return undefined
   try {
-    JSON.parse(JSON.stringify(fields))
+    const json = JSON.stringify(fields)
+    // provider 报错（AI_APICallError 等）会把整个请求体——含全部对话上下文——
+    // 序列化进 fields，单条可达 2.4MB，曾把审计库撑到 700MB+。审计正文
+    // （scope/message/level/session/时间）完整保留，fields 只是补充诊断信息，
+    // 超限截断为预览；fields 不参与哈希链，截断不破坏审计完整性。
+    if (json.length > MAX_FIELDS_JSON_CHARS) {
+      return {
+        __truncated: `fields 序列化后 ${json.length} 字符，超过 ${MAX_FIELDS_JSON_CHARS} 上限，仅保留预览`,
+        __preview: json.slice(0, FIELDS_PREVIEW_CHARS),
+      }
+    }
     return fields
   } catch {
     return { __unserializable: "fields 无法序列化，已省略" }

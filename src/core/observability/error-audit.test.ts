@@ -48,6 +48,28 @@ describe("error_audit · 落库映射", () => {
     expect(inserted[0]!.level).toBe("error")
   })
 
+  it("fields 序列化超长时截断为预览，正文各列不受影响", () => {
+    const { inserted } = withDb(
+      Effect.gen(function* () {
+        // 模拟 provider 报错把整个请求体（含全部对话上下文）塞进 fields 的场景
+        yield* writeErrorAudit({
+          scope: "effect.log",
+          message: "AI_APICallError",
+          fields: { error: { requestBodyValues: { messages: "x".repeat(200_000) } } },
+        })
+        return { inserted: yield* rows }
+      }),
+    )
+    expect(inserted).toHaveLength(1)
+    expect(inserted[0]!.scope).toBe("effect.log")
+    expect(inserted[0]!.message).toBe("AI_APICallError")
+    const fields = inserted[0]!.fields as Record<string, unknown>
+    expect(fields.__truncated).toEqual(expect.any(String))
+    expect(String(fields.__preview).length).toBeLessThanOrEqual(4096)
+    // 大体积 payload 不得整体入库
+    expect(JSON.stringify(fields).length).toBeLessThan(10_000)
+  })
+
   it("没有会话的进程级错误照常写入，session_id 落 NULL", () => {
     const { inserted } = withDb(
       Effect.gen(function* () {
