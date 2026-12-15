@@ -186,12 +186,13 @@ export function emit(event: string, data: unknown) {
 }
 
 // 默认单次 RPC 调用上限。worker 侧 handler 多为 LLM 流式请求，正常可达数分钟；
-// 取 10 分钟仅为拦截"永不返回"的悬挂，避免 pending 无界增长。
+// 取 5 分钟与 LLM 流空闲超时（src/llm/route/timeout.ts DEFAULT_STREAM_IDLE_TIMEOUT_MS=300s）
+// 对齐：连接真正卡死时先由 LLM 层以结构化 408 快速失败并走重试，RPC 不再多余等待 10 分钟。
 const DEFAULT_RPC_TIMEOUT_MS = (() => {
   const raw = process.env.GYCCODE_RPC_TIMEOUT_MS
-  if (raw === undefined || raw.length === 0) return 10 * 60 * 1000
+  if (raw === undefined || raw.length === 0) return 5 * 60 * 1000
   const parsed = Number(raw)
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 10 * 60 * 1000
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 5 * 60 * 1000
 })()
 
 export function client<T extends Definition>(target: {

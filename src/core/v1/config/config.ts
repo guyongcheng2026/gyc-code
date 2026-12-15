@@ -302,7 +302,7 @@ export const Info = Schema.Struct({
       }),
       stream_idle_timeout_ms: Schema.optional(PositiveInt).annotate({
         description:
-          "Idle timeout (ms) for LLM streaming responses — resets on each token. Increase for deep-reasoning models like DeepSeek (default: 600000)",
+          "Idle timeout (ms) for LLM streaming responses — resets on each token. Increase for deep-reasoning models like DeepSeek (default: 300000)",
       }),
       max_concurrent_streams: Schema.optional(PositiveInt).annotate({
         description:
