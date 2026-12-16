@@ -235,18 +235,31 @@ const webhookRoute = HttpRouter.use((router) =>
         // 异步执行 + 硬超时：避免长任务（typecheck/test 约 40-100 秒）阻塞 Bun.serve 事件循环
         const [file, ...args] = argv
         const outcome = yield* Effect.promise(async () => {
-          const proc = Bun.spawn({ cmd: [file!, ...args], stdout: "pipe", stderr: "pipe", env: process.env })
+          const { spawn } = await import("node:child_process")
+          const child = spawn(file!, args, { env: process.env, stdio: ["ignore", "pipe", "pipe"] })
           const timer = setTimeout(() => {
             try {
-              proc.kill("SIGKILL")
+              child.kill("SIGKILL")
             } catch {
               // 进程可能已退出
             }
           }, 120_000)
           const [stdout, stderrText, exitCode] = await Promise.all([
-            new Response(proc.stdout).text(),
-            new Response(proc.stderr).text(),
-            proc.exited,
+            new Promise<string>((resolve) => {
+              let data = ""
+              child.stdout!.setEncoding("utf8")
+              child.stdout!.on("data", (chunk: string) => (data += chunk))
+              child.stdout!.on("end", () => resolve(data))
+            }),
+            new Promise<string>((resolve) => {
+              let data = ""
+              child.stderr!.setEncoding("utf8")
+              child.stderr!.on("data", (chunk: string) => (data += chunk))
+              child.stderr!.on("end", () => resolve(data))
+            }),
+            new Promise<number | null>((resolve) => {
+              child.once("exit", (code) => resolve(code))
+            }),
           ])
           clearTimeout(timer)
           return { stdout, stderrText, exitCode }

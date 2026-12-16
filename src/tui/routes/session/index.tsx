@@ -17,6 +17,7 @@ import {
 
 import path from "node:path"
 import { mkdir, writeFile } from "node:fs/promises"
+import { Runtime } from "@gyccode/core/util/runtime"
 import { useRoute, useRouteData } from "../../context/route"
 import { useProject } from "../../context/project"
 import { useSync } from "../../context/sync"
@@ -1260,7 +1261,7 @@ export function Session() {
             <text fg={theme.textMuted}>
               平台：{process.platform}（{process.arch}）
             </text>
-            <text fg={theme.textMuted}>运行时：{typeof Bun !== "undefined" ? `Bun ${Bun.version}` : `Node ${process.version}`}</text>
+            <text fg={theme.textMuted}>运行时：{Runtime.runtimeLabel}</text>
             <text fg={theme.textMuted}>Working Directory: {paths.cwd}</text>
             <text fg={theme.textMuted}>会话目录：{session()?.directory ?? paths.cwd}</text>
           </box>

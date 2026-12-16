@@ -1,6 +1,7 @@
 import { TextAttributes } from "@opentui/core"
 import { useRenderer } from "@opentui/solid"
 import { InstallationChannel, InstallationVersion } from "@gyccode/core/installation/version"
+import { Runtime } from "@gyccode/core/util/runtime"
 import { createMemo, createResource, For, Show } from "solid-js"
 import { useTheme } from "../context/theme"
 import { useDialog } from "../ui/dialog"
@@ -71,8 +72,8 @@ export function DialogDoctor() {
     })
     results.push({
       label: "Bun",
-      value: typeof Bun !== "undefined" ? Bun.version : "未检测到",
-      status: typeof Bun !== "undefined" ? "ok" : "warn",
+      value: Runtime.isBunRuntime ? Bun.version : "未检测到",
+      status: Runtime.isBunRuntime ? "ok" : "warn",
     })
 
     // OS 和终端

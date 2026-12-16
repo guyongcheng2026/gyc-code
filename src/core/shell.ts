@@ -15,6 +15,7 @@ const META: Record<string, { deny?: boolean; login?: boolean; posix?: boolean; p
   dash: { login: true, posix: true },
   fish: { deny: true, login: true },
   ksh: { login: true, posix: true },
+  mksh: { login: true, posix: true },
   nu: { deny: true },
   powershell: { ps: true },
   pwsh: { ps: true },

@@ -3,6 +3,7 @@
 
 import { type GyccodeClient, type CommandV2Info } from "@gyccode/protocol/v2"
 import path from "path"
+import { Runtime } from "@gyccode/core/util/runtime"
 import { SessionManager } from "./session"
 import { IHistoryManager } from "./history"
 import { UI } from "../ui"
@@ -563,7 +564,7 @@ registerBuiltinCommand("env", async (ctx) => {
   console.log([
     `版本:   GycCode v${InstallationVersion}`,
     `平台:   ${process.platform}（${process.arch}）`,
-    `运行时: ${typeof Bun !== "undefined" ? `Bun ${Bun.version}` : `Node ${process.version}`}`,
+    `运行时: ${Runtime.runtimeLabel}`,
     `目录:   ${ctx.directory}`,
     `会话:   ${ctx.sessionId.slice(0, 8)}`,
   ].join("\n"))

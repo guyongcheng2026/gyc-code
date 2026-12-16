@@ -1,6 +1,7 @@
 import path from "path"
 import fs from "node:fs/promises"
 import { createHash } from "node:crypto"
+import crossSpawn from "cross-spawn"
 import {
   type ParseError as JsoncParseError,
   applyEdits,
@@ -604,17 +605,17 @@ export async function installFromSource(input: {
   const cmd = kind === "git"
     ? ["git", "clone", "--depth", "1", input.source, dir]
     : ["tar", "-xf", input.source, "-C", dir]
-  const proc = Bun.spawnSync({ cmd, stdout: "pipe", stderr: "pipe", env: process.env })
-  if ((proc.exitCode ?? 1) !== 0) {
+  const proc = crossSpawn.sync(cmd[0]!, cmd.slice(1), { env: process.env })
+  if ((proc.status ?? 1) !== 0) {
     return { ok: false, error: proc.stderr.toString().slice(0, 400) }
   }
 
   // git：校验固定 commit，防止 clone 到被替换的分支头
   if (kind === "git" && input.expectedCommit) {
-    const head = Bun.spawnSync({ cmd: ["git", "-C", dir, "rev-parse", "HEAD"], stdout: "pipe", stderr: "pipe" })
+    const head = crossSpawn.sync("git", ["-C", dir, "rev-parse", "HEAD"])
     const actual = head.stdout.toString().trim().toLowerCase()
     const expected = input.expectedCommit.trim().toLowerCase()
-    if ((head.exitCode ?? 1) !== 0 || actual !== expected) {
+    if ((head.status ?? 1) !== 0 || actual !== expected) {
       await fs.rm(dir, { recursive: true, force: true })
       return { ok: false, error: `提交校验失败（期望 ${expected.slice(0, 12)}，实际 ${actual.slice(0, 12) || "未知"}）` }
     }

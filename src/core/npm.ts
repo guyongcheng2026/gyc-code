@@ -8,6 +8,7 @@ import { Effect, Schema, Context, Layer, Option, FileSystem } from "effect"
 import { NodeFileSystem } from "@effect/platform-node"
 import { FSUtil } from "./fs-util"
 import { Global } from "./global"
+import { Runtime } from "./util/runtime"
 import { EffectFlock } from "./util/effect-flock"
 import { makeGlobalNode } from "./effect/app-node"
 import { filesystem } from "./effect/app-node-platform"
@@ -56,7 +57,7 @@ const resolveEntryPoint = (name: string, dir: string): EntryPoint => {
     // 且 import() 裸包目录会抛 ERR_UNSUPPORTED_DIR_IMPORT；
     // require 解析到 "require"/"default" 导出目标，import() 可正常加载。
     entrypoint =
-      typeof Bun !== "undefined"
+      Runtime.isBunRuntime
         ? import.meta.resolve(name, dir)
         : pathToFileURL(createRequire(path.join(dir, "package.json")).resolve(name)).href
   } catch {

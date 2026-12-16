@@ -3,6 +3,7 @@ import { Effect } from "effect"
 
 import { ConfigPaths } from "@/config/paths"
 import { Global } from "@gyccode/core/global"
+import { Runtime } from "@gyccode/core/util/runtime"
 import { installPlugin, patchPluginConfig, readPluginManifest, uninstallPlugin } from "@/plugin/install"
 import { formatEvalReport, parseTestSummary } from "@/plugin/plugin-eval"
 import { resolvePluginTarget } from "@/plugin/shared"
@@ -251,6 +252,11 @@ export const PluginCommand = effectCmd({
       const target = String(args.query ?? "").trim()
       if (!target) {
         UI.error("用法：gyc plugin eval <插件路径>")
+        process.exitCode = 1
+        return
+      }
+      if (!Runtime.isBunRuntime) {
+        UI.error("plugin eval 依赖 Bun 运行时执行 bun test，当前环境为 Node（如鸿蒙 PC），该子命令不可用")
         process.exitCode = 1
         return
       }

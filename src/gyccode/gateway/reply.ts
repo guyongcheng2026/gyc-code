@@ -7,6 +7,7 @@
 import { generateText } from "ai"
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import { logWarn } from "@core/observability/log-error"
+import { Runtime } from "@core/util/runtime"
 import { readFileSync, existsSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
@@ -214,7 +215,7 @@ function armKillTimer(kill: (sig?: NodeJS.Signals | number) => unknown, timeoutM
  */
 async function spawnTask(description: string): Promise<TaskOutcome> {
   const cwd = process.cwd() || "C:\\gyc-code"
-  if (typeof Bun !== "undefined") {
+  if (Runtime.isBunRuntime) {
     const proc = Bun.spawn(
       [
         process.execPath,

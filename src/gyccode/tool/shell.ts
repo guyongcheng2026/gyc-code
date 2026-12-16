@@ -14,6 +14,7 @@ import { RuntimeFlags } from "@/effect/runtime-flags"
 import { EventV2Bridge } from "@/event-v2-bridge"
 import { SessionCwd } from "../session/session-cwd"
 import { Shell } from "@gyccode/core/shell"
+import { Runtime } from "@gyccode/core/util/runtime"
 import { ShellID } from "./shell/id"
 
 import * as Truncate from "./truncate"
@@ -694,7 +695,7 @@ export const ShellTool = Tool.define(
      * P1 交互式执行（PTY 直通）：用于 vim/top/REPL 等需要真实 TTY 的命令。
      * 仅在 CLI 直接运行（stdin/stdout 均为 TTY）时可用；TUI 或管道环境由调用方拒绝并回退。
      */
-    const runInteractive = (input: {
+    const runInteractive = async (input: {
       shell: string
       command: string
       cwd: string
@@ -710,36 +711,62 @@ export const ShellTool = Tool.define(
         : process.platform === "win32"
           ? ["/c", input.command]
           : ["-c", input.command]
-      let proc
-      try {
-        proc = Bun.spawn({
-          cmd: [input.shell, ...args],
-          cwd: input.cwd,
-          env: input.env,
-          stdin: "inherit",
-          stdout: "inherit",
-          stderr: "inherit",
+      if (Runtime.isBunRuntime) {
+        let proc
+        try {
+          proc = Bun.spawn({
+            cmd: [input.shell, ...args],
+            cwd: input.cwd,
+            env: input.env,
+            stdin: "inherit",
+            stdout: "inherit",
+            stderr: "inherit",
+          })
+        } catch {
+          // 启动失败（如 shell 路径不存在），返回失败状态而不抛出未捕获的 Promise rejection
+          return Promise.resolve({ code: 1, timedOut: false })
+        }
+        let timedOut = false
+        const timer =
+          input.timeout > 0
+            ? setTimeout(() => {
+                timedOut = true
+                try {
+                  proc.kill("SIGKILL")
+                } catch {
+                  // 进程可能已退出，忽略
+                }
+              }, input.timeout)
+            : undefined
+        return proc.exited.then((code) => {
+          if (timer) clearTimeout(timer)
+          return { code, timedOut }
         })
-      } catch {
-        // 启动失败（如 shell 路径不存在），返回失败状态而不抛出未捕获的 Promise rejection
-        return Promise.resolve({ code: 1, timedOut: false })
       }
+      // Node 路径（鸿蒙 PC 等无 Bun 环境的默认 dist 目标）：与 Bun 分支行为等价
+      const { spawn } = await import("node:child_process")
       let timedOut = false
-      const timer =
-        input.timeout > 0
-          ? setTimeout(() => {
-              timedOut = true
-              try {
-                proc.kill("SIGKILL")
-              } catch {
-                // 进程可能已退出，忽略
-              }
-            }, input.timeout)
-          : undefined
-      return proc.exited.then((code) => {
-        if (timer) clearTimeout(timer)
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        const child = spawn(input.shell, args, { cwd: input.cwd, env: input.env, stdio: "inherit" })
+        if (input.timeout > 0) {
+          timer = setTimeout(() => {
+            timedOut = true
+            try {
+              child.kill("SIGKILL")
+            } catch {
+              // 进程可能已退出，忽略
+            }
+          }, input.timeout)
+        }
+        const code = await new Promise<number | null>((resolve) => {
+          child.once("error", () => resolve(1))
+          child.once("exit", (exitCode) => resolve(exitCode))
+        })
         return { code, timedOut }
-      })
+      } finally {
+        if (timer) clearTimeout(timer)
+      }
     }
 
     const run = Effect.fn("ShellTool.run")(function* (

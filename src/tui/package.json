@@ -9,6 +9,7 @@
     ".": "./index.tsx",
     "./builtins": "./feature-plugins/builtins.ts",
     "./config": "./config/index.tsx",
+    "./fallback/run-app": "./fallback/run-app.ts",
     "./context/args": "./context/args.tsx",
     "./context/epilogue": "./context/epilogue.tsx",
     "./context/exit": "./context/exit.tsx",

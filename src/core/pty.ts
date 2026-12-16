@@ -16,7 +16,15 @@ const BUFFER_LIMIT = 1024 * 1024 * 2
 // Exited sessions stay observable (status, exit code, retained output) until removed explicitly.
 // Cap retention so abandoned terminals do not accumulate unbounded buffers.
 const EXITED_LIMIT = 25
-const pty = lazy(() => import("#pty"))
+const pty = lazy(() =>
+  import("#pty").catch((error) => {
+    // 鸿蒙等无原生 PTY 构建的环境：把模块解析错误转成可读的功能性失败，
+    // 避免裸 ERR_MODULE_NOT_FOUND 直接 die 到用户面前
+    throw new Error(
+      `PTY 不可用：终端原生模块加载失败（${error instanceof Error ? error.message : String(error)}）。交互式终端会话在该平台不可用，shell 工具不受影响`,
+    )
+  }),
+)
 
 type Subscriber = {
   readonly onData: (chunk: string) => void

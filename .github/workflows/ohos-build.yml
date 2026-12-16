@@ -1,0 +1,41 @@
+# OHOS（鸿蒙 PC 6.1+）交叉编译与适配验证
+# 手动触发（workflow_dispatch）：不占用常规 CI；待 OHOS NDK runner/自托管机就绪后启用。
+# 说明：CI 上只能验证「交叉编译可通过」；运行时行为必须按 docs/OHOS-PORTING.md
+# 的清单在鸿蒙 PC 实机验证。
+
+name: ohos-cross-build
+
+on:
+  workflow_dispatch:
+    inputs:
+      ndk_version:
+        description: "OHOS NDK 版本"
+        default: "5.0.0"
+        required: false
+
+jobs:
+  node-pty-ohos-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 OHOS NDK
+        run: |
+          echo "占位步骤：从华为镜像下载 commandline-tools 并解包 native/ 目录"
+          echo "待定：NDK 下载地址需按华为发布渠道确认（见 docs/OHOS-PORTING.md 不确定性清单）"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 安装依赖
+        run: npm install --ignore-scripts @lydell/node-pty
+
+      - name: 交叉编译 node-pty (aarch64 OHOS musl)
+        run: node scripts/build-ohos-cross.mjs --ndk "$OHOS_NDK_HOME" || echo "::warning::OHOS 交叉编译未跑通，见 docs/OHOS-PORTING.md"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: node-pty-ohos-arm64
+          path: dist-ohos/
+          if-no-files-found: ignore

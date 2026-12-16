@@ -3,6 +3,7 @@
 
 import WebSocket from "ws"
 import { APICallError } from "ai"
+import { Runtime } from "@gyccode/core/util/runtime"
 import { ProviderError } from "@/provider/error"
 import { errorMessage } from "@/util/error"
 import { ProxyEnv } from "@/util/proxy-env"
@@ -83,7 +84,7 @@ export function connectResponsesWebSocket(options: ConnectResponsesWebSocketOpti
 
     // Bun does not apply HTTP(S)_PROXY to WebSockets unless the proxy is supplied explicitly.
     const proxy =
-      typeof Bun === "undefined"
+      !Runtime.isBunRuntime
         ? undefined
         : ProxyEnv.getProxyForUrl(options.url.replace(/^wss:/, "https:").replace(/^ws:/, "http:"))
     const connect = { headers, ...(proxy ? { proxy } : {}) }

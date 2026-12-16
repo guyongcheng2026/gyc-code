@@ -3,6 +3,7 @@ import { jobObjectSandbox } from "./sandbox.win32"
 import { linuxSandbox } from "./sandbox.linux"
 import { macosSandbox } from "./sandbox.macos"
 import { existsSync } from "node:fs"
+import which from "which"
 
 /**
  * 沙箱能力探测（安全关键）：只有「开关已开」且「平台隔离真实可用」才算 enforcing。
@@ -19,7 +20,7 @@ export function sandboxStatus(input?: { enabled?: boolean }): {
 } {
   const enabled = input?.enabled === true
   if (process.platform === "linux") {
-    const available = Bun.which("bwrap") !== null
+    const available = which.sync("bwrap", { nothrow: true }) !== null
     return {
       enabled,
       available,
