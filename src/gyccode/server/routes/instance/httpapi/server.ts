@@ -68,6 +68,7 @@ import { PtyTicket } from "@gyccode/core/pty/ticket"
 import { Ripgrep } from "@gyccode/core/ripgrep"
 import { SessionProjector } from "@gyccode/core/session/projector"
 import { SessionV2 } from "@gyccode/core/session"
+import { WorkflowV2 } from "@gyccode/core/workflow"
 import { SessionExecution } from "@gyccode/core/session/execution"
 import * as SessionExecutionLocal from "@gyccode/core/session/execution/local"
 import { lazy } from "@/util/lazy"
@@ -386,6 +387,12 @@ export function createRoutes(
     Layer.provide(PtyEnvironment.layer),
     Layer.provide(
       AppNodeBuilderV1.build(SessionV2.node, [
+        [LocationServiceMap.node, locationServiceMapV2],
+        [SessionExecution.node, SessionExecutionLocal.node],
+      ]),
+    ),
+    Layer.provide(
+      AppNodeBuilderV1.build(WorkflowV2.node, [
         [LocationServiceMap.node, locationServiceMapV2],
         [SessionExecution.node, SessionExecutionLocal.node],
       ]),

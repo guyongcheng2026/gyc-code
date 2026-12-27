@@ -82,19 +82,32 @@ const WorkflowStartCommand = cmd({
   handler: async (args) => {
     const runtime = makeRuntime()
     try {
-      const run = await runInRuntime(
-        WorkflowV2.Service.use((svc) =>
-          svc.start({
+      const finalRun = await runInRuntime(
+        Effect.gen(function* () {
+          const svc = yield* WorkflowV2.Service
+          const run = yield* svc.start({
             workflow: args.workflow!,
             sessionID: args.session,
             directory: directoryOf(process.cwd(), args.directory),
-          }),
-        ),
+          })
+          console.log(`已启动工作流 ${run.workflow}（运行 ${run.id}），共 ${run.steps.length} 步`)
+          for (const step of run.steps) {
+            console.log(`  - ${step.stepId}: ${step.status}`)
+          }
+          // start 内部用 forkChild 拉起驱动 fiber，随当前运行时中断；
+          // 必须在本 runtime 存活期间轮询至运行结束，否则 dispose 会杀掉驱动。
+          for (;;) {
+            const latest = yield* svc.get(run.id)
+            if (!latest || latest.status !== "running") return latest ?? run
+            yield* Effect.sleep("1 second")
+          }
+        }),
         runtime,
       )
-      console.log(`已启动工作流 ${run.workflow}（运行 ${run.id}），共 ${run.steps.length} 步`)
-      for (const step of run.steps) {
-        console.log(`  - ${step.stepId}: ${step.status}`)
+      console.log(`运行 ${finalRun.id} 结束｜状态 ${finalRun.status}`)
+      if (finalRun.error) console.log(`  错误：${finalRun.error}`)
+      for (const step of finalRun.steps) {
+        console.log(`  - ${step.stepId}: ${step.status}${step.summary ? "｜" + step.summary.slice(0, 120) : ""}`)
       }
     } finally {
       runtime.dispose()

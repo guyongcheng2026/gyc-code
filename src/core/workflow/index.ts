@@ -1,6 +1,6 @@
 export * as WorkflowV2 from "./index"
 
-import { Context, Duration, Effect, Layer, Schema, Stream } from "effect"
+import { Cause, Context, Duration, Effect, Layer, Schema, Scope } from "effect"
 import { eq } from "drizzle-orm"
 import {
   WorkflowRun as WorkflowRunSchema,
@@ -13,6 +13,7 @@ import {
 import { logError } from "../observability/log-error"
 import { DefinitionError, parseDefinition, transitionAfterStep } from "./state"
 import { Database } from "../database/database"
+import { SessionDurable } from "@gyccode/schema/durable-event-manifest"
 import { SessionV2, type SessionSchema } from "../session"
 import { EventV2 } from "../event"
 import { FSUtil } from "../fs-util"
@@ -114,9 +115,11 @@ const layer = Layer.effect(
     const database = yield* Database.Service
     const db = database.db
     const sessions = yield* SessionV2.Service
-    const events = yield* EventV2.Service
     const fs = yield* FSUtil.Service
     const configDir = Global.Path.config
+    // 驱动 fiber 必须挂在服务层 scope 上（而非调用方请求 fiber），
+    // 否则 HTTP 请求结束 / CLI 调用返回即被中断，运行永远停在 pending。
+    const scope = yield* Scope.Scope
 
     const loadDefs = (directory: string) =>
       Effect.gen(function* () {
@@ -153,9 +156,15 @@ const layer = Layer.effect(
       )
 
     const stepFailedSince = (sessionID: string, after: number): Effect.Effect<boolean> =>
-      events
-        .durable({ aggregateID: sessionID, after })
-        .pipe(Stream.runCollect, Effect.map((items) => items.some((item) => item.type === "session.next.step.failed")))
+      EventV2.readAggregate(db, {
+        aggregateID: sessionID,
+        after,
+        limit: 1000,
+        manifest: SessionDurable,
+      }).pipe(
+        Effect.map((result) => result.events.some((item) => item.type === "session.next.step.failed")),
+        Effect.orElseSucceed(() => false),
+      )
 
     const lastAssistantSummary = (sessionID: string) =>
       sessions.context(sessionID as SessionSchema.ID).pipe(
@@ -335,7 +344,19 @@ steps: [...run.steps],
           }])
           if (!activeDrivers.has(runID)) {
             activeDrivers.add(runID)
-            yield* Effect.forkChild(drive(runID))
+            yield* drive(runID).pipe(
+              Effect.catchCause((cause) =>
+                Effect.gen(function* () {
+                  const latest = yield* readRun(runID).pipe(Effect.orElseSucceed(() => undefined))
+                  if (latest?.status === "running") {
+                    yield* updateRun(runID, { status: "failed", error: Cause.pretty(cause) }).pipe(
+                      Effect.orElseSucceed(() => undefined),
+                    )
+                  }
+                }),
+              ),
+              Effect.forkIn(scope, { startImmediately: true }),
+            )
           }
           return run
         }),
