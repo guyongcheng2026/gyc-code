@@ -96,13 +96,22 @@ def chapter12(doc):
     body(doc, "启动后，在编辑器的插件设置中指向该地址即可。")
 
     h2(doc, "（五）工作流编排")
-    body(doc, "系统内置工作流编排引擎，可将多步骤任务固化为可复用的流程。")
+    body(doc, "系统内置工作流编排引擎，可将多步骤任务固化为可复用的流程。"
+              "工作流定义为 JSON 文件，放在项目 .gyccode/workflows/ 或全局配置目录 "
+              "workflows/ 下；每个步骤向关联会话发送一次提示词，运行状态机落盘 SQLite。")
     code(doc,
          "gyc workflow defs                # 列出可用工作流\n"
-         "gyc workflow start 工作流名称     # 在当前会话上启动\n"
+         "gyc workflow start 工作流名称 -s 会话标识 [--directory 目录]\n"
          "gyc workflow status              # 列出运行记录\n"
          "gyc workflow status 运行标识     # 查看指定运行\n"
          "gyc workflow abort 运行标识      # 中止运行")
+    body(doc, "start 为同步驱动：命令保持运行并轮询状态，直至本次运行结束"
+              "（完成、失败或中止）后打印各步骤终态再退出。"
+              "步骤默认超时 30 分钟，可用环境变量 "
+              "GYCCODE_WORKFLOW_STEP_TIMEOUT_MINUTES 调整。")
+    body(doc, "服务端同样开放编排接口：gyc serve 启动后，/api/workflow/defs、"
+              "/api/workflow/start、/api/workflow、/api/workflow/:id、"
+              "/api/workflow/:id/abort 五个端点可用，适用于远程触发与自动化集成。")
 
 
 def chapter13(doc):

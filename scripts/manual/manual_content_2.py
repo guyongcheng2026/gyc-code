@@ -136,7 +136,7 @@ def chapter5(doc):
          "gyc learning tick        # 按闲置时长推进生命周期（闲置 30 天、归档 90 天）\n\n"
          "# 工作流\n"
          "gyc workflow defs        # 列出可用工作流\n"
-         "gyc workflow start 工作流  # 在会话上启动\n"
+         "gyc workflow start 工作流 -s 会话 # 启动并驱动至结束\n"
          "gyc workflow status [运行] # 查看状态或列出运行记录\n"
          "gyc workflow abort 运行   # 中止")
 
