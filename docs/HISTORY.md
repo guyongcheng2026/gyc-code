@@ -11,10 +11,10 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 39 |
+| 总提交数 | 42 |
 | 首个提交日期 | 2026-12-13 |
 | 最近提交日期 | 2026-12-28 |
-| 当前 HEAD | `eaf014b0ef` |
+| 当前 HEAD | `2a0dacc4af` |
 
 > 采集时间：2026-12-28。
 <!-- AUTO:HISTORY_STATS:END -->
@@ -32,6 +32,9 @@
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
+| 2026-12-28 | `2a0dacc4af` | fix(workflow): 修复执行判定竞态、失败事件漏检与状态非原子提交 |
+| 2026-12-28 | `e4e0964bd1` | docs: ATLAS 语义区补充 SSRF 防护基座说明 |
+| 2026-12-28 | `22ad1302fb` | docs: 刷新 ATLAS/HISTORY 自动统计区 |
 | 2026-12-28 | `eaf014b0ef` | review: 安全加固提交（6610ef5112）全量复查后的遗留缺陷修复 |
 | 2026-12-28 | `0ba8dba612` | docs: 刷新 ATLAS/HISTORY 自动统计区 |
 | 2026-12-28 | `3724b0cc61` | fix: 修复发送提示词失败与乱码中断会话问题 |
@@ -44,9 +47,6 @@
 | 2026-12-27 | `61a27c2fb3` | fix: 打通 workflow 端到端执行（服务端供值 WorkflowV2、驱动 fiber 挂服务层 scope、stepFailedSince 改有界查询、CLI start 轮询至结束） |
 | 2026-12-16 | `afda00b7d7` | 鸿蒙PC 6.1移植 P0-P2：运行时探测收敛、Bun API清除、TUI平台包降级、mksh支持、OHOS预检与交叉编译脚本 |
 | 2026-12-15 | `8179ff48ba` | fix: SEC3 过滤模型/工具输出中的危险终端控制序列（保留 SGR 颜色） |
-| 2026-12-15 | `af251e09c2` | fix: filetype 未识别扩展名返回 undefined 改为英文 none，与 diff/语法高亮文案统一 |
-| 2026-12-15 | `14521a7cd4` | fix: 发送提示词失败 RPC 超时 600000ms 降为 300000ms，与 LLM 流空闲超时对齐 |
-| 2026-12-15 | `e8cdbe2d97` | fix: PTY ticket 校验顺序调整为先验 session 存在再消费 ticket |
 
 > 完整历史：`git log --oneline`。阶段叙事见「三、阶段叙事」。
 <!-- AUTO:MILESTONES:END -->
