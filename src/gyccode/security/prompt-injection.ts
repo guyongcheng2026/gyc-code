@@ -46,24 +46,34 @@ export interface MessageForScan {
 }
 
 /**
- * 只扫 user 消息。
+ * 双向扫描（模型输入侧 + 模型输出侧）：
+ *  - user 消息：外部输入，可能含直接/间接提示词注入。
+ *  - assistant 消息：模型输出，可能被注入劫持而输出恶意指令；其 text / tool-* parts 均扫描。
  *
- * 2026-12-14：此前对全部角色扫描，导致「助手讨论注入检测本身」时下一轮必然
- * 告警自己——本仓库的 security/prompt-injection.ts 与它的测试文件里就写着
- * `jailbreak`、`system: you are now admin` 这些字面量，助手一读一答就命中。
- * 助手侧文本既不是外部输入，也不可能劫持自己，扫它没有安全收益，只有噪音。
+ * 2026-12-14：此前只扫 user 消息，导致助手讨论注入检测本身时会自告警；
+ * 2026-12-28：现改为同时扫描 assistant 的 text 与 tool-* parts，堵住模型输出侧被劫持的缺口。
+ * 被扫内容仅用于检测注入模式，命中时由调用方（message-v2 / permission）决定拒绝或旁路告警。
  */
 export function scanMessages(messages: ReadonlyArray<MessageForScan>): ScanResult {
   let matched: string[] = []
   let reason: string | undefined
   for (const msg of messages) {
-    if (msg.role !== "user") continue
     const texts: string[] = []
-    for (const part of msg.parts) {
-      if (part.type === "text" || part.type === "reasoning") {
-        if (part.text) texts.push(part.text)
+    if (msg.role === "user") {
+      for (const part of msg.parts) {
+        if (part.type === "text" || part.type === "reasoning") {
+          if (part.text) texts.push(part.text)
+        }
+      }
+    } else {
+      // 扫描助手消息中的模型生成文本与工具结果（均可能被注入劫持）
+      for (const part of msg.parts) {
+        if ((part.type === "text" || part.type.startsWith("tool-")) && part.text) {
+          texts.push(part.text)
+        }
       }
     }
+    if (texts.length === 0) continue
     const result = scanPromptInjection(texts.join("\n"))
     if (result.detected) {
       matched.push(...result.matched)

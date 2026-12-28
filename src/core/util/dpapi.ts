@@ -117,7 +117,7 @@ const keepAlive: unknown[] = []
 
 // 解密结果 LRU：同一密文重复解密（每次 LLM 请求读凭据）直接命中，减少 DPAPI 调用与池增长
 const unprotectCache = new Map<string, string>()
-const UNPROTECT_CACHE_MAX = 128
+const UNPROTECT_CACHE_MAX = 16
 
 let cached: Api | undefined | null
 
@@ -195,7 +195,9 @@ export function protectSecret(plain: string): string {
   if (plain.startsWith(DPAPI_PREFIX) || plain.startsWith(FALLBACK_PREFIX)) return plain
   const api = load()
   if (api) return api.protect(plain)
-  return fallbackProtect(plain) ?? plain
+  const fallback = fallbackProtect(plain)
+  if (fallback === undefined) throw new Error("凭据加密不可用：DPAPI 与兜底加密均失败，拒绝明文落盘")
+  return fallback
 }
 
 /**
@@ -214,7 +216,7 @@ export function unprotectSecret(value: string): string {
     }
     return plain
   }
-  if (!value.startsWith(DPAPI_PREFIX)) return value
+  if (!value.startsWith(DPAPI_PREFIX)) throw new Error("未加密的凭据无法解密：请重新登录以重写加密凭据")
   const hit = unprotectCache.get(value)
   if (hit !== undefined) {
     // LRU 淘汰：命中即重插到末尾

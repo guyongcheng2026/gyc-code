@@ -86,11 +86,8 @@ export const rateLimitLayer = Layer.effect(
   RateLimit,
   Effect.gen(function* () {
     const authConfig = yield* ServerAuth.Config
-    // 未配置密码（本地嵌入式 loopback 单用户）时完全跳过限流：
-    // 与 authorizationLayer 的免鉴权口径一致。此场景下限流没有安全价值
-    // （无密码可保护），却会把 TUI 启动并发握手（init 洪峰 > 新桶 8 枚起步）
-    // 打成 429，触发主进程崩溃降级到安全模式。
-    if (!ServerAuth.required(authConfig)) return RateLimit.of((effect) => effect)
+    // 始终启用基线限流，防止机器速度自动化探测（ARTEX 类攻击者）。
+    // 未配置密码时所有请求共享 anonymous 桶；配置后按认证身份分桶。
     return RateLimit.of((effect) =>
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest

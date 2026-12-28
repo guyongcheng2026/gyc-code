@@ -42,7 +42,7 @@ describe("classifyCommand", () => {
 /**
  * P0-3：dangerous 级原先仅标注后照常执行，安全判定形同虚设。
  * 这里锁定「哪一级需要什么放行条件」的分级契约——判定与放行是两件事，
- * 混在一起时容易出现「blocked 也能 allowDangerous 绕过」这种致命回退。
+ * 混在一起时容易出现「blocked 也能模型绕过」这种致命回退。
  */
 describe("危险命令分级放行契约", () => {
   const dangerCases: Array<[string, string]> = [

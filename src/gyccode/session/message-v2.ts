@@ -695,7 +695,7 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
             )
             const unresolvedAttachments = resolvedAttachments.filter((a) => a.url === undefined)
 
-            let outputText = baseText
+            let outputText = `[工具输出: ${part.tool}]\n${baseText}\n[工具输出结束]`
             if (unresolvedAttachments.length > 0) {
               outputText += `\n\n${attachmentNotice(unresolvedAttachments, "附件文件已不存在或无法读取")}`
             }
@@ -726,7 +726,8 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
             })
           }
           if (part.state.status === "error") {
-            const output = part.state.metadata?.interrupted === true ? part.state.metadata.output : undefined
+            const rawErrorOutput = part.state.metadata?.interrupted === true ? part.state.metadata.output : undefined
+            const output = typeof rawErrorOutput === "string" ? `[工具输出: ${part.tool}]\n${rawErrorOutput}\n[工具输出结束]` : undefined
             if (typeof output === "string") {
               assistantMessage.parts.push({
                 type: ("tool-" + part.tool) as `tool-${string}`,

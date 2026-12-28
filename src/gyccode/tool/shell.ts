@@ -29,6 +29,8 @@ import { BashArity } from "@/permission/arity"
 import { Permission } from "@/permission"
 import { classifyCommand, decideShellSafety, SecurityClassification } from "./shell/security"
 import { recordVerification } from "../verify/evidence"
+import { maskSecrets } from "../security/credential-mask"
+import { recordAudit } from "../../core/audit/service"
 
 export { Parameters } from "./shell/prompt"
 
@@ -39,7 +41,7 @@ export class ShellBlockedError extends Schema.TaggedErrorClass<ShellBlockedError
 /**
  * P0-3：命中 dangerous 但未显式放行。blocked 级（rm -rf /、fork bomb、mkfs）
  * 无论如何都不放行——它们没有合理的「我确实想这么干」场景；而 dangerous 级
- * （eval、curl|bash、sudo、dd）装依赖时确实会用到，所以留 allowDangerous 通道。
+ * （eval、curl|bash、sudo、dd）装依赖时确实会用到，所以留 已移除模型可控绕过。
  *
  * R-1：这两个类已不再由 shell 工具抛出（拒绝改为结构化 output 回灌），保留定义
  * 仅为兼容外部引用。
@@ -63,7 +65,7 @@ export const shellFailureNotice = (input: { command: string; shell: string }, er
     `命令：${input.command}`,
     `shell：${input.shell}`,
     "常见原因：shell 路径不存在或不可执行、cwd 不存在、环境变量缺失、进程启动即崩溃。",
-    "请先确认命令与 shell 路径是否正确后重试；若确属安全策略拦截，需显式设置 allowDangerous=true（仅对 dangerous 级生效，blocked 级无效），blocked 级命令请改写后再试。",
+    "请先确认命令与 shell 路径是否正确后重试；若确属安全策略拦截，模型不可绕过危险命令拦截，blocked 级命令请改写后再试。",
     `</tool_error>`,
   ]
   return lines.join("\n")
@@ -1031,13 +1033,29 @@ export const ShellTool = Tool.define(
           cwd: input.cwd,
           command: input.command,
           exit: code,
-          output,
+        output: maskedOutput,
+        }),
+      )
+      // P1-2：对 shell 输出做凭据脱敏，避免 cat .env / printenv 等将密钥外传
+      const secretValues = Object.entries(input.env ?? {})
+        .filter(([key]) => /(API[_]?KEY|SECRET|TOKEN|PASSWORD|CREDENTIAL)/i.test(key))
+        .map(([, value]) => value)
+        .filter((v): v is string => typeof v === "string" && v.length >= 4)
+      const maskedOutput = maskSecrets(output, secretValues)
+      // 审计留痕：记录 shell 命令执行（等保 3.0 审计要求）
+      yield* Effect.sync(() =>
+        recordAudit({
+          operation: "shell",
+          target: input.command,
+          result: "allow",
+          role: process.env.GYCCODE_USER_ROLE,
+          detail: `cwd=${input.cwd} timeout=${input.timeout}`,
         }),
       )
       return {
         title: input.command,
         metadata: {
-          output: last || preview(output),
+          output: last || preview(maskedOutput),
           exit: code,
           truncated: cut,
           ...(cut && file ? { outputPath: file } : {}),
@@ -1081,7 +1099,7 @@ export const ShellTool = Tool.define(
 
               // P0-3：原先只拦 blocked，dangerous（eval / curl|bash / sudo / dd）
               // 仅标注后照常执行——安全判定形同虚设。改为默认拒绝，blocked 级
-              // 无论如何不放行，dangerous 级需显式 allowDangerous。
+              // 无论如何不放行，dangerous 级按权限模式裁决，模型不可绕过。
               // R-1：改为尊重当前权限模式（decideShellSafety），并且从 Effect.die
               // 改成结构化 output 回灌——die 是进程级 defect，模型看不到拒绝
               // 原因，只能反复重试同一条被拒的命令。execute 的 E 通道是 never，
@@ -1090,7 +1108,6 @@ export const ShellTool = Tool.define(
               const safety = decideShellSafety({
                 classification,
                 mode: yield* permission.mode(),
-                allowDangerous: params.allowDangerous,
               })
               if (!safety.run) {
                 const safetyFailed = safety as { readonly run: false; readonly kind: "shell_blocked" | "shell_dangerous"; readonly text: string }

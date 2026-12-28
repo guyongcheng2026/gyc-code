@@ -64,6 +64,21 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | Path.Path | HttpClient
     const download = Effect.fn("Discovery.download")(function* (url: string, dest: string) {
       if (yield* fs.exists(dest).pipe(Effect.orDie)) return true
 
+      // P1-5：skill 远程 URL 仅允许 http/https，禁止私网/回环/元数据地址（SSRF）
+      let parsedUrl: URL
+      try {
+        parsedUrl = new URL(url)
+      } catch {
+        throw new Error("非法 skill 下载 URL：" + url)
+      }
+      if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+        throw new Error("skill 下载 URL 仅允许 http/https 协议：" + parsedUrl.protocol)
+      }
+      const host = parsedUrl.hostname
+      if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host.startsWith("192.168.") || host.startsWith("10.") || host.startsWith("172.")) {
+        throw new Error("skill 下载 URL 禁止指向私网/回环地址：" + host)
+      }
+
       return yield* HttpClientRequest.get(url).pipe(
         http.execute,
         Effect.flatMap((res) => res.arrayBuffer),
@@ -74,6 +89,20 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | Path.Path | HttpClient
     })
 
     const pull = Effect.fn("Discovery.pull")(function* (url: string) {
+      let parsedUrl: URL
+      try {
+        parsedUrl = new URL(url)
+      } catch {
+        throw new Error("非法 skill index URL：" + url)
+      }
+      if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+        throw new Error("skill index URL 仅允许 http/https 协议：" + parsedUrl.protocol)
+      }
+      const phost = parsedUrl.hostname
+      if (phost === "localhost" || phost === "127.0.0.1" || phost === "::1" || phost.startsWith("192.168.") || phost.startsWith("10.") || phost.startsWith("172.")) {
+        throw new Error("skill index URL 禁止指向私网/回环地址：" + phost)
+      }
+
       const base = url.endsWith("/") ? url : `${url}/`
       const index = new URL("index.json", base).href
       const host = base.slice(0, -1)

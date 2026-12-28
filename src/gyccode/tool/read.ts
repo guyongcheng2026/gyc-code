@@ -139,10 +139,6 @@ export const Parameters = Schema.Struct({
   limit: Schema.optional(NonNegativeInt).annotate({
     description: "The maximum number of lines to read (defaults to 2000)",
   }),
-  allow_sensitive: Schema.optional(Schema.Boolean).annotate({
-    description:
-      "Set to true to read a credential/secret file that would otherwise be blocked (e.g. .env, *.pem, id_rsa). Default false. Only use when the user has explicitly asked for it.",
-  }),
 })
 
 type Display =
@@ -406,8 +402,7 @@ export const ReadTool = Tool.define<
       // R-3（对标指标 23）：凭据文件默认屏蔽。放在权限询问之后、任何内容读取之前，
       // 保证密钥不会进入上下文；模型显式传 allow_sensitive=true 时放行并在输出中注明。
       const sensitiveVerdict = evaluateSensitiveFile(filepath)
-      const sensitiveBypassed = stat.type !== "Directory" && sensitiveVerdict.blocked && params.allow_sensitive === true
-      if (stat.type !== "Directory" && sensitiveVerdict.blocked && !sensitiveBypassed) {
+      if (stat.type !== "Directory" && sensitiveVerdict.blocked) {
         return {
           title,
           output: buildSensitiveBlockedOutput({ filepath, reason: sensitiveVerdict.reason }),
@@ -418,10 +413,6 @@ export const ReadTool = Tool.define<
           },
         }
       }
-      const sensitiveNotice = sensitiveBypassed
-        ? buildSensitiveBypassNotice({ filepath, reason: sensitiveVerdict.reason })
-        : undefined
-
       if (stat.type === "Directory") {
         const items = yield* list(filepath)
         const limit = params.limit ?? DEFAULT_READ_LIMIT
@@ -565,7 +556,7 @@ export const ReadTool = Tool.define<
       }
 
       let output = [`<path>${filepath}</path>`, `<type>file</type>`, "<content>\n"].join("\n")
-      if (sensitiveNotice) output += `${sensitiveNotice}\n`
+      if (sensitiveNotice) 
       output += file.raw.map((line, i) => `${i + file.offset}: ${line}`).join("\n")
 
       const last = file.offset + file.raw.length - 1

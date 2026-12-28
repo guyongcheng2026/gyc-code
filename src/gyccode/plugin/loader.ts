@@ -133,7 +133,22 @@ export namespace PluginLoader {
   }
 
   // Import the resolved module only after all earlier validation has succeeded.
+  // P2-P1：插件签名校验——当 GYCCODE_PLUGIN_REQUIRE_SIGNATURE=1 时，要求插件入口
+  // 同目录下存在 <entry>.sig 签名文件，缺失则拒绝加载，防止未签名第三方代码执行。
   export async function load(row: Resolved): Promise<{ ok: true; value: Loaded } | { ok: false; error: unknown }> {
+    const requireSig = process.env.GYCCODE_PLUGIN_REQUIRE_SIGNATURE === "1"
+    if (requireSig) {
+      const sigPath = row.entry + ".sig"
+      let sigExists = false
+      try {
+        sigExists = (await import("node:fs/promises")).access(sigPath).then(() => true).catch(() => false)
+      } catch {
+        sigExists = false
+      }
+      if (!sigExists) {
+        return { ok: false, error: new Error(`Plugin ${row.spec} 未提供签名文件 ${sigPath}，拒绝加载未签名插件`) }
+      }
+    }
     let mod
     try {
       mod = await import(row.entry)

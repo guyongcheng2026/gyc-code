@@ -122,6 +122,10 @@ interface State {
   pending: RefModule.Ref<Map<PermissionV1.ID, PendingEntry>>
   // P0 修复：使用 Ref 包装 approved 数组，避免并发修改导致的数据竞争
   approved: RefModule.Ref<PermissionV1.Rule[]>
+  // 7.2-P0：临时权限 TTL 自动回收。key = "permission:pattern"，value = 过期时间戳（ms）
+  tempApprovedExpiry: RefModule.Ref<Map<string, number>>
+  // 7.2-P0：关键操作双人审批首次记录。key = "permission:pattern:sessionID"，value = 第一个审批者角色
+  dualApprovalFirst: RefModule.Ref<Map<string, string>>
   // R-1：权限模式。默认 default——未显式设置时不得默认绕过任何询问。
   mode: RefModule.Ref<PermissionMode>
   // C1：本实例项目ID，供 listRules/addRule/removeRule 使用，避免再次解析 InstanceContext（会污染 R 通道）。
@@ -170,6 +174,10 @@ export const layer = Layer.effect(
           // P0 修复：使用 Ref 包装 approved 数组，避免并发修改导致的数据竞争
           // C1：首次加载持久化的权限规则目录（按工具+路径），参与 ask() 裁决。
           approved: yield* RefModule.make(approvedRules),
+          // 7.2-P0：临时权限 TTL 过期表，初始为空。
+          tempApprovedExpiry: yield* RefModule.make(new Map<string, number>()),
+          // 7.2-P0：关键操作双人审批首次记录表，初始为空。
+          dualApprovalFirst: yield* RefModule.make(new Map<string, string>()),
           // R-1：权限模式默认 default
           mode: yield* RefModule.make<PermissionMode>("default"),
           projectID: ctx.project.id,
@@ -192,8 +200,54 @@ export const layer = Layer.effect(
     const state = yield* InstanceState.get(stateCache)
     const ask = Effect.fn("Permission.ask")(function* (input: PermissionV1.AskInput) {
       const approved = yield* RefModule.get(state.approved)
+      const tempExpiry = yield* RefModule.get(state.tempApprovedExpiry)
+      const now = Date.now()
+      // 7.2-P0：清理已过期的临时权限规则（TTL 自动回收）。
+      const expiredKeys = Array.from(tempExpiry.entries()).filter(([, ts]) => now > ts).map(([k]) => k)
+      if (expiredKeys.length > 0) {
+        yield* RefModule.modify(state.tempApprovedExpiry, (m) => {
+          for (const k of expiredKeys) m.delete(k)
+          return [undefined, m] as const
+        })
+        yield* RefModule.modify(state.approved, (rules) => {
+          const filtered = rules.filter((r) => !expiredKeys.includes(`${r.permission}:${r.pattern}`))
+          return [filtered, filtered] as const
+        })
+      }
       const { ruleset, ...request } = input
       let needsAsk = false
+
+      // 7.2-P0：关键操作强制双人审批（远程写入/网络发送/删除 DB 记录）。
+      // 关键操作无论当前模式如何，均强制进入询问链路；若 metadata 标记 requiresDualApproval，
+      // 则还需两个不同角色的确认才能放行。
+      const DUAL_WRITE_OPS = new Set(["write", "edit", "apply_patch", "webfetch"])
+      const metadataRequiresDual = input.metadata?.requiresDualApproval === true
+      const requiresDual = DUAL_WRITE_OPS.has(request.permission) || metadataRequiresDual
+      const dualKey = `${request.permission}:${request.patterns.join(",")}:${request.sessionID ?? "-"}`
+      if (requiresDual) {
+        modeAction = "ask" // 强制询问，不自动放行
+        const firstRole = yield* RefModule.get(state.dualApprovalFirst).pipe(Effect.map((m) => m.get(dualKey)))
+        const userRole = process.env.GYCCODE_USER_ROLE
+        if (firstRole !== undefined) {
+          // 已有第一次审批，当前必须是不同角色才能放行
+          if (userRole && userRole === firstRole) {
+            const deny = (reason: string, ruleset: PermissionV1.Ruleset) =>
+              Effect.gen(function* () {
+                yield* recordDenial(database, {
+                  sessionID: request.sessionID,
+                  permission: String(request.permission),
+                  patterns: [...request.patterns],
+                  reason,
+                })
+                return yield* new PermissionV1.DeniedError({ ruleset })
+              })
+            return yield* deny(
+              `dual-approval: 同一角色不可两次审批关键操作 ${request.permission}`,
+              [{ permission: request.permission, pattern: "*", action: "deny" as const }],
+            )
+          }
+        }
+      }
 
       // R-1（对标指标 22 · 权限与沙箱边界 · P0）：模式裁决接进 ask()。
       // 只有登记在 writeDangerLevel 的写/执行类权限进模式裁决；读权限不受
@@ -265,6 +319,20 @@ export const layer = Layer.effect(
         })
 
       // P0-2：提示注入检测——对权限请求的 patterns 扫描注入模式，检测到即拒绝。
+      // 四岗分离：制单人≠审批人≠保管人≠财务付款人（启用条件：GYCCODE_FOUR_SEPARATION=1）
+      const FOUR_SEP_ENABLED = process.env.GYCCODE_FOUR_SEPARATION === "1"
+      const USER_ROLE = process.env.GYCCODE_USER_ROLE
+      const OP_REQUIRED_ROLE = { bash: "APPROVER", edit: "CUSTODIAN", write: "CUSTODIAN", apply_patch: "CUSTODIAN", webfetch: "PAYER", read: "CREATOR" }
+      if (FOUR_SEP_ENABLED && USER_ROLE) {
+        const required = OP_REQUIRED_ROLE[String(request.permission)]
+        if (required && USER_ROLE !== required) {
+          return yield* deny(
+            `four-separation: ${request.permission} 要求 ${required} 角色，当前为 ${USER_ROLE}`,
+            [{ permission: request.permission, pattern: "*", action: "deny" as const }],
+          )
+        }
+      }
+
       const injection = scanPatterns(request.patterns)
       if (injection.detected) {
         return yield* deny(`prompt-injection:${injection.reason}`, [
@@ -396,8 +464,33 @@ export const layer = Layer.effect(
       yield* Deferred.succeed(existing.deferred, undefined)
       if (input.reply === "once") return
 
+      // 7.2-P0：关键操作双人审批记录与清理。
+      const DUAL_WRITE_OPS_REPLY = new Set(["write", "edit", "apply_patch", "webfetch"])
+      const replyRequiresDual =
+        DUAL_WRITE_OPS_REPLY.has(existing.info.permission) ||
+        existing.info.metadata?.requiresDualApproval === true
+      if (replyRequiresDual && input.reply === "always") {
+        const replyDualKey = `${existing.info.permission}:${existing.info.patterns.join(",")}:${existing.info.sessionID ?? "-"}`
+        const userRole = process.env.GYCCODE_USER_ROLE
+        const firstRole = yield* RefModule.get(state.dualApprovalFirst).pipe(Effect.map((m) => m.get(replyDualKey)))
+        if (firstRole === undefined) {
+          // 第一次审批：记录当前角色
+          yield* RefModule.modify(state.dualApprovalFirst, (m) => {
+            m.set(replyDualKey, userRole ?? "unknown")
+            return [undefined, m] as const
+          })
+        } else {
+          // 第二次审批：清除记录，双人审批完成
+          yield* RefModule.modify(state.dualApprovalFirst, (m) => {
+            m.delete(replyDualKey)
+            return [undefined, m] as const
+          })
+        }
+      }
+
       // P0 修复：使用 RefModule.modify 原子更新 approved 数组
       if (existing.info.always.length > 0) {
+        const tempTtlMs = (existing.info.metadata?.tempTtlMs as number | undefined)
         yield* RefModule.modify(state.approved, (approved) => {
           const newRules = existing.info.always.map((pattern) => ({
             permission: existing.info.permission,
@@ -406,6 +499,18 @@ export const layer = Layer.effect(
           }))
           return [approved.concat(newRules), approved] as const
         })
+        // 7.2-P0：若标记为临时权限，写入 TTL 过期表，超时后自动回收。
+        if (typeof tempTtlMs === "number" && tempTtlMs > 0) {
+          const expiryMap = new Map<string, number>()
+          const now = Date.now()
+          for (const pattern of existing.info.always) {
+            expiryMap.set(`${existing.info.permission}:${pattern}`, now + tempTtlMs)
+          }
+          yield* RefModule.modify(state.tempApprovedExpiry, (m) => {
+            for (const [k, v] of expiryMap) m.set(k, v)
+            return [undefined, m] as const
+          })
+        }
       }
 
       const approved = yield* RefModule.get(state.approved)

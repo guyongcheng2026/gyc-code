@@ -479,8 +479,12 @@ const layer = Layer.effect(
             yield* merge(file, yield* loadFile(file, authEnv), "local")
           }
           // 项目级 .mcp.json（与 Claude Code 兼容的项目级 MCP 配置）。
-          const mcpJsonPath = path.join(ctx.directory, ".mcp.json")
-          if (existsSync(mcpJsonPath)) {
+          // 默认不自动加载，需显式设置 GYCCODE_ENABLE_PROJECT_MCP=true 并信任该仓库。
+          if (!Flag.GYCCODE_ENABLE_PROJECT_MCP) {
+            yield* Effect.logDebug("skipped project .mcp.json (auto-load disabled)", { path: ctx.directory })
+          } else {
+            const mcpJsonPath = path.join(ctx.directory, ".mcp.json")
+            if (existsSync(mcpJsonPath)) {
             const converted = yield* Effect.tryPromise({
               try: () =>
                 fsNode.readFile(mcpJsonPath, "utf8").then((text) => {
@@ -499,6 +503,7 @@ const layer = Layer.effect(
             // 项目级覆盖全局：合并到 result.mcp，不覆盖用户已显式配置的同名服务器之外的内容。
             result.mcp = mergeDeep(result.mcp ?? {}, converted)
           }
+        }
 
           // 声明式插件 MCP servers：.gyccode/{plugin,plugins}/*/mcp.json。
           // 文件形如 { "mcpServers": { ... } } 或直接 { "server-name": { ... } }。
@@ -534,7 +539,11 @@ const layer = Layer.effect(
 
           // 声明式插件 hooks：.gyccode/{plugin,plugins}/*/hooks.json。
           // 文件形如 { "hooks": [{ "event": "PreToolUse", "command": "..." }] }。
-          for (const sub of ["plugin", "plugins"]) {
+          // 默认不自动加载 hooks，需显式设置 GYCCODE_ENABLE_PROJECT_HOOKS=true。
+          if (!Flag.GYCCODE_ENABLE_PROJECT_HOOKS) {
+            yield* Effect.logDebug("skipped project hooks.json (auto-load disabled)", { path: ctx.directory })
+          } else {
+            for (const sub of ["plugin", "plugins"]) {
             const pluginRoot = path.join(ctx.directory, sub)
             const hookFiles = yield* Effect.tryPromise({
               try: () => Glob.scan("*/hooks.json", { cwd: pluginRoot, absolute: true, dot: true, symlink: true }),
@@ -568,6 +577,7 @@ const layer = Layer.effect(
             }
           }
         }
+      }
 
         result.agent = result.agent || {}
         result.mode = result.mode || {}

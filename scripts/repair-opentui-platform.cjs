@@ -51,12 +51,24 @@ async function main() {
   const entry = readLockEntry();
   if (!entry) throw new Error("bun.lock 中未找到 @opentui/core-win32-x64 的解析条目（锁文件结构已变？）");
 
+  const tarballUrl = new URL(entry.tarball);
+  const allowedHosts = new Set(["registry.npmjs.org", "registry.yarnpkg.com", "npmmirror.com"]);
+  if (!allowedHosts.has(tarballUrl.hostname)) throw new Error("tarball 主机不在白名单内：" + tarballUrl.hostname);
+  if (tarballUrl.protocol !== "https:") throw new Error("tarball 必须使用 https 协议：" + tarballUrl.protocol);
+
   const res = await fetch(entry.tarball);
   if (!res.ok) throw new Error(`下载失败 HTTP ${res.status}：${entry.tarball}`);
   const buf = Buffer.from(await res.arrayBuffer());
   const actual = crypto.createHash("sha512").update(buf).digest("base64");
   if (actual !== entry.integrity.replace(/^sha512-/, "")) {
     throw new Error("tarball sha512 与 bun.lock 记录不一致，拒绝落盘（registry 副本被篡改或损坏）");
+  }
+
+  // 独立于 bun.lock 的已知良好值对比：防止 lockfile 本身被篡改
+  const baseline = readFileSync(path.join(__dirname, ".opentui-tarball-baseline.sha512"), "utf8");
+  const baselineMatch = baseline.match(/^@opentui\/core-win32-x64\s+([A-Za-z0-9+/=]+)$/m);
+  if (baselineMatch && actual !== baselineMatch[1]) {
+    throw new Error("tarball sha512 与独立基准不一致，拒绝落盘（bun.lock 或 registry 副本可能被篡改）");
   }
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gyc-opentui-"));

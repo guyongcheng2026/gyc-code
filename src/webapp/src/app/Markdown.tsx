@@ -3,7 +3,7 @@ import { memo, useEffect, useState, type ReactNode } from "react"
 import DOMPurify from "dompurify"
 const sanitizeHtml = (dirty: string) =>
   DOMPurify.sanitize(dirty, {
-    USE_PROFILES: { html: true, svg: true, mathMl: true },
+    USE_PROFILES: { html: true, svg: false, mathMl: false },
     FORBID_ATTR: ['style', 'onerror', 'onload', 'onclick', 'onmouseover', 'onmouseout'],
   })
 import { highlightCode, supportedLang } from "./highlight"

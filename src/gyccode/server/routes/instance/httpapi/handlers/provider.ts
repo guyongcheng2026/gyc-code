@@ -64,7 +64,7 @@ export const providerHandlers = HttpApiBuilder.group(InstanceHttpApi, "provider"
         default: Provider.defaultModelIDs(providers),
         connected: Object.keys(connected),
       }
-      const etag = `"p-${createHash("sha1").update(JSON.stringify(result)).digest("base64url").slice(0, 24)}"`
+      const etag = `"p-${createHash("sha256").update(JSON.stringify(result)).digest("base64url").slice(0, 24)}"`
       if ((ctx.request.headers["if-none-match"] ?? "").trim() === etag) {
         let notModified = HttpServerResponse.empty({ status: 304 })
         notModified = HttpServerResponse.setHeader(notModified, "etag", etag)

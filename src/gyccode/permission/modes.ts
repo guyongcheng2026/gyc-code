@@ -86,5 +86,5 @@ export function writeDangerLevel(permission: string): DangerLevel | undefined {
  * 自成平行类型。
  */
 export function fromTuiAutoFlag(auto: boolean | undefined): PermissionMode {
-  return auto ? "bypassPermissions" : "default"
+  return auto ? "auto" : "default"
 }

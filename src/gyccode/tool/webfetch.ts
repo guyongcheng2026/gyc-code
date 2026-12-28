@@ -148,6 +148,20 @@ export const WebFetchTool = Tool.define(
             throw new Error("URL resolves to a private/loopback address: " + parsedUrl.hostname)
           }
 
+          // 7.3-P0：出口地址白名单。配置 GYCCODE_WEBFETCH_ALLOW_HOSTS 后，仅允许访问白名单内主机，
+          // 未知外联地址默认拒绝，防止模型被诱导将数据外传至未知域名。
+          const allowHostsEnv = process.env.GYCCODE_WEBFETCH_ALLOW_HOSTS
+          if (allowHostsEnv && allowHostsEnv.trim().length > 0) {
+            const allowHosts = new Set(
+              allowHostsEnv.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
+            )
+            if (!allowHosts.has(parsedUrl.hostname.toLowerCase())) {
+              throw new Error(
+                `URL host not in allowlist: ${parsedUrl.hostname}. Set GYCCODE_WEBFETCH_ALLOW_HOSTS to permit.`,
+              )
+            }
+          }
+
           yield* ctx.ask({
             permission: "webfetch",
             patterns: [params.url],

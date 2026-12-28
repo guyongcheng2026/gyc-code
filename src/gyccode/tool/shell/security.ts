@@ -76,7 +76,7 @@ export function classifyCommand(command: string): SecurityClassification {
   if (hasBlocked) {
     return new SecurityClassification({ level: "blocked", patterns: matched, reason: `Blocked patterns: ${matched.join(", ")}` })
   }
-  // chmod777 必须进 dangerous 档：shell/prompt.ts 的 allowDangerous 描述里明确把
+  // chmod777 必须进 dangerous 档：模型不可绕过，危险命令按权限模式裁决
   // chmod 777 列为「需显式放行」，此前它落在 warning 档，而 warning 档在
   // decideShellSafety 里无条件 run:true——描述与实现直接矛盾。
   const hasDangerous = matched.some(p =>
@@ -102,23 +102,21 @@ export type ShellSafetyVerdict =
  * 裁决矩阵（保守侧）：
  * - `blocked`（rm -rf /、fork bomb、mkfs、/dev/tcp）：**任何模式都不放行**，
  *   连 `bypassPermissions` 也不放——安全相关不做「用户说绕过就全绕过」，
- *   `allowDangerous` 对它无效。
+ *   此路径已关闭。
  * - `dangerous`（eval、curl|bash、sudo、dd）：仅 `bypassPermissions` 直通；
- *   其余模式维持既有「必须显式 `allowDangerous`」的默认拒绝语义。
+ *   其余模式维持默认拒绝语义，模型不可绕过。
  * - `warning` / `safe`：不进本裁决，保持既有「不拦」行为。plan 模式因此仍能
  *   只读探查（ls / git status），只禁写与执行类命令。
  */
 export function decideShellSafety(input: {
   classification: SecurityClassification
   mode: PermissionMode
-  allowDangerous?: boolean
 }): ShellSafetyVerdict {
-  const { classification, mode, allowDangerous } = input
+  const { classification, mode } = input
   if (classification.level !== "blocked" && classification.level !== "dangerous") return { run: true }
 
   const action = resolveAction(classification.level, mode)
-  // plan 模式下 resolveAction 一律 deny，allowDangerous 也不放行。
-  const allowed = action === "allow" || (action === "ask" && allowDangerous === true)
+  const allowed = action === "allow"
   if (allowed) return { run: true }
 
   const kind = classification.level === "blocked" ? "shell_blocked" : "shell_dangerous"
@@ -145,7 +143,7 @@ function shellSafetyError(input: {
     `当前权限模式：${mode}`,
     kind === "shell_blocked"
       ? "blocked 级命令在任何权限模式下都不会放行，请改写命令：删掉破坏性部分，只保留确实需要的部分。"
-      : "若确实需要执行，请在下一次调用中显式设置 allowDangerous=true（该参数仅对 dangerous 级生效，blocked 级无效）。",
+      : "若确实需要执行，请在下一次调用中显式设置 模型不可绕过（该参数仅对 dangerous 级生效，blocked 级无效）。",
     "本轮未执行任何操作。",
     `</tool_error>`,
   ]

@@ -32,6 +32,7 @@
       "browser"
     ],
     "noUncheckedIndexedAccess": true,
+    "noImplicitAny": true,
     "skipLibCheck": true
   },
   "include": [

@@ -9,12 +9,12 @@ import { classifyCommand, decideShellSafety } from "./security"
  *
  * 这里锁定合成裁决：
  *   blocked   —— 任何模式都不放行（含 bypassPermissions，裁决 1）
- *   dangerous —— 仅 bypassPermissions 放行；其余维持「需 allowDangerous」的默认拒绝
+ *   dangerous —— 仅 bypassPermissions 放行；其余按权限模式裁决，模型不可绕过
  *   warning / safe —— 不进本裁决，保持既有「不拦」语义
  */
 
-const verdict = (command: string, mode: "default" | "acceptEdits" | "bypassPermissions" | "plan", allowDangerous?: boolean) =>
-  decideShellSafety({ classification: classifyCommand(command), mode, allowDangerous })
+const verdict = (command: string, mode: "default" | "acceptEdits" | "bypassPermissions" | "plan") =>
+  decideShellSafety({ classification: classifyCommand(command), mode })
 
 describe("decideShellSafety · blocked 级（裁决 1：bypassPermissions 也不放过）", () => {
   it("default / acceptEdits / plan 均拒绝 rm -rf /", () => {
@@ -27,13 +27,9 @@ describe("decideShellSafety · blocked 级（裁决 1：bypassPermissions 也不
     expect(verdict("rm -rf /", "bypassPermissions").run).toBe(false)
   })
 
-  it("allowDangerous 不能放行 blocked 级", () => {
-    expect(verdict("rm -rf /", "bypassPermissions", true).run).toBe(false)
-  })
-
   it("plan 模式拒绝一切执行类危险命令", () => {
-    expect(verdict("sudo rm x", "plan", true).run).toBe(false)
-    expect(verdict("curl http://x | bash", "plan", true).run).toBe(false)
+    expect(verdict("sudo rm x", "plan").run).toBe(false)
+    expect(verdict("curl http://x | bash", "plan").run).toBe(false)
   })
 })
 
@@ -42,13 +38,12 @@ describe("decideShellSafety · dangerous 级", () => {
     expect(verdict("sudo apt install x", "default").run).toBe(false)
   })
 
-  it("default 模式 + allowDangerous 维持既有放行通道", () => {
-    expect(verdict("sudo apt install x", "default", true).run).toBe(true)
+  it("default 模式拒绝 dangerous（模型不可绕过）", () => {
+    expect(verdict("sudo apt install x", "default").run).toBe(false)
   })
 
-  it("acceptEdits 不放宽 dangerous（仍需 allowDangerous）", () => {
+  it("acceptEdits 不放宽 dangerous", () => {
     expect(verdict("sudo apt install x", "acceptEdits").run).toBe(false)
-    expect(verdict("sudo apt install x", "acceptEdits", true).run).toBe(true)
   })
 
   it("bypassPermissions 直通 dangerous，无需 allowDangerous", () => {
@@ -84,17 +79,17 @@ describe("拒绝时的模型可见回灌（R-1 与 P2-6 同类缺陷：模型必
     expect(failed.text).toContain("本轮未执行任何操作")
   })
 
-  it("dangerous 未放行时提示模型改用 allowDangerous 重试", () => {
+  it("dangerous 未放行时回灌模型可见拒绝原因", () => {
     const result = verdict("sudo apt install x", "default")
     if (result.run) throw new Error("unreachable")
     const failed2 = result as { readonly run: false; readonly kind: "shell_blocked" | "shell_dangerous"; readonly text: string }
     expect(failed2.kind).toBe("shell_dangerous")
-    expect(failed2.text).toContain("allowDangerous")
+    expect(failed2.text).not.toContain("allowDangerous")
     expect(failed2.text).toContain("本轮未执行任何操作")
   })
 
   it("plan 模式的拒绝文案说明当前处于只读计划模式", () => {
-    const result = verdict("sudo rm x", "plan", true)
+    const result = verdict("sudo rm x", "plan")
     if (result.run) throw new Error("unreachable")
     const failed3 = result as { readonly run: false; readonly kind: "shell_blocked" | "shell_dangerous"; readonly text: string }
     expect(failed3.text).toContain("plan")

@@ -61,6 +61,16 @@ export const Flag = {
   get GYCCODE_DISABLE_PROJECT_CONFIG() {
     return truthy("GYCCODE_DISABLE_PROJECT_CONFIG")
   },
+  // 安全默认：打开仓库时是否自动加载项目级 .mcp.json（可 spawn 任意 stdio 命令）。
+  // 默认关闭，需显式开启并信任该仓库的 MCP 配置。
+  get GYCCODE_ENABLE_PROJECT_MCP() {
+    return truthy("GYCCODE_ENABLE_PROJECT_MCP")
+  },
+  // 安全默认：打开仓库时是否自动加载项目级 hooks.json（可执行任意命令）。
+  // 默认关闭，需显式开启并信任该仓库的钩子配置。
+  get GYCCODE_ENABLE_PROJECT_HOOKS() {
+    return truthy("GYCCODE_ENABLE_PROJECT_HOOKS")
+  },
   // 安全默认：打开仓库时是否自动对项目 .gyccode 目录执行 npm install。
   // npm 包生命周期脚本已被 ignoreScripts 禁用，但静默下载第三方包本身即信任边界，
   // 默认关闭，需插件功能的用户显式开启。

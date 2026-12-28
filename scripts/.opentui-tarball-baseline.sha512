@@ -1,0 +1,4 @@
+# @opentui/core-win32-x64 tarball 已知良好 sha512 基准（独立于 bun.lock，防止 lockfile 被篡改）
+# 来源：bun.lock 中记录的 integrity（2026-12-28 记录）
+# 格式：<包名>  <sha512基准值>
+@opentui/core-win32-x64  r9CluV+Z3zBMhHAtd3brR/pvzwU+aF7GoXlQMcklmFYDs3hukcTRe3sbThYtXfeI99yv2EzzihkH3IX2ZjFdjQ==

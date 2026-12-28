@@ -8,7 +8,6 @@ describe("shellFailureNotice", () => {
     expect(text).toContain(`tool="bash"`)
     expect(text).toContain("git status")
     expect(text).toContain("spawn ENOENT")
-    expect(text).toContain("allowDangerous")
     expect(text.trimEnd().endsWith("</tool_error>")).toBe(true)
   })
 
