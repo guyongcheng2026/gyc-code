@@ -11,23 +11,23 @@
 <!-- AUTO:STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 源码文件（.ts + .tsx，排除 node_modules/dist/gen） | 1837 |
-| 源码总行数 | 261,094 |
+| 源码文件（.ts + .tsx，排除 node_modules/dist/gen） | 1840 |
+| 源码总行数 | 261,942 |
 
 | 模块 | 文件数 | 行数 |
 |---|---|---|
-| `src/gyccode/` | 616 | 101,145 |
-| `src/tui/` | 335 | 51,168 |
-| `src/core/` | 428 | 47,316 |
-| `src/cli/` | 110 | 20,581 |
+| `src/gyccode/` | 617 | 101,529 |
+| `src/tui/` | 335 | 51,209 |
+| `src/core/` | 431 | 47,626 |
+| `src/cli/` | 110 | 20,666 |
 | `src/llm/` | 64 | 10,826 |
-| `src/protocol/` | 99 | 9,070 |
+| `src/protocol/` | 98 | 9,066 |
 | `src/codemode/` | 25 | 6,972 |
-| `src/webapp/` | 76 | 6,874 |
+| `src/webapp/` | 76 | 6,878 |
 | `src/schema/` | 66 | 3,825 |
-| `src/effect-drizzle-sqlite/` | 18 | 3,317 |
+| `src/effect-drizzle-sqlite/` | 18 | 3,345 |
 
-> 采集时间：2026-12-14 · 口径见「七、数据口径」。
+> 采集时间：2026-12-28 · 口径见「七、数据口径」。
 <!-- AUTO:STATS:END -->
 
 ## 二、命令全景（自动）

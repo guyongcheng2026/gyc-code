@@ -11,12 +11,12 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 10 |
+| 总提交数 | 35 |
 | 首个提交日期 | 2026-12-13 |
-| 最近提交日期 | 2026-12-14 |
-| 当前 HEAD | `63ff74a030` |
+| 最近提交日期 | 2026-12-28 |
+| 当前 HEAD | `c3a9edc948` |
 
-> 采集时间：2026-12-14。
+> 采集时间：2026-12-28。
 <!-- AUTO:HISTORY_STATS:END -->
 
 ## 二、近期里程碑（自动）
@@ -26,22 +26,27 @@
 
 | 月份 | 提交 | 说明 |
 |---|---|---|
-| 2026-12 | `eb1866ccaa` | feat(models): 刷新提供商与 LLM 目录到最新，DeepSeek 对齐 V4.1 Flash |
+| 2026-12 | `84b61e2072` | feat: LLM 列表全部展示，移除 deprecated 过滤，免费可用项已在 sortModelOptions 中排前 |
 
 ### 2.2 最近 15 条提交
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
-| 2026-12-14 | `63ff74a030` | fix(tui): worker/主进程彻底封堵裸 console 与 stdout 直写污染界面，models.dev 降级失败降为 WARN |
-| 2026-12-14 | `27a3128895` | docs(atlas): 刷新 ATLAS/HISTORY 自动数据区（新增 7 个回归用例后的规模与测试数） |
-| 2026-12-14 | `545f731e60` | ﻿fix(session): 修复附件本地路径透传致会话中断，并消除提示注入误报噪音 |
-| 2026-12-14 | `6388d469df` | docs(ppt): 按 2026-12-14 实测数据刷新产品介绍 PPT/PDF |
-| 2026-12-14 | `4252c93ddd` | docs(atlas): 刷新 ATLAS/HISTORY 自动数据区（代码规模、命令、工具、测试、里程碑） |
-| 2026-12-14 | `eb1866ccaa` | feat(models): 刷新提供商与 LLM 目录到最新，DeepSeek 对齐 V4.1 Flash |
-| 2026-12-14 | `b9a1cfce12` | fix(session): 彻底收敛「发送提示词失败」——压缩/子任务/命令路径的模型下线兜底 |
-| 2026-12-14 | `cebbb4776b` | docs(manual,atlas): 回写 plugin/debug 命令现状并刷新 ATLAS/HISTORY 数据区 |
-| 2026-12-14 | `1b0776c883` | fix(session,security,cli): 修复模型兜底与记忆抽取链路、提示注入误报、两处命令分发缺陷 |
-| 2026-12-13 | `e0a95ee053` | fix(provider): 归一化自带 provider 前缀的模型键，修复发送提示词必失败 |
+| 2026-12-28 | `c3a9edc948` | fix(tool): 修复 read 与 bash 工具被安全加固提交改坏的执行路径 |
+| 2026-12-28 | `1799d925b6` | docs: 鍙栧悇鍙戠幇绋嬪簭鍜P0/P1/P2娴嬭瘯鍐欎箨锛屾墍浠ワ╁幓鎵嬫姇灏忎紶 |
+| 2026-12-28 | `70a177a645` | docs: 鍙栧悇灏忎紶鍒╂彃锛屾墍浠ワ╁幓鎵嬫姇灏忎紶锛屽睆寮傚父閮戒細P0/P1/P2 |
+| 2026-12-28 | `6610ef5112` | security: 完成 AI 渗透防线与供应链全面加固（P0-P2） |
+| 2026-12-27 | `65ed66172b` | docs: 同步操作手册与产品介绍 PPT（workflow 端到端打通） |
+| 2026-12-27 | `61a27c2fb3` | fix: 打通 workflow 端到端执行（服务端供值 WorkflowV2、驱动 fiber 挂服务层 scope、stepFailedSince 改有界查询、CLI start 轮询至结束） |
+| 2026-12-16 | `afda00b7d7` | 鸿蒙PC 6.1移植 P0-P2：运行时探测收敛、Bun API清除、TUI平台包降级、mksh支持、OHOS预检与交叉编译脚本 |
+| 2026-12-15 | `8179ff48ba` | fix: SEC3 过滤模型/工具输出中的危险终端控制序列（保留 SGR 颜色） |
+| 2026-12-15 | `af251e09c2` | fix: filetype 未识别扩展名返回 undefined 改为英文 none，与 diff/语法高亮文案统一 |
+| 2026-12-15 | `14521a7cd4` | fix: 发送提示词失败 RPC 超时 600000ms 降为 300000ms，与 LLM 流空闲超时对齐 |
+| 2026-12-15 | `e8cdbe2d97` | fix: PTY ticket 校验顺序调整为先验 session 存在再消费 ticket |
+| 2026-12-15 | `84b61e2072` | feat: LLM 列表全部展示，移除 deprecated 过滤，免费可用项已在 sortModelOptions 中排前 |
+| 2026-12-15 | `6eb5cd13f6` | Bug 猎手修复：P0 子进程僵尸超时缩短+记忆抽取长度上限；P1 compaction structuredClone 兜底+worker 熔断自恢+shell 启动失败兜底；P2 worker-pool spawning 守卫 |
+| 2026-12-15 | `4ded893844` | 安全审查：添加 Microsoft/ 到 gitignore 并移除已跟踪的系统缓存文件 |
+| 2026-12-15 | `5ca4ee2eb5` | 安全审查修复：路径穿越防护（skill-store/patch/variable）、命令注入防护（reply/shell）、SQL 注入防护（drizzle insert）、XSS 消毒加固（Markdown）、权限掩码（filesystem）、进程信号限制（tui app） |
 
 > 完整历史：`git log --oneline`。阶段叙事见「三、阶段叙事」。
 <!-- AUTO:MILESTONES:END -->
