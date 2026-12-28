@@ -11,10 +11,10 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 37 |
+| 总提交数 | 39 |
 | 首个提交日期 | 2026-12-13 |
 | 最近提交日期 | 2026-12-28 |
-| 当前 HEAD | `3724b0cc61` |
+| 当前 HEAD | `eaf014b0ef` |
 
 > 采集时间：2026-12-28。
 <!-- AUTO:HISTORY_STATS:END -->
@@ -32,6 +32,8 @@
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
+| 2026-12-28 | `eaf014b0ef` | review: 安全加固提交（6610ef5112）全量复查后的遗留缺陷修复 |
+| 2026-12-28 | `0ba8dba612` | docs: 刷新 ATLAS/HISTORY 自动统计区 |
 | 2026-12-28 | `3724b0cc61` | fix: 修复发送提示词失败与乱码中断会话问题 |
 | 2026-12-28 | `b999cfaa13` | docs: 刷新 ATLAS/HISTORY 自动统计区 |
 | 2026-12-28 | `c3a9edc948` | fix(tool): 修复 read 与 bash 工具被安全加固提交改坏的执行路径 |
@@ -45,8 +47,6 @@
 | 2026-12-15 | `af251e09c2` | fix: filetype 未识别扩展名返回 undefined 改为英文 none，与 diff/语法高亮文案统一 |
 | 2026-12-15 | `14521a7cd4` | fix: 发送提示词失败 RPC 超时 600000ms 降为 300000ms，与 LLM 流空闲超时对齐 |
 | 2026-12-15 | `e8cdbe2d97` | fix: PTY ticket 校验顺序调整为先验 session 存在再消费 ticket |
-| 2026-12-15 | `84b61e2072` | feat: LLM 列表全部展示，移除 deprecated 过滤，免费可用项已在 sortModelOptions 中排前 |
-| 2026-12-15 | `6eb5cd13f6` | Bug 猎手修复：P0 子进程僵尸超时缩短+记忆抽取长度上限；P1 compaction structuredClone 兜底+worker 熔断自恢+shell 启动失败兜底；P2 worker-pool spawning 守卫 |
 
 > 完整历史：`git log --oneline`。阶段叙事见「三、阶段叙事」。
 <!-- AUTO:MILESTONES:END -->
