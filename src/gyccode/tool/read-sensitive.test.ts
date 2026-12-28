@@ -6,7 +6,6 @@ import {
   SENSITIVE_FILE_ALLOWLIST,
   evaluateSensitiveFile,
   buildSensitiveBlockedOutput,
-  buildSensitiveBypassNotice,
 } from "./read"
 
 /**
@@ -76,30 +75,21 @@ describe("buildSensitiveBlockedOutput", () => {
     expect(output).toContain("让用户提供")
   })
 
-  it("提示显式放行参数存在，但不得伪装成已读内容", () => {
-    expect(output).toContain("allow_sensitive")
+  it("提示中不得出现模型可控的显式放行参数，且不得伪装成已读内容", () => {
+    expect(output).not.toContain("allow_sensitive")
     expect(output).not.toContain("<content>")
-  })
-})
-
-describe("buildSensitiveBypassNotice", () => {
-  it("显式放行时同样在输出里注明本次是显式放行", () => {
-    const notice = buildSensitiveBypassNotice({ filepath: "D:/repo/.env", reason: "环境变量凭据文件" })
-    expect(notice).toContain("D:/repo/.env")
-    expect(notice).toContain("显式放行")
   })
 })
 
 describe("read.ts 接线（源码文本断言，非行为断言）", () => {
   const source = readFileSync(join(import.meta.dir, "read.ts"), "utf-8")
 
-  it("Parameters 暴露 allow_sensitive 开关", () => {
-    expect(source).toContain("allow_sensitive")
+  it("Parameters 不再暴露 allow_sensitive 绕过开关", () => {
+    expect(source).not.toContain("allow_sensitive")
   })
 
   it("执行路径调用了纯函数判定与屏蔽文案", () => {
     expect(source).toContain("evaluateSensitiveFile(")
     expect(source).toContain("buildSensitiveBlockedOutput(")
-    expect(source).toContain("buildSensitiveBypassNotice(")
   })
 })

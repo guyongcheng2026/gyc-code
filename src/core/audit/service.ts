@@ -7,7 +7,7 @@
 //   - 记录操作类型、目标、结果、会话、角色、时间戳、地点、前后值，便于事后溯源
 //
 // 日志路径：<stateDir>/audit/audit.log  （stateDir = %LOCALAPPDATA%\gyccode 等）
-import { appendFileSync, mkdirSync, existsSync, readFileSync } from "fs"
+import { appendFileSync, mkdirSync, existsSync, readFileSync, writeFileSync } from "fs"
 import { join } from "path"
 import { createHash } from "crypto"
 import { Path } from "../global"
@@ -21,8 +21,8 @@ if (!existsSync(AUDIT_DIR)) {
 }
 
 export interface AuditRecord {
-  /** ISO 8601 时间戳 */
-  readonly ts: string
+  /** ISO 8601 时间戳（省略时由 recordAudit 自动填充） */
+  readonly ts?: string
   /** 会话 ID（可选） */
   readonly sessionID?: string
   /** 操作类型：shell/write/read/edit/webfetch/apply_patch/... */

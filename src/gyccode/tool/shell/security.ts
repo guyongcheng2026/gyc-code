@@ -143,7 +143,7 @@ function shellSafetyError(input: {
     `当前权限模式：${mode}`,
     kind === "shell_blocked"
       ? "blocked 级命令在任何权限模式下都不会放行，请改写命令：删掉破坏性部分，只保留确实需要的部分。"
-      : "若确实需要执行，请在下一次调用中显式设置 模型不可绕过（该参数仅对 dangerous 级生效，blocked 级无效）。",
+      : "若确实需要执行，请切换到允许危险命令的权限模式（如 bypassPermissions）；blocked 级命令在任何模式下都不放行。",
     "本轮未执行任何操作。",
     `</tool_error>`,
   ]

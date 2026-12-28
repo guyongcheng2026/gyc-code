@@ -110,17 +110,8 @@ export const buildSensitiveBlockedOutput = (input: { filepath: string; reason: s
     "",
     "请不要尝试绕过此限制（例如改用 grep/shell/base64/改名读取等方式）。",
     "如果任务确实需要其中的凭据，请让用户提供凭据本身或由用户确认后再继续。",
-    "若用户明确知情并坚持读取，可在本工具上显式传入 allow_sensitive=true；否则到此为止。",
+    "敏感文件没有显式放行参数，模型不可绕过；否则到此为止。",
     "</blocked>",
-  ].join("\n")
-
-/** 显式放行时的告知文案：让模型知道本次内容并非默认读取而来 */
-export const buildSensitiveBypassNotice = (input: { filepath: string; reason: string }): string =>
-  [
-    `<sensitive-notice>`,
-    `${input.filepath} 是敏感文件（${input.reason}），本次是显式放行读取（allow_sensitive=true）。`,
-    "请勿把其中的密钥写入日志、提交或后续对话；如无必要应尽快停止引用。",
-    "</sensitive-notice>",
   ].join("\n")
 
 class ReadStop extends Schema.TaggedErrorClass<ReadStop>()("ReadStop", {}) {}
@@ -399,8 +390,8 @@ export const ReadTool = Tool.define<
 
       if (!stat) return yield* miss(filepath)
 
-      // R-3（对标指标 23）：凭据文件默认屏蔽。放在权限询问之后、任何内容读取之前，
-      // 保证密钥不会进入上下文；模型显式传 allow_sensitive=true 时放行并在输出中注明。
+      // R-3（对标指标 23）：凭据文件一律屏蔽。放在权限询问之后、任何内容读取之前，
+      // 保证密钥不会进入上下文；模型不可通过参数绕过。
       const sensitiveVerdict = evaluateSensitiveFile(filepath)
       if (stat.type !== "Directory" && sensitiveVerdict.blocked) {
         return {
@@ -556,7 +547,6 @@ export const ReadTool = Tool.define<
       }
 
       let output = [`<path>${filepath}</path>`, `<type>file</type>`, "<content>\n"].join("\n")
-      if (sensitiveNotice) 
       output += file.raw.map((line, i) => `${i + file.offset}: ${line}`).join("\n")
 
       const last = file.offset + file.raw.length - 1

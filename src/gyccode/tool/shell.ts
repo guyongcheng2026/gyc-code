@@ -41,7 +41,7 @@ export class ShellBlockedError extends Schema.TaggedErrorClass<ShellBlockedError
 /**
  * P0-3：命中 dangerous 但未显式放行。blocked 级（rm -rf /、fork bomb、mkfs）
  * 无论如何都不放行——它们没有合理的「我确实想这么干」场景；而 dangerous 级
- * （eval、curl|bash、sudo、dd）装依赖时确实会用到，所以留 已移除模型可控绕过。
+ * （eval、curl|bash、sudo、dd）装依赖时确实会用到，所以按权限模式裁决放行。
  *
  * R-1：这两个类已不再由 shell 工具抛出（拒绝改为结构化 output 回灌），保留定义
  * 仅为兼容外部引用。
@@ -1024,6 +1024,12 @@ export const ShellTool = Tool.define(
       if (meta.length > 0) {
         output += "\n\n<shell_metadata>\n" + meta.join("\n") + "\n</shell_metadata>"
       }
+      // P1-2：对 shell 输出做凭据脱敏，避免 cat .env / printenv 等将密钥外传
+      const secretValues = Object.entries(input.env ?? {})
+        .filter(([key]) => /(API[_]?KEY|SECRET|TOKEN|PASSWORD|CREDENTIAL)/i.test(key))
+        .map(([, value]) => value)
+        .filter((v): v is string => typeof v === "string" && v.length >= 4)
+      const maskedOutput = maskSecrets(output, secretValues)
       // 验证证据账本：被动记录 typecheck/test/build/lint 类命令的结果，
       // 供收尾守卫判断「改完代码后是否真的验证过」。非验证命令在 recordVerification
       // 内部直接忽略；任何失败都被吞掉，绝不影响 shell 主流程。
@@ -1033,15 +1039,9 @@ export const ShellTool = Tool.define(
           cwd: input.cwd,
           command: input.command,
           exit: code,
-        output: maskedOutput,
+          output: maskedOutput,
         }),
       )
-      // P1-2：对 shell 输出做凭据脱敏，避免 cat .env / printenv 等将密钥外传
-      const secretValues = Object.entries(input.env ?? {})
-        .filter(([key]) => /(API[_]?KEY|SECRET|TOKEN|PASSWORD|CREDENTIAL)/i.test(key))
-        .map(([, value]) => value)
-        .filter((v): v is string => typeof v === "string" && v.length >= 4)
-      const maskedOutput = maskSecrets(output, secretValues)
       // 审计留痕：记录 shell 命令执行（等保 3.0 审计要求）
       yield* Effect.sync(() =>
         recordAudit({
@@ -1055,12 +1055,12 @@ export const ShellTool = Tool.define(
       return {
         title: input.command,
         metadata: {
-          output: last || preview(maskedOutput),
+          output: maskSecrets(last, secretValues) || preview(maskedOutput),
           exit: code,
           truncated: cut,
           ...(cut && file ? { outputPath: file } : {}),
         },
-        output,
+        output: maskedOutput,
       }
     })
 
