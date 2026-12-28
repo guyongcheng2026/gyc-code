@@ -8,7 +8,7 @@
 import { readFileSync, existsSync } from "fs"
 import { join } from "path"
 
-// 信任的模型供应商白名单（基于安全评估结果）
+// 信任的模型供应商白名单（基于安全评估结果；含产品模板随附的已评估供应商）
 const TRUSTED_PROVIDERS = new Set([
   "openai",
   "anthropic",
@@ -16,19 +16,59 @@ const TRUSTED_PROVIDERS = new Set([
   "azure",
   "bedrock",
   "vertex",
+  "deepseek",
+  "openrouter",
+  "zhipuai",
+  "siliconflow",
+  "sensenova",
+  "opencode-zen",
 ])
+
+/** 去 JSONC 注释/尾逗号（跳过字符串字面量，避免把 https:// 里的 // 当注释）。 */
+function stripJsonc(text) {
+  let out = ""
+  let inString = false
+  let escaped = false
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    const next = text[i + 1]
+    if (inString) {
+      out += ch
+      if (escaped) escaped = false
+      else if (ch === "\\") escaped = true
+      else if (ch === '"') inString = false
+      continue
+    }
+    if (ch === '"') {
+      inString = true
+      out += ch
+      continue
+    }
+    if (ch === "/" && next === "/") {
+      while (i < text.length && text[i] !== "\n") i++
+      out += "\n"
+      continue
+    }
+    if (ch === "/" && next === "*") {
+      i += 2
+      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i++
+      i++
+      continue
+    }
+    out += ch
+  }
+  return out.replace(/,\s*([}\]])/g, "$1")
+}
 
 function loadProviderConfig() {
   const configPath = join(process.cwd(), "config.template.jsonc")
   if (!existsSync(configPath)) return []
   try {
-    const text = readFileSync(configPath, "utf-8")
-    // 简单提取 provider 名称（去除注释后解析 JSONC）
-    const clean = text.replace(/\/\/.*/g, "")
-    const cfg = JSON.parse(clean)
+    const cfg = JSON.parse(stripJsonc(readFileSync(configPath, "utf-8")))
     return Object.keys(cfg.provider || {})
-  } catch {
-    return []
+  } catch (err) {
+    console.error(`[model-supply-check] 配置解析失败：${err.message}`)
+    process.exit(1)
   }
 }
 
@@ -59,7 +99,9 @@ function main() {
   console.log("[model-supply-check] 所有模型供应商通过安全评估。")
 }
 
-main().catch((err) => {
-  console.error("[model-supply-check] 执行失败：", err.message)
+try {
+  main()
+} catch (err) {
+  console.error("[model-supply-check] 执行失败：", err?.message ?? err)
   process.exit(1)
-})
+}

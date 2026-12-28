@@ -11,7 +11,7 @@ import type { PermissionMode } from "./modes"
  */
 
 const LEVELS = ["safe", "warning", "dangerous", "blocked"] as const
-const MODES: ReadonlyArray<PermissionMode> = ["default", "acceptEdits", "bypassPermissions", "plan"]
+const MODES: ReadonlyArray<PermissionMode> = ["default", "acceptEdits", "bypassPermissions", "plan", "dontAsk", "auto"]
 
 describe("resolveAction（R-1 模式裁决矩阵）", () => {
   it("default 模式：blocked 拒绝、dangerous/warning 询问、safe 放行", () => {
@@ -75,8 +75,8 @@ describe("writeDangerLevel（哪些权限受模式约束）", () => {
 })
 
 describe("fromTuiAutoFlag（TUI --auto → 统一模式映射）", () => {
-  it("--auto / --yolo 映射为 bypassPermissions", () => {
-    expect(fromTuiAutoFlag(true)).toBe("bypassPermissions")
+  it("--auto / --yolo 映射为 auto（不再直接等于 bypassPermissions）", () => {
+    expect(fromTuiAutoFlag(true)).toBe("auto")
   })
 
   it("未开启映射为 default", () => {

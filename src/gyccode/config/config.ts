@@ -507,33 +507,39 @@ const layer = Layer.effect(
 
           // 声明式插件 MCP servers：.gyccode/{plugin,plugins}/*/mcp.json。
           // 文件形如 { "mcpServers": { ... } } 或直接 { "server-name": { ... } }。
-          for (const sub of ["plugin", "plugins"]) {
-            const pluginRoot = path.join(ctx.directory, sub)
-            const mcpFiles = yield* Effect.tryPromise({
-              try: () => Glob.scan("*/mcp.json", { cwd: pluginRoot, absolute: true, dot: true, symlink: true }),
-              catch: (error) => error,
-            }).pipe(Effect.catch(() => Effect.succeed([] as string[])))
-            for (const file of mcpFiles) {
-              const converted = yield* Effect.tryPromise({
-                try: () =>
-                  fsNode.readFile(file, "utf8").then((text) => {
-                    const parsed: unknown = JSON.parse(text)
-                    const servers = isRecord(parsed)
-                      ? isRecord(parsed.mcpServers)
-                        ? parsed.mcpServers
-                        : parsed
-                      : undefined
-                    return convertMcpJsonServers(servers)
-                  }),
+          // 与项目 .mcp.json 同一风险（可 spawn 任意 stdio 命令），必须同样受
+          // GYCCODE_ENABLE_PROJECT_MCP 开关约束，否则仓库可通过插件目录绕过关闭。
+          if (!Flag.GYCCODE_ENABLE_PROJECT_MCP) {
+            yield* Effect.logDebug("skipped plugin mcp.json (auto-load disabled)", { path: ctx.directory })
+          } else {
+            for (const sub of ["plugin", "plugins"]) {
+              const pluginRoot = path.join(ctx.directory, sub)
+              const mcpFiles = yield* Effect.tryPromise({
+                try: () => Glob.scan("*/mcp.json", { cwd: pluginRoot, absolute: true, dot: true, symlink: true }),
                 catch: (error) => error,
-              }).pipe(
-                Effect.catch((error) =>
-                  Effect.logWarning("failed to load plugin mcp.json", { path: file, error: String(error) }).pipe(
-                    Effect.as({} as Record<string, ConfigMCPV1.Info>),
+              }).pipe(Effect.catch(() => Effect.succeed([] as string[])))
+              for (const file of mcpFiles) {
+                const converted = yield* Effect.tryPromise({
+                  try: () =>
+                    fsNode.readFile(file, "utf8").then((text) => {
+                      const parsed: unknown = JSON.parse(text)
+                      const servers = isRecord(parsed)
+                        ? isRecord(parsed.mcpServers)
+                          ? parsed.mcpServers
+                          : parsed
+                        : undefined
+                      return convertMcpJsonServers(servers)
+                    }),
+                  catch: (error) => error,
+                }).pipe(
+                  Effect.catch((error) =>
+                    Effect.logWarning("failed to load plugin mcp.json", { path: file, error: String(error) }).pipe(
+                      Effect.as({} as Record<string, ConfigMCPV1.Info>),
+                    ),
                   ),
-                ),
-              )
-              result.mcp = mergeDeep(result.mcp ?? {}, converted)
+                )
+                result.mcp = mergeDeep(result.mcp ?? {}, converted)
+              }
             }
           }
 

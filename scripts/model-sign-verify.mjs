@@ -34,12 +34,9 @@ function main() {
 
   try {
     const publicKey = createPublicKey(publicKeyPem)
-    const valid = verify(
-      "sha256",
-      modelData,
-      publicKey,
-      signature
-    )
+    // Ed25519 不能指定摘要算法（verify 算法参数必须传 null），RSA/ECDSA 用 sha256
+    const algorithm = publicKey.asymmetricKeyType === "ed25519" ? null : "sha256"
+    const valid = verify(algorithm, modelData, publicKey, signature)
 
     if (valid) {
       console.log(`[model-sign-verify] 模型文件签名验证通过：${modelFile}`)

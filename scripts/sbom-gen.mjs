@@ -84,7 +84,9 @@ function main() {
   }
 }
 
-main().catch((err) => {
-  console.error("[sbom-gen] 失败：", err.message)
+try {
+  main()
+} catch (err) {
+  console.error("[sbom-gen] 失败：", err?.message ?? err)
   process.exit(1)
-})
+}

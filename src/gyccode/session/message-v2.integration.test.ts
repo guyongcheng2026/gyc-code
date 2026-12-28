@@ -85,7 +85,7 @@ test("集成：under 预算小输出不截断", async () => {
   resetTruncationDecisions()
   const input = messages([toolPart("call_1", "small", "read")])
   const msgs = await toModelMessages(input, model, { toolOutputMaxChars: 2_000, toolOutputMaxTotalChars: 24_000 })
-  expect(findToolResult(msgs, "call_1")).toBe("small")
+  expect(findToolResult(msgs, "call_1")).toBe("[工具输出: read]\nsmall\n[工具输出结束]")
 })
 
 function userTextMsg(id: string, text: string) {

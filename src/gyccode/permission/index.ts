@@ -177,7 +177,7 @@ export const layer = Layer.effect(
           // 7.2-P0：临时权限 TTL 过期表，初始为空。
           tempApprovedExpiry: yield* RefModule.make(new Map<string, number>()),
           // 7.2-P0：关键操作双人审批首次记录表，初始为空。
-          dualApprovalFirst: yield* RefModule.make(new Map<string, string>()),
+          dualApprovalFirst: yield* RefModule.make(new Map<string, { role: string; ts: number }>()),
           // R-1：权限模式默认 default
           mode: yield* RefModule.make<PermissionMode>("default"),
           projectID: ctx.project.id,
@@ -216,38 +216,6 @@ export const layer = Layer.effect(
       }
       const { ruleset, ...request } = input
       let needsAsk = false
-
-      // 7.2-P0：关键操作强制双人审批（远程写入/网络发送/删除 DB 记录）。
-      // 关键操作无论当前模式如何，均强制进入询问链路；若 metadata 标记 requiresDualApproval，
-      // 则还需两个不同角色的确认才能放行。
-      const DUAL_WRITE_OPS = new Set(["write", "edit", "apply_patch", "webfetch"])
-      const metadataRequiresDual = input.metadata?.requiresDualApproval === true
-      const requiresDual = DUAL_WRITE_OPS.has(request.permission) || metadataRequiresDual
-      const dualKey = `${request.permission}:${request.patterns.join(",")}:${request.sessionID ?? "-"}`
-      if (requiresDual) {
-        modeAction = "ask" // 强制询问，不自动放行
-        const firstRole = yield* RefModule.get(state.dualApprovalFirst).pipe(Effect.map((m) => m.get(dualKey)))
-        const userRole = process.env.GYCCODE_USER_ROLE
-        if (firstRole !== undefined) {
-          // 已有第一次审批，当前必须是不同角色才能放行
-          if (userRole && userRole === firstRole) {
-            const deny = (reason: string, ruleset: PermissionV1.Ruleset) =>
-              Effect.gen(function* () {
-                yield* recordDenial(database, {
-                  sessionID: request.sessionID,
-                  permission: String(request.permission),
-                  patterns: [...request.patterns],
-                  reason,
-                })
-                return yield* new PermissionV1.DeniedError({ ruleset })
-              })
-            return yield* deny(
-              `dual-approval: 同一角色不可两次审批关键操作 ${request.permission}`,
-              [{ permission: request.permission, pattern: "*", action: "deny" as const }],
-            )
-          }
-        }
-      }
 
       // R-1（对标指标 22 · 权限与沙箱边界 · P0）：模式裁决接进 ask()。
       // 只有登记在 writeDangerLevel 的写/执行类权限进模式裁决；读权限不受
@@ -318,11 +286,38 @@ export const layer = Layer.effect(
           return yield* new PermissionV1.DeniedError({ ruleset })
         })
 
-      // P0-2：提示注入检测——对权限请求的 patterns 扫描注入模式，检测到即拒绝。
-      // 四岗分离：制单人≠审批人≠保管人≠财务付款人（启用条件：GYCCODE_FOUR_SEPARATION=1）
+      // 7.2-P0：关键操作强制双人审批（远程写入/网络发送/删除 DB 记录）。
+      // 仅在开启四岗分离（GYCCODE_FOUR_SEPARATION=1）且配置了角色时生效：
+      // 普通单用户模式不应因缺少角色配置而把所有写操作锁死；plan/dontAsk 的拒绝
+      // 语义也不应被强制 ask 覆盖（modeAction==="deny" 时保持拒绝）。
       const FOUR_SEP_ENABLED = process.env.GYCCODE_FOUR_SEPARATION === "1"
       const USER_ROLE = process.env.GYCCODE_USER_ROLE
-      const OP_REQUIRED_ROLE = { bash: "APPROVER", edit: "CUSTODIAN", write: "CUSTODIAN", apply_patch: "CUSTODIAN", webfetch: "PAYER", read: "CREATOR" }
+      const DUAL_WRITE_OPS = new Set(["write", "edit", "apply_patch", "webfetch"])
+      const metadataRequiresDual = input.metadata?.requiresDualApproval === true
+      // 自动双人审批需显式开启 GYCCODE_DUAL_APPROVAL=1：单进程内 GYCCODE_USER_ROLE
+      // 固定，若仅凭 FOUR_SEPARATION=1 就强制双角色确认会死锁所有写操作。
+      const dualAutoEnabled = FOUR_SEP_ENABLED && process.env.GYCCODE_DUAL_APPROVAL === "1"
+      const requiresDual =
+        metadataRequiresDual || (dualAutoEnabled && DUAL_WRITE_OPS.has(String(request.permission)))
+      const DUAL_APPROVAL_TTL_MS = 5 * 60 * 1000
+      const dualKey = `${request.permission}:${request.patterns.join(",")}:${request.sessionID ?? "-"}`
+      if (requiresDual && modeAction !== "deny") {
+        modeAction = "ask"
+        if (FOUR_SEP_ENABLED && USER_ROLE) {
+          const first = yield* RefModule.get(state.dualApprovalFirst).pipe(Effect.map((m) => m.get(dualKey)))
+          if (first && Date.now() - first.ts <= DUAL_APPROVAL_TTL_MS && first.role === USER_ROLE) {
+            return yield* deny(
+              `dual-approval: 同一角色不可两次审批关键操作 ${request.permission}，需由不同角色确认`,
+              [{ permission: request.permission, pattern: "*", action: "deny" as const }],
+            )
+          }
+        }
+      }
+
+      // P0-2：提示注入检测——对权限请求的 patterns 扫描注入模式，检测到即拒绝。
+      // 四岗分离：制单人≠审批人≠保管人≠财务付款人（启用条件：GYCCODE_FOUR_SEPARATION=1）。
+      // read 不设角色门槛：只读是所有角色的基础操作，否则任一角色都会被锁死。
+      const OP_REQUIRED_ROLE = { bash: "APPROVER", edit: "CUSTODIAN", write: "CUSTODIAN", apply_patch: "CUSTODIAN", webfetch: "PAYER" }
       if (FOUR_SEP_ENABLED && USER_ROLE) {
         const required = OP_REQUIRED_ROLE[String(request.permission)]
         if (required && USER_ROLE !== required) {
@@ -461,32 +456,52 @@ export const layer = Layer.effect(
         return
       }
 
+      // 7.2-P0：关键操作双人审批（必须两个不同角色依次确认才真正放行）。
+      // 修复旧实现：原先 once 直接放行、第一次 always 也直接放行且同角色第二次会
+      // 永久拒绝（firstRole 从不清理）；现在在 Deferred.succeed 之前校验，第一
+      // 次审批仅记录角色并以 CorrectedError 拒绝本次执行，第二次不同角色确认后才放行。
+      const FOUR_SEP_ENABLED = process.env.GYCCODE_FOUR_SEPARATION === "1"
+      const userRole = process.env.GYCCODE_USER_ROLE
+      const DUAL_WRITE_OPS_REPLY = new Set(["write", "edit", "apply_patch", "webfetch"])
+      const dualAutoEnabled = FOUR_SEP_ENABLED && process.env.GYCCODE_DUAL_APPROVAL === "1"
+      const replyRequiresDual =
+        existing.info.metadata?.requiresDualApproval === true ||
+        (dualAutoEnabled && DUAL_WRITE_OPS_REPLY.has(existing.info.permission))
+      if (replyRequiresDual && userRole) {
+        const replyDualKey = `${existing.info.permission}:${existing.info.patterns.join(",")}:${existing.info.sessionID ?? "-"}`
+        const DUAL_APPROVAL_TTL_MS = 5 * 60 * 1000
+        const first = yield* RefModule.get(state.dualApprovalFirst).pipe(Effect.map((m) => m.get(replyDualKey)))
+        const expired = first !== undefined && Date.now() - first.ts > DUAL_APPROVAL_TTL_MS
+        if (first && !expired && first.role === userRole) {
+          yield* Deferred.fail(
+            existing.deferred,
+            new PermissionV1.CorrectedError({
+              feedback: `dual-approval: 同一角色 ${userRole} 不可两次审批关键操作 ${existing.info.permission}，需由不同角色确认`,
+            }),
+          )
+          return
+        }
+        if (!first || expired) {
+          yield* RefModule.modify(state.dualApprovalFirst, (m) => {
+            m.set(replyDualKey, { role: userRole, ts: Date.now() })
+            return [undefined, m] as const
+          })
+          yield* Deferred.fail(
+            existing.deferred,
+            new PermissionV1.CorrectedError({
+              feedback: `dual-approval: 已记录 ${userRole} 的第一审批，需由另一角色再次确认关键操作 ${existing.info.permission}`,
+            }),
+          )
+          return
+        }
+        yield* RefModule.modify(state.dualApprovalFirst, (m) => {
+          m.delete(replyDualKey)
+          return [undefined, m] as const
+        })
+      }
+
       yield* Deferred.succeed(existing.deferred, undefined)
       if (input.reply === "once") return
-
-      // 7.2-P0：关键操作双人审批记录与清理。
-      const DUAL_WRITE_OPS_REPLY = new Set(["write", "edit", "apply_patch", "webfetch"])
-      const replyRequiresDual =
-        DUAL_WRITE_OPS_REPLY.has(existing.info.permission) ||
-        existing.info.metadata?.requiresDualApproval === true
-      if (replyRequiresDual && input.reply === "always") {
-        const replyDualKey = `${existing.info.permission}:${existing.info.patterns.join(",")}:${existing.info.sessionID ?? "-"}`
-        const userRole = process.env.GYCCODE_USER_ROLE
-        const firstRole = yield* RefModule.get(state.dualApprovalFirst).pipe(Effect.map((m) => m.get(replyDualKey)))
-        if (firstRole === undefined) {
-          // 第一次审批：记录当前角色
-          yield* RefModule.modify(state.dualApprovalFirst, (m) => {
-            m.set(replyDualKey, userRole ?? "unknown")
-            return [undefined, m] as const
-          })
-        } else {
-          // 第二次审批：清除记录，双人审批完成
-          yield* RefModule.modify(state.dualApprovalFirst, (m) => {
-            m.delete(replyDualKey)
-            return [undefined, m] as const
-          })
-        }
-      }
 
       // P0 修复：使用 RefModule.modify 原子更新 approved 数组
       if (existing.info.always.length > 0) {

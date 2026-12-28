@@ -141,7 +141,10 @@ export namespace PluginLoader {
       const sigPath = row.entry + ".sig"
       let sigExists = false
       try {
-        sigExists = (await import("node:fs/promises")).access(sigPath).then(() => true).catch(() => false)
+        // 必须 await：此前漏写 await 把 Promise 赋给 boolean，Promise 恒真导致
+        // 「未签名插件拒绝加载」形同虚设。
+        await (await import("node:fs/promises")).access(sigPath)
+        sigExists = true
       } catch {
         sigExists = false
       }

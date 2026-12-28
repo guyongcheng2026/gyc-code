@@ -9,7 +9,8 @@
 import { readFileSync, readdirSync, statSync } from "fs"
 import { join, extname, relative } from "path"
 
-const ROOT = process.argv[2] ?? "."
+// 相对路径基准固定为当前工作目录；不能取 argv[2]（传文件参数时它是文件路径）
+const ROOT = process.cwd()
 const SCAN_EXTS = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs", ".json", ".jsonc", ".env", ".toml", ".yaml", ".yml", ".ini", ".cfg"])
 const SKIP_DIRS = new Set(["node_modules", "dist", "gen", ".gen", "generated", "webapp", ".git", ".next", ".turbo", "coverage"])
 const SKIP_FILES = new Set(["bun.lock", "package-lock.json", "yarn.lock"])

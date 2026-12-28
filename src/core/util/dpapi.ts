@@ -189,7 +189,8 @@ function init(): Api | undefined {
 
 /**
  * 加密机密字符串：win32 可用时返回 `dpapi.v1:` 前缀密文；其他平台走
- * `fallback.v1:`（AES-256-GCM + 本机密钥文件）；两者都不可用时原样返回。
+ * `fallback.v1:`（AES-256-GCM + 本机密钥文件）；两者都不可用时抛错，
+ * 拒绝明文落盘。
  */
 export function protectSecret(plain: string): string {
   if (plain.startsWith(DPAPI_PREFIX) || plain.startsWith(FALLBACK_PREFIX)) return plain
@@ -202,7 +203,8 @@ export function protectSecret(plain: string): string {
 
 /**
  * 解密机密字符串：`dpapi.v1:` 前缀解密（失败抛错，由调用方决定丢弃该
- * 凭据）；`fallback.v1:` 前缀用本机密钥解密；无前缀按历史明文原样返回。
+ * 凭据）；`fallback.v1:` 前缀用本机密钥解密；无前缀（历史明文）直接抛错，
+ * 拒绝明文回退，调用方需重新登录写入加密凭据。
  */
 export function unprotectSecret(value: string): string {
   if (value.startsWith(FALLBACK_PREFIX)) {

@@ -820,15 +820,10 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
 
   // C4：模型输入侧提示注入扫描（旁路告警，不改变任何行为）。
   //
-  // 2026-12-14 修复两个误报来源：
-  // ① 只扫 user 消息（见 prompt-injection.ts:scanMessages）。此前连助手自己的
-  //    正文与推理一起扫——一旦会话在讨论注入检测本身（本仓库就有这些关键字），
-  //    助手上一轮的输出必然命中，下一轮再告警自己，属于自指误报。
-  // ② 改走 Effect.logDebug，不再用 logWarn。logWarn 是直接 console.warn，
-  //    TUI 渲染期间会把一行裸文本糊在界面上（实测 `[prompt-injection.model-input]`
-  //    覆盖在输入框上）；Effect 通道只落 gyccode.log，且默认 INFO 级不落 Debug，
-  //    需要 GYCCODE_LOG_LEVEL=DEBUG 才可见。真正的拦截在 permission/index.ts 的
-  //    scanPatterns（命中即 deny），不受此处降级影响。
+  // 2026-12-28：scanMessages 改为双向扫描（user 消息 + assistant 的 text/tool-*
+  // 输出），旁路告警用于发现模型输出侧被劫持的迹象；误报只落 Debug 日志，不阻断。
+  // 改走 Effect.logDebug 而非 console.warn，避免 TUI 渲染期间裸文本覆盖输入框；
+  // 真正的拦截在 permission/index.ts 的 scanPatterns（命中即 deny）。
   const injection = scanMessages(result)
   if (injection.detected) {
     yield* Effect.logDebug(`模型输入检测到提示注入模式：${injection.matched.join(", ")}`, {

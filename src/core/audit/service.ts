@@ -15,9 +15,8 @@ import { Path } from "../global"
 const AUDIT_DIR = join(Path.state, "audit")
 const AUDIT_LOG = join(AUDIT_DIR, "audit.log")
 
-// 确保目录存在（幂等）
-if (!existsSync(AUDIT_DIR)) {
-  mkdirSync(AUDIT_DIR, { recursive: true })
+function ensureAuditDir(): void {
+  if (!existsSync(AUDIT_DIR)) mkdirSync(AUDIT_DIR, { recursive: true })
 }
 
 export interface AuditRecord {
@@ -57,26 +56,40 @@ function readLastHash(): string {
   }
 }
 
-/** 计算记录的哈希（包含 prev_hash，形成不可篡改链）。 */
-function computeHash(record: Omit<AuditRecord, "hash" | "prev_hash"> & { prev_hash: string }): string {
-  const payload = JSON.stringify(record, Object.keys(record).sort())
-  return createHash("sha256").update(payload).digest("hex")
+/** 递归按键排序的确定性 JSON 序列化（忽略 undefined 字段，与 JSON.stringify 一致）。 */
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null"
+  if (Array.isArray(value)) return `[${value.map((item) => stableStringify(item)).join(",")}]`
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, item]) => item !== undefined)
+    .sort(([a], [b]) => a.localeCompare(b))
+  return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stableStringify(item)}`).join(",")}}`
+}
+
+/**
+ * 计算记录的哈希（包含 ts 与 prev_hash，形成不可篡改链）。
+ * 必须排除 hash 字段本身，且计算与落盘使用同一份 ts——旧实现先算 hash
+ * 再补 ts，且 verify 时把 hash 自身也拼进 payload，导致链永远校验失败。
+ */
+function computeHash(record: Record<string, unknown>): string {
+  const { hash: _hash, ...payload } = record
+  return createHash("sha256").update(stableStringify(payload)).digest("hex")
 }
 
 /** 追加一条审计记录。失败时只记警告，绝不阻断业务流程。 */
 export function recordAudit(input: AuditRecord): void {
   try {
+    ensureAuditDir()
     const prevHash = readLastHash()
-    const recordWithPrev = {
+    const recordWithPrev: Record<string, unknown> = {
       ...input,
-      prev_hash: prevHash,
-    } as Record<string, unknown>
-    const hash = computeHash(recordWithPrev as Omit<AuditRecord, "hash" | "prev_hash"> & { prev_hash: string })
-    const line = JSON.stringify({
-      ...input,
-      prev_hash: prevHash,
-      hash,
       ts: input.ts ?? new Date().toISOString(),
+      prev_hash: prevHash,
+    }
+    const hash = computeHash(recordWithPrev)
+    const line = JSON.stringify({
+      ...recordWithPrev,
+      hash,
     })
     appendFileSync(AUDIT_LOG, line + "\n", { encoding: "utf8" })
   } catch {
@@ -92,14 +105,11 @@ export function verifyAuditChain(): boolean {
     const lines = text.trim().split("\n").filter(Boolean)
     let prevHash = ""
     for (const line of lines) {
-      const record = JSON.parse(line)
-      const expectedHash = computeHash({
-        ...record,
-        prev_hash: record.prev_hash ?? "",
-      } as Omit<AuditRecord, "hash" | "prev_hash"> & { prev_hash: string })
-      if (record.hash !== expectedHash) return false
+      const record = JSON.parse(line) as Record<string, unknown>
       if (record.prev_hash !== prevHash) return false
-      prevHash = record.hash
+      const expectedHash = computeHash(record)
+      if (record.hash !== expectedHash) return false
+      prevHash = record.hash as string
     }
     return true
   } catch {
@@ -138,8 +148,20 @@ export function rotateAuditLog(): number {
       }
     }
 
-    // 重写日志文件（只保留未过期记录），保持 append-only 语义：旧文件内容被替换为轮转后结果
-    writeFileSync(AUDIT_LOG, kept.join("\n") + (kept.length > 0 ? "\n" : ""), { encoding: "utf8" })
+    // 重写日志文件（只保留未过期记录）。删除前缀会破坏原哈希链（首条 kept
+    // 的 prev_hash 指向已删除记录），因此按保留内容重算链，保证轮转后仍可校验。
+    ensureAuditDir()
+    let prevHash = ""
+    const rewritten: string[] = []
+    for (const line of kept) {
+      const record = JSON.parse(line) as Record<string, unknown>
+      const next: Record<string, unknown> = { ...record, prev_hash: prevHash }
+      const hash = computeHash(next)
+      next.hash = hash
+      prevHash = hash
+      rewritten.push(JSON.stringify(next))
+    }
+    writeFileSync(AUDIT_LOG, rewritten.join("\n") + (rewritten.length > 0 ? "\n" : ""), { encoding: "utf8" })
     return removed
   } catch {
     return -1

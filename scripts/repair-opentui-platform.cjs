@@ -67,7 +67,10 @@ async function main() {
   // 独立于 bun.lock 的已知良好值对比：防止 lockfile 本身被篡改
   const baseline = readFileSync(path.join(__dirname, ".opentui-tarball-baseline.sha512"), "utf8");
   const baselineMatch = baseline.match(/^@opentui\/core-win32-x64\s+([A-Za-z0-9+/=]+)$/m);
-  if (baselineMatch && actual !== baselineMatch[1]) {
+  if (!baselineMatch) {
+    throw new Error("独立 tarball sha512 基准缺失或格式错误，拒绝落盘（fail-closed）");
+  }
+  if (actual !== baselineMatch[1]) {
     throw new Error("tarball sha512 与独立基准不一致，拒绝落盘（bun.lock 或 registry 副本可能被篡改）");
   }
 

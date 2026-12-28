@@ -24,8 +24,8 @@ describe("dpapi credential encryption", () => {
     expect(protectSecret(protected_)).toBe(protected_)
   })
 
-  it("unprotected plaintext passes through unprotectSecret unchanged", () => {
-    expect(unprotectSecret("plaintext-no-prefix")).toBe("plaintext-no-prefix")
+  it("unprotected plaintext is rejected (拒绝明文回退)", () => {
+    expect(() => unprotectSecret("plaintext-no-prefix")).toThrow(/未加密的凭据/)
   })
 
   // 行为锁定：GCM/DPAPI 每次加密使用随机 IV，同明文两次密文必不同

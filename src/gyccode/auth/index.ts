@@ -95,7 +95,8 @@ export const layer = Layer.effect(
       // 显式处理（与上方 ENOENT 降级为空表的正常首启路径不同）。
       let data: Record<string, unknown>
       try {
-        // 密文（dpapi.v1: / fallback.v1:）或历史明文 JSON 字符串：unprotect 对无前缀内容原样返回，平滑迁移。
+        // 密文（dpapi.v1: / fallback.v1:）正常解密；历史明文会被 unprotectSecret
+        // 拒绝（拒绝明文回退），走下方 re-login 失败路径重建加密凭据。
         const jsonText = typeof raw === "string" ? unprotectSecret(raw) : JSON.stringify(raw)
         data = JSON.parse(jsonText) as Record<string, unknown>
       } catch (cause) {

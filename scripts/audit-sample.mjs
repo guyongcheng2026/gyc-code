@@ -22,7 +22,15 @@ const WORK_HOURS_END = 22
 function loadRecords() {
   if (!existsSync(AUDIT_LOG)) return []
   const text = readFileSync(AUDIT_LOG, "utf8")
-  return text.trim().split("\n").filter(Boolean).map((l) => JSON.parse(l))
+  const records = []
+  for (const line of text.trim().split("\n").filter(Boolean)) {
+    try {
+      records.push(JSON.parse(line))
+    } catch {
+      throw new Error("审计日志存在无法解析的 JSON 行，疑似被截断或篡改")
+    }
+  }
+  return records
 }
 
 function isOutsideWorkHours(ts) {
@@ -41,9 +49,10 @@ function main() {
   }
 
   // 2. Short-term high volume of denials (sliding window 10 min, >20 denials alert)
-  const denials = records.filter((r) => r.result === "deny")
+  const tenMinutesAgo = Date.now() - 10 * 60 * 1000
+  const denials = records.filter((r) => r.result === "deny" && new Date(r.ts).getTime() >= tenMinutesAgo)
   if (denials.length > 20) {
-    alerts.push(`[HIGH] Too many denials: ${denials.length}, possible permission brute-force or probing`)
+    alerts.push(`[HIGH] Too many denials in 10min: ${denials.length}, possible permission brute-force or probing`)
   }
 
   // 3. Sensitive operations concentrated (>50 sensitive ops alert)
@@ -66,7 +75,9 @@ function main() {
   console.log(`[audit-sample] Audit sampling passed: ${records.length} records, no anomalies.`)
 }
 
-main().catch((err) => {
-  console.error("[audit-sample] 执行失败：", err.message)
+try {
+  main()
+} catch (err) {
+  console.error("[audit-sample] 执行失败：", err?.message ?? err)
   process.exit(1)
-})
+}

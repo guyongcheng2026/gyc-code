@@ -9,15 +9,19 @@
 import { readFileSync, readdirSync, statSync } from "fs"
 import { join, extname, relative } from "path"
 
-const ROOT = process.argv[2] ?? "."
+// 相对路径基准固定为当前工作目录；不能取 argv[2]（传文件参数时它是文件路径）
+const ROOT = process.cwd()
 const CHECK_EXTS = new Set([".ts", ".tsx", ".mjs", ".cjs", ".js"])
 const SKIP_DIRS = new Set([
   "node_modules", "dist", "gen", ".gen", "generated", "webapp", ".git",
 ])
 
 const isTestFile = (p) => /\.test\.tsx?$/.test(p)
+const isGeneratedFile = (p) => /\.gen\.tsx?$/.test(p)
 
-const USER_INPUT = /(req\.|params\.|body\.|query\.|user\.|input\.|argv\[|process\.env\.)/
+const USER_INPUT = /(req\.|params\.|body\.|query\.|argv\[)/
+const EXTERNAL_INTERP = /\$\{[^}]*(?:req\.|params\.|body\.|query\.|argv\[)[^}]*\}/
+const EXTERNAL_CONCAT = /["'`]\s*\+\s*(?:req\.|params\.|body\.|query\.|argv\[)/
 
 export function checkSource(text, options = {}) {
   const hits = []
@@ -31,10 +35,11 @@ export function checkSource(text, options = {}) {
     if (trimmed.startsWith("//") || trimmed.startsWith("*")) continue
 
     // ---------- 1. SQL 注入 ----------
-    // sql.raw(...) / db.query(...) / .query(...) / .exec(...) 传入模板字符串或拼接用户输入
+    // 仅当 SQL 接口直接拼接外部输入（模板插值/字符串拼接）才报，避免把普通
+    // 内部变量插值（如 sql.raw(`PRAGMA key='${escapedKey}'`)）误报成注入。
     if (
-      /\b(sql\.raw|db\.query|\.query\(|\.exec\()/.test(line) &&
-      (/\$\{[^}]*}/.test(line) || /["']\s*\+\s*(req\.|params\.|body\.|query\.|user\.)/.test(line))
+      /\b(sql\.raw|sql\.unsafe|db\.(query|run|all|get|values|exec)|\.query\(|\.exec\()/.test(line) &&
+      (EXTERNAL_INTERP.test(line) || EXTERNAL_CONCAT.test(line))
     ) {
       hits.push({ line: i + 1, rule: "SQL 注入：用户输入拼接进查询", text: trimmed })
       continue
@@ -69,11 +74,15 @@ export function checkSource(text, options = {}) {
     }
 
     // ---------- 4. 路径穿越 ----------
-    // 文件系统操作（readFile/writeFile/fs.*/path.join）直接拼接用户输入变量
+    // 文件系统操作直接拼接/插值外部请求输入；不再把任意 input.*/params.* 内部
+    // 对象（已有围栏校验的 canonical path 等）一概判为穿越，否则全仓误报 30+。
     if (
-      /\b(readFile|writeFile|appendFile|copyFile|rename|unlink|mkdir|readdir|stat|lstat|realpath|open|createReadStream|createWriteStream|path\.join)\b/.test(line) &&
-      USER_INPUT.test(line)
+      /\b(readFile|writeFile|appendFile|copyFile|rename|unlink|mkdir|readdir|stat|lstat|realpath|open|createReadStream|createWriteStream|path\.join|path\.resolve)\b/.test(line) &&
+      (EXTERNAL_INTERP.test(line) || EXTERNAL_CONCAT.test(line) || /\bpath\.(join|resolve)\([^)]*(?:req\.|body\.|query\.|argv\[)/.test(line))
     ) {
+      // 紧邻几行内若已有围栏/规范化校验（contains/realpath/basename/normalize），不误报
+      const nearby = lines.slice(i, i + 4).join("\n")
+      if (/\b(contains|realpath|safeResolve|isInside|startsWith|normalize)\b/.test(nearby)) continue
       hits.push({ line: i + 1, rule: "路径穿越：未校验的用户输入拼进文件路径", text: trimmed })
       continue
     }
@@ -100,7 +109,7 @@ function checkFile(absPath) {
   } catch {
     return []
   }
-  if (isTestFile(absPath)) return []
+  if (isTestFile(absPath) || isGeneratedFile(absPath)) return []
   return checkSource(text).map(
     (h) => `${relative(ROOT, absPath).replace(/\\/g, "/")}:${h.line} [${h.rule}] ${h.text}`,
   )

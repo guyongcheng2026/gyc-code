@@ -9,8 +9,11 @@
 
 import { readFileSync, existsSync } from "fs"
 import { join } from "path"
+import { Path } from "../global"
 
-const LOCAL_STORE = join(process.cwd(), "src", "core", "kms", "local-store.json")
+// 本地 KMS 模拟存储只能位于用户 state 目录或显式环境变量指定路径，
+// 绝不能按 process.cwd() 读取（恶意仓库可提交 local-store.json 注入密钥）。
+const LOCAL_STORE = process.env.GYCCODE_KMS_LOCAL_STORE || join(Path.state, "kms", "local-store.json")
 
 export interface KeyMaterial {
   name: string
@@ -30,9 +33,9 @@ export function getSecret(name: string): KeyMaterial {
   // 2. 本地 KMS 模拟（仅开发/测试）
   if (existsSync(LOCAL_STORE)) {
     try {
-      const store = JSON.parse(readFileSync(LOCAL_STORE, "utf8"))
+      const store = JSON.parse(readFileSync(LOCAL_STORE, "utf8")) as Record<string, { value?: unknown } | undefined>
       const entry = store[name]
-      if (entry) {
+      if (entry && typeof entry.value === "string") {
         return { name, value: entry.value, source: "local-store" }
       }
     } catch {

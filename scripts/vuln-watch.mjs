@@ -68,10 +68,42 @@ function readPackageJsonDeps() {
   }
 }
 
+/** 把 package.json 的 semver range 归一化为 OSV 可查询的精确版本；无法识别返回 undefined。 */
+function normalizeVersion(version) {
+  const cleaned = String(version).trim().replace(/^[\^~>=<\s]+/, "").split(/\s+/)[0]
+  return /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(cleaned) ? cleaned : undefined
+}
+
+function severityOf(vuln) {
+  const db = vuln.database_specific?.severity
+  if (typeof db === "string" && db.length > 0) return db.toUpperCase()
+  const vector = Array.isArray(vuln.severity) ? vuln.severity[0]?.score : undefined
+  if (typeof vector === "string") {
+    const m = vector.match(/\/S:([A-Z])/)
+    if (m?.[1] === "C") return "CRITICAL"
+    if (m?.[1] === "H") return "HIGH"
+  }
+  return "UNKNOWN"
+}
+
 async function queryOSV(dep) {
-  // 占位：实际应调用 https://api.osv.dev/v1/querybatch 查询漏洞
-  // 此处返回空，供离线/无网络环境下不报错；框架预留接入点
-  return []
+  const version = normalizeVersion(dep.version)
+  if (!version) return []
+  const res = await fetch("https://api.osv.dev/v1/query", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ package: { ecosystem: "npm", name: dep.name }, version }),
+    signal: AbortSignal.timeout(15_000),
+  })
+  if (!res.ok) throw new Error(`OSV HTTP ${res.status}`)
+  const data = await res.json()
+  return Array.isArray(data.vulns)
+    ? data.vulns.map((v) => ({
+        id: v.id,
+        severity: severityOf(v),
+        summary: v.summary ?? v.details ?? "",
+      }))
+    : []
 }
 
 async function main() {
@@ -89,6 +121,7 @@ async function main() {
   console.log(`[vuln-watch] 共发现 ${unique.length} 个唯一依赖，开始漏洞情报查询...`)
 
   const counts = { P1: 0, P2: 0, P3: 0 }
+  let queryErrors = 0
   for (const dep of unique) {
     try {
       const vulns = await queryOSV(dep)
@@ -99,12 +132,22 @@ async function main() {
           `[vuln-watch] ${level} 漏洞：${dep.name}@${dep.version} → ${v.id} (${v.severity}) ${v.summary}`,
         )
       }
-    } catch {
-      // 单个依赖查询失败不阻断整体
+    } catch (err) {
+      queryErrors++
+      if (queryErrors <= 3) {
+        console.error(`[vuln-watch] 查询失败 ${dep.name}@${dep.version}：${err?.message ?? err}`)
+      }
     }
   }
 
   const total = counts.P1 + counts.P2 + counts.P3
+  if (queryErrors > 0) {
+    console.error(`[vuln-watch] ${queryErrors} 个依赖的漏洞查询失败（网络不可用或 OSV 异常），结果不完整。`)
+    if (process.argv.includes("--ci")) {
+      console.error("[vuln-watch] CI 模式下查询失败按 fail-closed 处理。")
+      process.exit(1)
+    }
+  }
   if (total > 0) {
     console.error(
       `\n[vuln-watch] 发现 ${total} 个漏洞（P1=${counts.P1}, P2=${counts.P2}, P3=${counts.P3}），建议按 SLA 修补并闭环。`,
@@ -112,8 +155,10 @@ async function main() {
     if (process.argv.includes("--ci") && counts.P1 > 0) {
       process.exit(1)
     }
-  } else {
+  } else if (queryErrors === 0) {
     console.log("[vuln-watch] 未发现漏洞。")
+  } else {
+    console.log("[vuln-watch] 未能完成漏洞检测（查询失败），请联网后重试。")
   }
 }
 

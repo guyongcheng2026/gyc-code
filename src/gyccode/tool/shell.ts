@@ -1024,9 +1024,15 @@ export const ShellTool = Tool.define(
       if (meta.length > 0) {
         output += "\n\n<shell_metadata>\n" + meta.join("\n") + "\n</shell_metadata>"
       }
-      // P1-2：对 shell 输出做凭据脱敏，避免 cat .env / printenv 等将密钥外传
-      const secretValues = Object.entries(input.env ?? {})
-        .filter(([key]) => /(API[_]?KEY|SECRET|TOKEN|PASSWORD|CREDENTIAL)/i.test(key))
+      // P1-2：对 shell 输出做凭据脱敏，避免 printenv 等将密钥外传。
+      // 仅收集 input.env 会漏掉进程环境里的真实密钥（命令往往不显式传 env），
+      // 因此同时收集 process.env 中密钥命名变量的值。
+      const secretEnvPattern = /(API[_]?KEY|SECRET|TOKEN|PASSWORD|CREDENTIAL)/i
+      const secretValues = [
+        ...Object.entries(input.env ?? {}),
+        ...Object.entries(process.env),
+      ]
+        .filter(([key]) => secretEnvPattern.test(key))
         .map(([, value]) => value)
         .filter((v): v is string => typeof v === "string" && v.length >= 4)
       const maskedOutput = maskSecrets(output, secretValues)
@@ -1042,11 +1048,12 @@ export const ShellTool = Tool.define(
           output: maskedOutput,
         }),
       )
-      // 审计留痕：记录 shell 命令执行（等保 3.0 审计要求）
+      // 审计留痕：记录 shell 命令执行（等保 3.0 审计要求）。
+      // 命令字符串里可能内联密钥（如 curl -H "Authorization: Bearer ..."），落盘前脱敏。
       yield* Effect.sync(() =>
         recordAudit({
           operation: "shell",
-          target: input.command,
+          target: maskSecrets(input.command, secretValues),
           result: "allow",
           role: process.env.GYCCODE_USER_ROLE,
           detail: `cwd=${input.cwd} timeout=${input.timeout}`,

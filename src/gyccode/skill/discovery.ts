@@ -3,9 +3,11 @@ import { LayerNode } from "@gyccode/core/effect/layer-node"
 import { httpClient, path } from "@gyccode/core/effect/app-node-platform"
 import { Effect, Layer, Path, Schema, Context } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/unstable/http"
+import * as FetchHttpClient from "effect/unstable/http/FetchHttpClient"
 import { withTransientReadRetry } from "@/util/effect-http-client"
 import { FSUtil } from "@gyccode/core/fs-util"
 import { Global } from "@gyccode/core/global"
+import { assertPublicHttpUrl, assertPublicResolution, redirectLoop } from "@/security/ssrf"
 
 const skillConcurrency = 4
 const fileConcurrency = 8
@@ -58,29 +60,20 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | Path.Path | HttpClient
   Effect.gen(function* () {
     const fs = yield* FSUtil.Service
     const path = yield* Path.Path
-    const http = HttpClient.filterStatusOk(withTransientReadRetry(yield* HttpClient.HttpClient))
+    const baseHttp = withTransientReadRetry(yield* HttpClient.HttpClient)
     const cache = path.join(Global.Path.cache, "skills")
 
     const download = Effect.fn("Discovery.download")(function* (url: string, dest: string) {
       if (yield* fs.exists(dest).pipe(Effect.orDie)) return true
 
-      // P1-5：skill 远程 URL 仅允许 http/https，禁止私网/回环/元数据地址（SSRF）
-      let parsedUrl: URL
-      try {
-        parsedUrl = new URL(url)
-      } catch {
-        throw new Error("非法 skill 下载 URL：" + url)
-      }
-      if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
-        throw new Error("skill 下载 URL 仅允许 http/https 协议：" + parsedUrl.protocol)
-      }
-      const host = parsedUrl.hostname
-      if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host.startsWith("192.168.") || host.startsWith("10.") || host.startsWith("172.")) {
-        throw new Error("skill 下载 URL 禁止指向私网/回环地址：" + host)
-      }
+      // P1-5：skill 远程 URL 仅允许 http/https，禁止私网/回环/元数据地址（SSRF）。
+      // 复用 security/ssrf：覆盖 IPv6 字面量、127.0.0.0/8、169.254/元数据、DNS rebinding，
+      // 并手动跟随重定向逐跳复检，避免 3xx 跳转绕过。
+      const parsedUrl = assertPublicHttpUrl(url)
+      yield* assertPublicResolution(parsedUrl.hostname)
 
-      return yield* HttpClientRequest.get(url).pipe(
-        http.execute,
+      return yield* redirectLoop(baseHttp, HttpClientRequest.get(url), 5).pipe(
+        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
         Effect.flatMap((res) => res.arrayBuffer),
         Effect.flatMap((body) => fs.writeWithDirs(dest, new Uint8Array(body))),
         Effect.as(true),
@@ -89,19 +82,8 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | Path.Path | HttpClient
     })
 
     const pull = Effect.fn("Discovery.pull")(function* (url: string) {
-      let parsedUrl: URL
-      try {
-        parsedUrl = new URL(url)
-      } catch {
-        throw new Error("非法 skill index URL：" + url)
-      }
-      if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
-        throw new Error("skill index URL 仅允许 http/https 协议：" + parsedUrl.protocol)
-      }
-      const phost = parsedUrl.hostname
-      if (phost === "localhost" || phost === "127.0.0.1" || phost === "::1" || phost.startsWith("192.168.") || phost.startsWith("10.") || phost.startsWith("172.")) {
-        throw new Error("skill index URL 禁止指向私网/回环地址：" + phost)
-      }
+      const parsedUrl = assertPublicHttpUrl(url)
+      yield* assertPublicResolution(parsedUrl.hostname)
 
       const base = url.endsWith("/") ? url : `${url}/`
       const index = new URL("index.json", base).href
@@ -109,9 +91,8 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | Path.Path | HttpClient
 
       yield* Effect.logInfo("fetching index", { url: index })
 
-      const data = yield* HttpClientRequest.get(index).pipe(
-        HttpClientRequest.acceptJson,
-        http.execute,
+      const data = yield* redirectLoop(baseHttp, HttpClientRequest.get(index).pipe(HttpClientRequest.acceptJson), 5).pipe(
+        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
         Effect.flatMap(HttpClientResponse.schemaBodyJson(Index)),
         Effect.catch((err) =>
           Effect.logError("failed to fetch index", { url: index, error: err }).pipe(Effect.as(null)),
