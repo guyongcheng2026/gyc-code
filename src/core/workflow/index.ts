@@ -156,15 +156,23 @@ const layer = Layer.effect(
       )
 
     const stepFailedSince = (sessionID: string, after: number): Effect.Effect<boolean> =>
-      EventV2.readAggregate(db, {
-        aggregateID: sessionID,
-        after,
-        limit: 1000,
-        manifest: SessionDurable,
-      }).pipe(
-        Effect.map((result) => result.events.some((item) => item.type === "session.next.step.failed")),
-        Effect.orElseSucceed(() => false),
-      )
+      Effect.gen(function* () {
+        // 分页回读：单页 limit=1000 可能截断，失败事件若落在第 1001 条之后会被漏检
+        let cursorAfter = after
+        for (;;) {
+          const result = yield* EventV2.readAggregate(db, {
+            aggregateID: sessionID,
+            after: cursorAfter,
+            limit: 1000,
+            manifest: SessionDurable,
+          })
+          if (result.events.some((item) => item.type === "session.next.step.failed")) return true
+          if (!result.hasMore) return false
+          const last = result.events.at(-1)
+          if (!last) return false
+          cursorAfter = last.durable.seq
+        }
+      }).pipe(Effect.orElseSucceed(() => false))
 
     const lastAssistantSummary = (sessionID: string) =>
       sessions.context(sessionID as SessionSchema.ID).pipe(
@@ -213,23 +221,32 @@ const layer = Layer.effect(
         // - 从未活跃且连续 N 次不活跃 → 视为死机（此时才判定失败）
         let inactiveCount = 0
         let sawActive = false
-        const INACTIVE_WARN_THRESHOLD = 5 // 连续 5 次轮询 session 不活跃但无失败事件，认为可能死机
+        // 事件序游标：runner 每完成一段 LLM 输出/工具调用都会写入 durable 事件，
+        // 事件序前进说明该 session 正在正常工作。
+        let lastSequence = cursor
+        const INACTIVE_WARN_THRESHOLD = 5 // 连续 5 次轮询无活跃且无事件推进，认为可能死机
 
         for (;;) {
           const active = yield* (sessions.active as Effect.Effect<ReadonlySet<string>>) as Effect.Effect<Set<string>>
           if (abortedRuns.has(run.id)) {
             return { ok: false as const, error: `步骤 ${step.name} 已取消（工作流已中止）`, summary: "" }
           }
-          if (active.has(run.sessionID)) {
+          // 活跃信号 = session 在跑 或 事件序正在推进。
+          // 不能只看 active 集合：prompt 的 wake 注册与 executeStep 轮询启动之间
+          // 存在竞态窗口——快速步骤（几秒内完成）的首轮轮询可能恰在 wake 生效前，
+          // 若按「从未活跃计 5 次」判死机，会被正常快速步骤误杀。
+          const latest = yield* EventV2.latestSequence(db, run.sessionID)
+          if (active.has(run.sessionID) || latest !== lastSequence) {
             sawActive = true
-            inactiveCount = 0 // session 活跃，重置计数
+            inactiveCount = 0 // 活跃或事件推进，重置计数
+            lastSequence = latest
           } else {
             const failed = yield* stepFailedSince(run.sessionID, cursor)
             if (failed) {
               return { ok: false as const, error: `步骤 ${step.name} 执行失败（检测到步骤失败事件）`, summary: "" }
             }
             if (sawActive) {
-              // 活跃过 → 现在空闲，说明本次 prompt 已跑完
+              // 活跃过 → 现在空闲且事件序已稳定，说明本次 prompt 已跑完
               const summary = yield* lastAssistantSummary(run.sessionID)
               return { ok: true as const, summary }
             }
@@ -260,8 +277,6 @@ const layer = Layer.effect(
         }
       })
 
-    const patchSteps = (runID: string, run: WorkflowRun, steps: WorkflowRunStep[]) => updateRun(runID, { steps })
-
     /** 驱动一次运行直至结束（进程内 fiber） */
     const drive = (runID: string) =>
       Effect.gen(function* () {
@@ -286,25 +301,28 @@ const layer = Layer.effect(
             for (const step of transition.steps) {
               transitionSteps.push(step)
             }
-            if (transition.kind === "next") {
-              yield* patchSteps(runID, run, transitionSteps)
-              yield* updateRun(runID, { currentStepIndex: transition.currentStepIndex })
+            // steps 与 currentStepIndex 必须一次事务原子提交：分两次写时，
+            // 若 drive 在两步之间被中断/崩溃，DB 里 steps 已含新标记但索引未推进
+            // （或反之），重启后 currentStepIndex 回退导致步骤重复执行
+            // （或状态与实际执行错位）。retry 原地重试不改索引，仅写 steps。
+            if (transition.kind === "next" || transition.kind === "jump") {
+              yield* updateRun(runID, {
+                steps: transitionSteps,
+                currentStepIndex: transition.currentStepIndex,
+              })
               continue
             }
             if (transition.kind === "retry") {
-              yield* patchSteps(runID, run, transitionSteps)
+              yield* updateRun(runID, { steps: transitionSteps })
               continue
             }
-            if (transition.kind === "jump") {
-              yield* patchSteps(runID, run, transitionSteps)
-              yield* updateRun(runID, { currentStepIndex: transition.currentStepIndex })
-              continue
-            }
-            yield* patchSteps(runID, run, transitionSteps)
-            // 已中止的 run 不应被失败状态覆盖（abort 先写入 aborted）
+            // 已中止的 run 不应被失败状态覆盖（abort 先写入 aborted）：
+            // 仅在当前仍是 running 时才同事务写入 failed，否则只落 steps
             const latest = yield* readRun(runID)
             if (latest?.status === "running") {
-              yield* updateRun(runID, { status: "failed", error: transition.error })
+              yield* updateRun(runID, { steps: transitionSteps, status: "failed", error: transition.error })
+            } else {
+              yield* updateRun(runID, { steps: transitionSteps })
             }
             return
           }
@@ -340,7 +358,7 @@ const layer = Layer.effect(
             directory: run.directory,
             status: run.status,
             current_step_index: run.currentStepIndex,
-steps: [...run.steps],
+            steps: [...run.steps],
           }])
           if (!activeDrivers.has(runID)) {
             activeDrivers.add(runID)
@@ -362,10 +380,10 @@ steps: [...run.steps],
         }),
       get: (runID: string): Effect.Effect<WorkflowRun | undefined, Error> => readRun(runID),
       list: (directory?: string): Effect.Effect<WorkflowRun[], Error> =>
-        db.select().from(WorkflowRunTable).pipe(
-          Effect.map((rows) => rows.map((row) => decodeRun(row))),
-          Effect.map((runs) => (directory ? runs.filter((r) => r.directory === directory) : runs)),
-        ),
+        (directory
+          ? db.select().from(WorkflowRunTable).where(eq(WorkflowRunTable.directory, directory))
+          : db.select().from(WorkflowRunTable)
+        ).pipe(Effect.map((rows) => rows.map((row) => decodeRun(row)))),
       abort: (runID: string): Effect.Effect<void, Error> =>
         Effect.gen(function* () {
           const run = yield* readRun(runID)

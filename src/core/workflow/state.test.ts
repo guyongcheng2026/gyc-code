@@ -128,4 +128,15 @@ describe("transitionAfterStep 状态机", () => {
     if (t.kind !== "fail") return
     expect(t.steps[0]).toMatchObject({ status: "failed" })
   })
+
+  it("跳转目标指向当前或更早步骤：拒绝并终止（防无限循环）", () => {
+    const t = transitionAfterStep(
+      { steps: runSteps([{ stepId: "a" }, { stepId: "b" }]), index: 1, stepDef: step({ id: "b", onFailure: "a" }), def: def([step({ id: "a" }), step({ id: "b" })]), outcome: { ok: false, error: "失败", summary: "" } },
+      NOW,
+    )
+    expect(t.kind).toBe("fail")
+    if (t.kind !== "fail") return
+    expect(t.error).toContain("不是当前步骤之后的步骤")
+    expect(t.steps[1]).toMatchObject({ status: "failed" })
+  })
 })
