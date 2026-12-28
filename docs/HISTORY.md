@@ -11,10 +11,10 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 35 |
+| 总提交数 | 37 |
 | 首个提交日期 | 2026-12-13 |
 | 最近提交日期 | 2026-12-28 |
-| 当前 HEAD | `c3a9edc948` |
+| 当前 HEAD | `3724b0cc61` |
 
 > 采集时间：2026-12-28。
 <!-- AUTO:HISTORY_STATS:END -->
@@ -32,6 +32,8 @@
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
+| 2026-12-28 | `3724b0cc61` | fix: 修复发送提示词失败与乱码中断会话问题 |
+| 2026-12-28 | `b999cfaa13` | docs: 刷新 ATLAS/HISTORY 自动统计区 |
 | 2026-12-28 | `c3a9edc948` | fix(tool): 修复 read 与 bash 工具被安全加固提交改坏的执行路径 |
 | 2026-12-28 | `1799d925b6` | docs: 鍙栧悇鍙戠幇绋嬪簭鍜P0/P1/P2娴嬭瘯鍐欎箨锛屾墍浠ワ╁幓鎵嬫姇灏忎紶 |
 | 2026-12-28 | `70a177a645` | docs: 鍙栧悇灏忎紶鍒╂彃锛屾墍浠ワ╁幓鎵嬫姇灏忎紶锛屽睆寮傚父閮戒細P0/P1/P2 |
@@ -45,8 +47,6 @@
 | 2026-12-15 | `e8cdbe2d97` | fix: PTY ticket 校验顺序调整为先验 session 存在再消费 ticket |
 | 2026-12-15 | `84b61e2072` | feat: LLM 列表全部展示，移除 deprecated 过滤，免费可用项已在 sortModelOptions 中排前 |
 | 2026-12-15 | `6eb5cd13f6` | Bug 猎手修复：P0 子进程僵尸超时缩短+记忆抽取长度上限；P1 compaction structuredClone 兜底+worker 熔断自恢+shell 启动失败兜底；P2 worker-pool spawning 守卫 |
-| 2026-12-15 | `4ded893844` | 安全审查：添加 Microsoft/ 到 gitignore 并移除已跟踪的系统缓存文件 |
-| 2026-12-15 | `5ca4ee2eb5` | 安全审查修复：路径穿越防护（skill-store/patch/variable）、命令注入防护（reply/shell）、SQL 注入防护（drizzle insert）、XSS 消毒加固（Markdown）、权限掩码（filesystem）、进程信号限制（tui app） |
 
 > 完整历史：`git log --oneline`。阶段叙事见「三、阶段叙事」。
 <!-- AUTO:MILESTONES:END -->
