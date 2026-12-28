@@ -121,6 +121,7 @@
 - `src/gyccode/session/tools.ts` 的 `SessionTools.resolve()`：每个工具 `execute(args, options)` 内有 `plugin.trigger("tool.execute.before/after")` 插桩点。
 - 权限闸门：`Tool.Context.ask` → `Permission.Service.ask`；Hook 触发与权限耦合都接在此处。
 - 工具实现：`src/gyccode/tool/*.ts`（见「三、工具全景」）。
+- SSRF 防护基座：`src/gyccode/security/ssrf.ts`（`isPrivateHost`/`assertPublicHttpUrl`/`assertPublicResolution` 防 DNS rebinding/`redirectLoop` 逐跳复检），`webfetch` 与 `skill/discovery` 共用。
 - **工具数口径**：「三、工具全景」的 57 是 `src/gyccode/tool/` 下全部实现文件（含 `registry`/`schema`/`security`/`sandbox.*`/`truncate` 等基础设施）；对标报告/PPT 的「48 工具」指**可注册到会话的工具数**（`SessionTools.resolve()` 实际挂载）。两者口径不同，引用时须注明。
 
 ### 5.4 Hook 系统
