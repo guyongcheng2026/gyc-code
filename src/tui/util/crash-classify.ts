@@ -28,9 +28,31 @@ const RECOVERABLE_PATTERNS = [
   /database is locked|database table is locked|SQLITE_BUSY|SQLITE_LOCKED/i,
 ] as const
 
+/** 递归收集错误及 cause/error 链上的名称、消息与 SQLite 错误码。 */
+function errorChainText(reason: unknown, depth = 0): string {
+  if (depth > 5 || reason == null) return ""
+  if (typeof reason === "string") return reason
+  if (typeof reason !== "object") return String(reason)
+  const value = reason as {
+    name?: unknown
+    message?: unknown
+    code?: unknown
+    cause?: unknown
+    error?: unknown
+  }
+  const own = [value.name, value.message, value.code]
+    .filter((item) => typeof item === "string" && item.length > 0)
+    .join(" ")
+  const nested = [errorChainText(value.cause, depth + 1), errorChainText(value.error, depth + 1)].filter(Boolean)
+  return [own, ...nested].filter(Boolean).join(" ")
+}
+
 /** 判断一个 rejection/异常是否属于「可恢复的瞬时错误」（应记录而非崩溃）。 */
 export function isRecoverableRejection(reason: unknown): boolean {
-  const message = reason instanceof Error ? `${reason.name ?? ""} ${reason.message}` : String(reason)
+  // 必须递归检查 cause：Drizzle 的 DrizzleQueryError 只把 SQL 放在 message
+  // （"Failed query: insert into ..."），真正的 SQLITE_BUSY/"database is locked"
+  // 在 cause 里。只看顶层 message 会把它误判成致命缺陷并中断整个会话。
+  const message = errorChainText(reason)
   return RECOVERABLE_PATTERNS.some((pattern) => pattern.test(message))
 }
 

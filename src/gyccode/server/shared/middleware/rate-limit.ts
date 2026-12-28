@@ -1,6 +1,6 @@
 import { TooManyRequestsError } from "@gyccode/protocol/errors"
 import { RateLimit } from "@gyccode/protocol/middleware/rate-limit"
-import { Effect, Layer, Redacted } from "effect"
+import { Effect, Layer, Option, Redacted } from "effect"
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/unstable/http"
 // 与 httpapi 授权层（@/server/routes/instance/httpapi/server.ts）同源，
 // 消除双 ServerAuth 实例漂移（src/server/auth.ts 与 @/server/auth 两处定义）
@@ -69,6 +69,16 @@ export function take(key: string, authenticated: boolean): boolean {
   return allowed
 }
 
+/** 判断 socket 远端地址是否为本机 loopback（127.0.0.0/8、::1 及其 IPv4 映射）。 */
+export function isLoopbackAddress(address: string): boolean {
+  const value = address.trim().toLowerCase()
+  if (value === "::1" || value === "0:0:0:0:0:0:0:1") return true
+  if (value.startsWith("::ffff:")) return isLoopbackAddress(value.slice(7))
+  const parts = value.split(".")
+  if (parts.length !== 4 || parts[0] !== "127") return false
+  return parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255)
+}
+
 export function credentialsFromRequest(request: HttpServerRequest.HttpServerRequest): { username: string; password: string } {
   const match = /^Basic\s+([A-Za-z0-9+/=]+)$/i.exec(request.headers.authorization ?? "")
   if (!match) return { username: "anonymous", password: "" }
@@ -91,6 +101,18 @@ export const rateLimitLayer = Layer.effect(
     return RateLimit.of((effect) =>
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest
+        // 本机嵌入式 TUI（无密码 + loopback 连接）豁免限流：
+        // TUI 启动并发握手/首屏请求会瞬间超过 anonymous 新桶的 8 枚额度，
+        // 触发 429「请求过于频繁，请稍后重试」，表现为「发送提示词失败」甚至
+        // 主进程崩溃降级。该场景无密码可保护，且必须按远端地址判定 loopback，
+        // 不能只看 Host 头——远程连接伪造 Host: localhost 仍须受限流约束。
+        const localSingleUser =
+          !ServerAuth.required(authConfig) &&
+          Option.match(request.remoteAddress, {
+            onNone: () => false,
+            onSome: isLoopbackAddress,
+          })
+        if (localSingleUser) return yield* effect
         // WebSocket（PTY 长连接）建立后不逐帧计费，但握手请求本身与普通请求
         // 一样消耗 1 枚令牌——完全豁免会让伪造 Upgrade 头的握手洪水零成本
         // 绕过令牌桶。升级握手的特征判定统一在 authorization.ts 的

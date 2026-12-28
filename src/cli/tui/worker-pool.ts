@@ -107,7 +107,13 @@ export function createWorkerPool(opts: {
       resourceLimits: workerHeapLimits(),
     })
     currentWorker = worker
-    currentClient = Rpc.client<typeof rpc>(worker, { onActivity: touchActive })
+    // fetch 是 HTTP 桥：单次调用覆盖整个请求（含流式响应），长推理轮次可达十余分钟。
+    // 流的截止时间由 LLM 层的 first-token / 空闲超时与用户取消负责，这里必须关闭
+    // RPC 层的固定总时限，否则长轮次会被 RPC 层以「timed out after 300000ms」误杀。
+    currentClient = Rpc.client<typeof rpc>(worker, {
+      onActivity: touchActive,
+      methodTimeouts: { fetch: 0 },
+    })
 
     // Worker crash exit: log and auto-restart (with restart budget); TUI process survives,
     // session state restored from disk via InstanceStore.

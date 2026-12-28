@@ -54,6 +54,19 @@ describe("isRecoverableRejection", () => {
     expect(isRecoverableRejection(new Error("database table is locked"))).toBe(true)
   })
 
+  it("treats Drizzle-wrapped SQLite lock (cause chain) as recoverable", () => {
+    const cause = Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" })
+    const wrapped = new Error('Failed query: insert into "part" ("id", "data") values (?, ?) on conflict("id") do update set "data" = excluded."data"', {
+      cause,
+    })
+    expect(isRecoverableRejection(wrapped)).toBe(true)
+    expect(shouldExitOnUnhandledRejection(wrapped)).toBe(false)
+
+    // Effect 的 UnknownError 可能再包一层：error 字段或更深层 cause
+    const unknown = Object.assign(new Error("UnknownError"), { cause: wrapped })
+    expect(isRecoverableRejection(unknown)).toBe(true)
+  })
+
   it("treats non-Error values conservatively as fatal", () => {
     expect(isRecoverableRejection("plain string")).toBe(false)
     expect(isRecoverableRejection(undefined)).toBe(false)

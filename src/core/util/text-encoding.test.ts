@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { createFileDecoder, detectTextEncoding, encodeForWrite } from "./text-encoding"
+import { Effect, Stream } from "effect"
+import { createFileDecoder, decodeSubprocessStream, detectTextEncoding, encodeForWrite } from "./text-encoding"
 
 const utf8 = new TextEncoder().encode("hello 中文")
 const bom = new Uint8Array([0xef, 0xbb, 0xbf, ...utf8])
@@ -56,4 +57,26 @@ test("GBK 字节 roundtrip：探测->解码->编码->字节一致", () => {
   const encoding = detectTextEncoding(bytes)
   const text = new TextDecoder(encoding, { ignoreBOM: true }).decode(bytes)
   expect(encodeForWrite(text, encoding, false)).toEqual(bytes)
+})
+
+const collectDecoded = (chunks: Uint8Array[]) =>
+  Effect.runPromise(Stream.runCollect(decodeSubprocessStream(Stream.fromIterable(chunks)))).then((out) =>
+    Array.from(out).join(""),
+  )
+
+test("decodeSubprocessStream: ASCII 前缀后接 GBK 仍按 GB18030 解码（不再整段乱码）", async () => {
+  const ascii = new TextEncoder().encode("git : ")
+  const gbkText = new Uint8Array([0xd6, 0xd0, 0xce, 0xc4]) // 中文
+  expect(await collectDecoded([ascii, gbkText])).toBe("git : 中文")
+})
+
+test("decodeSubprocessStream: UTF-8 多字节字符跨 chunk 截断不产生乱码", async () => {
+  const bytes = new TextEncoder().encode("中文测试")
+  const chunks = [bytes.slice(0, 2), bytes.slice(2, 7), bytes.slice(7)]
+  expect(await collectDecoded(chunks)).toBe("中文测试")
+})
+
+test("decodeSubprocessStream: 纯 ASCII 流实时透传且内容不变", async () => {
+  const chunks = [new TextEncoder().encode("hello "), new TextEncoder().encode("world")]
+  expect(await collectDecoded(chunks)).toBe("hello world")
 })

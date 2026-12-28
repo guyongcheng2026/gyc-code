@@ -7,6 +7,7 @@ import { client, type Definition } from "./rpc"
 
 type Def = {
   echo: (input: { text: string }) => Promise<{ out: string }>
+  fetch: (input: { text: string }) => Promise<{ out: string }>
   hang: () => Promise<never>
 }
 
@@ -61,6 +62,21 @@ describe("rpc client", () => {
     await expect(promise).rejects.toThrow(/timed out/)
     // 超时后条目必须已清理，否则就是无界泄漏
     expect(rpc.pendingCount()).toBe(0)
+    rpc.dispose(new Error("test done"))
+  })
+
+  it("methodTimeouts 置 0 的方法不设超时（HTTP 桥 fetch 的长请求不被误杀）", async () => {
+    const { target, push, sent } = fakeTarget()
+    const rpc = client<Def>(target as never, { timeoutMs: 30, methodTimeouts: { fetch: 0 } })
+
+    const promise = rpc.call("fetch", { text: "long" })
+    await new Promise((r) => setTimeout(r, 80))
+    // 超过默认 timeoutMs 仍未 reject，说明该 method 的超时确实被关闭
+    expect(rpc.pendingCount()).toBe(1)
+
+    const request = lastRequest(sent)
+    push(JSON.stringify({ type: "rpc.result", id: request.id, result: { out: "late" } }))
+    expect(await promise).toEqual({ out: "late" })
     rpc.dispose(new Error("test done"))
   })
 

@@ -8,6 +8,7 @@ import {
   __bucketCountForTest,
   __resetBucketsForTest,
   credentialsFromRequest,
+  isLoopbackAddress,
   RATE_LIMIT_PARAMS,
   take,
 } from "./rate-limit"
@@ -82,6 +83,24 @@ describe("take — 内存有界", () => {
     for (let i = 0; i < MAX_BUCKETS; i++) if (take(`victim-${i}`, true)) survivors++
     expect(survivors).toBeGreaterThan(MAX_BUCKETS * 0.9)
     expect(survivors).toBeLessThanOrEqual(CAPACITY + MAX_BUCKETS)
+  })
+})
+
+describe("isLoopbackAddress", () => {
+  test("识别 IPv4 / IPv6 回环地址", () => {
+    expect(isLoopbackAddress("127.0.0.1")).toBe(true)
+    expect(isLoopbackAddress("127.8.9.10")).toBe(true)
+    expect(isLoopbackAddress("::1")).toBe(true)
+    expect(isLoopbackAddress("0:0:0:0:0:0:0:1")).toBe(true)
+    expect(isLoopbackAddress("::ffff:127.0.0.1")).toBe(true)
+  })
+
+  test("拒绝非回环地址与伪造字符串", () => {
+    expect(isLoopbackAddress("192.168.1.5")).toBe(false)
+    expect(isLoopbackAddress("10.0.0.1")).toBe(false)
+    expect(isLoopbackAddress("127.0.0.1.evil.com")).toBe(false)
+    expect(isLoopbackAddress("127.999.0.1")).toBe(false)
+    expect(isLoopbackAddress("localhost")).toBe(false)
   })
 })
 

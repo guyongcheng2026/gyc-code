@@ -26,7 +26,7 @@ export function resolve(
   if (process.platform === "win32" && Shell.ps(shell)) {
     return {
       file: shell,
-      args: ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command],
+      args: ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", Shell.psCommand(command)],
       useShell: false,
       options: { cwd, env, detached },
     }

@@ -4,6 +4,7 @@ import { closeSync, mkdirSync, openSync } from "node:fs"
 import { open, stat } from "node:fs/promises"
 import * as path from "node:path"
 import { Global } from "@gyccode/core/global"
+import { decodeBufferText } from "@gyccode/core/util/text-encoding"
 import { resolve } from "./command"
 
 export type BackgroundStatus = "running" | "exited" | "killed"
@@ -172,12 +173,22 @@ export async function tail(id: string, maxBytes: number) {
   if (!job) return undefined
   const info = await stat(job.outputPath).catch(() => undefined)
   if (!info || info.size === 0) return { job, text: "(no output)" }
-  const start = Math.max(0, info.size - maxBytes)
+  let start = Math.max(0, info.size - maxBytes)
   const handle = await open(job.outputPath, "r")
   try {
+    if (start > 0) {
+      // 截断点可能落在 UTF-8 多字节字符中间：跳过开头残缺的续字节，
+      // 否则严格解码会把整段 UTF-8 误判成 GB18030，反而解出乱码。
+      const probe = Buffer.alloc(Math.min(4, info.size - start))
+      await handle.read(probe, 0, probe.length, start)
+      let skip = 0
+      while (skip < probe.length && (probe[skip]! & 0xc0) === 0x80) skip++
+      start += skip
+    }
     const buffer = Buffer.alloc(info.size - start)
     await handle.read(buffer, 0, buffer.length, start)
-    const text = buffer.toString("utf-8")
+    // 兼容 Windows 下 GBK 输出（cmd 内建命令、旧工具），UTF-8 正常路径结果不变
+    const text = decodeBufferText(buffer)
     return { job, text: start > 0 ? "...earlier output omitted...\n" + text : text }
   } finally {
     await handle.close()

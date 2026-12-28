@@ -154,6 +154,19 @@ export function ps(file: string) {
   return meta(file)?.ps === true
 }
 
+/**
+ * Windows PowerShell 5.1 在 stdout 被重定向（管道）时默认按系统 OEM 代码页
+ * （中文系统为 GBK/936）输出，而 TUI/worker 统一按 UTF-8 解码，导致中文报错与
+ * 原生命令输出变成乱码（如 `git : ...` 后接 `����λ��`）。在命令前强制把
+ * PowerShell 自身的输出编码与管道编码切到 UTF-8；pwsh 7 本就是 UTF-8，设置无副作用。
+ */
+const PS_UTF8_OUTPUT_PREFIX =
+  "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $OutputEncoding=[System.Text.Encoding]::UTF8; "
+
+export function psCommand(command: string) {
+  return `${PS_UTF8_OUTPUT_PREFIX}${command}`
+}
+
 function info(file: string): Item {
   const item = full(file)
   const n = name(item)
@@ -207,7 +220,7 @@ export function args(file: string, command: string, cwd: string) {
       .replace(/\^/g, "^^")
     return ["/c", escaped]
   }
-  if (ps(file)) return ["-NoProfile", "-Command", command]
+  if (ps(file)) return ["-NoProfile", "-Command", psCommand(command)]
   return ["-c", command]
 }
 

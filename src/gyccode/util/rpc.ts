@@ -185,9 +185,10 @@ export function emit(event: string, data: unknown) {
   channel().post(JSON.stringify({ type: "rpc.event", event, data }))
 }
 
-// 默认单次 RPC 调用上限。worker 侧 handler 多为 LLM 流式请求，正常可达数分钟；
-// 取 5 分钟与 LLM 流空闲超时（src/llm/route/timeout.ts DEFAULT_STREAM_IDLE_TIMEOUT_MS=300s）
-// 对齐：连接真正卡死时先由 LLM 层以结构化 408 快速失败并走重试，RPC 不再多余等待 10 分钟。
+// 默认单次 RPC 调用上限，仅兜底「worker 卡死且通道彻底静默」的场景。
+// 注意这是「总时长」上限而非空闲超时：长耗时 handler 必须显式关闭（methodTimeouts 置 0），
+// 例如 HTTP 桥 method "fetch" 的单次调用覆盖整个请求与流式响应，可远超 5 分钟，
+// 其截止时间由 LLM 层的 first-token/空闲超时与用户取消负责（见 src/cli/tui/worker-pool.ts）。
 const DEFAULT_RPC_TIMEOUT_MS = (() => {
   const raw = process.env.GYCCODE_RPC_TIMEOUT_MS
   if (raw === undefined || raw.length === 0) return 5 * 60 * 1000

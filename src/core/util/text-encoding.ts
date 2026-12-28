@@ -48,46 +48,119 @@ export function decodeBufferText(bytes: Uint8Array): string {
   return createFileDecoder(detectTextEncoding(bytes)).decode(bytes)
 }
 
+function hasNonAscii(bytes: Uint8Array): boolean {
+  for (let i = 0; i < bytes.length; i++) {
+    if (bytes[i]! >= 0x80) return true
+  }
+  return false
+}
+
+type Utf8Scan = "valid" | "incomplete" | "invalid"
+
 /**
- * 子进程输出的流式自适应解码：首个 chunk 探测编码（UTF-8 严格失败回退 GB18030）。
- * 注意：TextDecoder 的流式跨 chunk 缓存仅对 UTF-8 有保证，GB18030 的未完成双字节
- * 序列会被丢弃（实测 D6 后接 D0 CE 会解成「形」而非「中」）。因此：
- *   - UTF-8 → 流式解码（实时输出，跨 chunk 正确）
- *   - GB18030 → 累积全部字节，流结束时一次性解码（Windows GBK 程序输出通常较小）
- * Windows 下兼容 GBK 程序输出（cmd 内建命令、旧工具）；非 Windows 输出仍为 UTF-8。
+ * 校验 UTF-8 字节序列。区分「尾部是多字节字符被 chunk 截断」与「确实不是 UTF-8」：
+ * 前者需要继续缓冲等待后续 chunk，后者才应判定为 GB18030。
+ */
+function scanUtf8(bytes: Uint8Array): Utf8Scan {
+  let i = 0
+  while (i < bytes.length) {
+    const b = bytes[i]!
+    if (b < 0x80) {
+      i++
+      continue
+    }
+    let need: number
+    if (b >= 0xc2 && b <= 0xdf) need = 1
+    else if (b >= 0xe0 && b <= 0xef) need = 2
+    else if (b >= 0xf0 && b <= 0xf4) need = 3
+    else return "invalid"
+    if (i + need >= bytes.length) {
+      // 尾字节不足：已到达的续字节仍必须合法，否则立即判非法
+      for (let j = i + 1; j < bytes.length; j++) {
+        if ((bytes[j]! & 0xc0) !== 0x80) return "invalid"
+      }
+      return "incomplete"
+    }
+    for (let j = 1; j <= need; j++) {
+      if ((bytes[i + j]! & 0xc0) !== 0x80) return "invalid"
+    }
+    const b1 = bytes[i + 1]!
+    // 过短编码 / 代理区 / 超出 Unicode 范围
+    if (b === 0xe0 && b1 < 0xa0) return "invalid"
+    if (b === 0xed && b1 >= 0xa0) return "invalid"
+    if (b === 0xf0 && b1 < 0x90) return "invalid"
+    if (b === 0xf4 && b1 >= 0x90) return "invalid"
+    i += need + 1
+  }
+  return "valid"
+}
+
+/**
+ * 子进程输出的流式自适应解码（Windows 中文环境兼容）。
+ *
+ * 不能只看首个 chunk 就锁定编码：Windows 上 PowerShell/cmd 的报错或原生工具输出
+ * 常以 ASCII 开头（如 `git : `），随后才是 GBK 字节；首 chunk 纯 ASCII 会被误判为
+ * UTF-8，后续 GBK 中文全部变成 U+FFFD 乱码（实测 2026-12-28 会话中出现）。
+ * 因此：
+ *   - 编码未定且累计缓冲仍为纯 ASCII：ASCII 在 UTF-8/GB18030 中字节一致，直接流式输出；
+ *   - 首次出现非 ASCII：缓冲并校验 UTF-8（允许尾部被 chunk 截断的 incomplete），
+ *     合法则切 UTF-8 流式解码，非法则切 GB18030 并累积到流结束一次性解码；
+ *   - 流结束时仍未定：按完整缓冲探测一次。
  */
 export function decodeSubprocessStream<R, E>(stream: Stream.Stream<Uint8Array, E, R>): Stream.Stream<string, E, R> {
   return Stream.unwrap(
     Effect.sync(() => {
-      const state: { encoding?: TextFileEncoding; utf8?: TextDecoder; pending: Uint8Array[] } = { pending: [] }
-      let total = 0
-      const decode = (bytes: Uint8Array): string => {
-        if (state.encoding === undefined) {
-          state.encoding = detectTextEncoding(bytes)
-          if (state.encoding === "utf-8") state.utf8 = new TextDecoder("utf-8")
-          else {
-            state.pending.push(bytes)
-            total += bytes.length
-            return ""
-          }
-        }
-        if (state.utf8) return state.utf8.decode(bytes, { stream: true })
+      const state: { encoding?: TextFileEncoding; utf8?: TextDecoder; pending: Uint8Array[]; total: number } = {
+        pending: [],
+        total: 0,
+      }
+      const push = (bytes: Uint8Array) => {
         state.pending.push(bytes)
-        total += bytes.length
+        state.total += bytes.length
+      }
+      const mergePending = (): Uint8Array => {
+        const merged = new Uint8Array(state.total)
+        let offset = 0
+        for (const bytes of state.pending) {
+          merged.set(bytes, offset)
+          offset += bytes.length
+        }
+        state.pending = []
+        state.total = 0
+        return merged
+      }
+      const decode = (bytes: Uint8Array): string => {
+        if (state.encoding === "utf-8") return state.utf8!.decode(bytes, { stream: true })
+        if (state.encoding === "gb18030") {
+          push(bytes)
+          return ""
+        }
+        if (state.pending.length === 0 && !hasNonAscii(bytes)) {
+          return new TextDecoder("utf-8").decode(bytes)
+        }
+        push(bytes)
+        const merged = mergePending()
+        const scan = scanUtf8(merged)
+        if (scan === "incomplete") {
+          push(merged)
+          return ""
+        }
+        if (scan === "valid") {
+          state.encoding = "utf-8"
+          state.utf8 = new TextDecoder("utf-8")
+          return state.utf8.decode(merged, { stream: true })
+        }
+        state.encoding = "gb18030"
+        push(merged)
         return ""
       }
       const flush = (): string => {
         if (state.encoding === "gb18030") {
-          const merged = new Uint8Array(total)
-          let offset = 0
-          for (const bytes of state.pending) {
-            merged.set(bytes, offset)
-            offset += bytes.length
-          }
-          state.pending = []
-          return new TextDecoder("gb18030").decode(merged)
+          return new TextDecoder("gb18030").decode(mergePending())
         }
-        return state.utf8?.decode() ?? ""
+        if (state.encoding === "utf-8") return state.utf8?.decode() ?? ""
+        if (state.pending.length === 0) return ""
+        return decodeBufferText(mergePending())
       }
       return stream.pipe(
         Stream.map((bytes) => decode(bytes)),
