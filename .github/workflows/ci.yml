@@ -51,4 +51,6 @@ jobs:
         continue-on-error: true
 
       - name: Test
-        run: bun run test
+        # CI 跑全量（排除 webapp）：`bun run test` 是本地稳定子集，只覆盖 6 个目录，
+        # 会漏掉 permission/tool/session/server/tui 等安全回归测试
+        run: bun run test:full

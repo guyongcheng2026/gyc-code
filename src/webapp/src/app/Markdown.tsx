@@ -6,6 +6,14 @@ const sanitizeHtml = (dirty: string) =>
     USE_PROFILES: { html: true, svg: false, mathMl: false },
     FORBID_ATTR: ['style', 'onerror', 'onload', 'onclick', 'onmouseover', 'onmouseout'],
   })
+// KaTeX 输出依赖内联 style（strut 高度/上下标定位）、SVG（\sqrt 根号）与 MathML（无障碍层），
+// 通用消毒禁用 style/svg/mathMl 会把公式排版剥离成错位文本。KaTeX trust:false 时只输出
+// 自身生成的数值样式与已知元素，不会产出用户可控的 style/href，故单独放开这三项。
+const sanitizeKatexHtml = (dirty: string) =>
+  DOMPurify.sanitize(dirty, {
+    USE_PROFILES: { html: true, svg: true, mathMl: true },
+    FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onmouseout'],
+  })
 import { highlightCode, supportedLang } from "./highlight"
 import "katex/dist/katex.min.css"
 
@@ -50,7 +58,7 @@ const MathTex = memo(function MathTex({ tex, display }: { tex: string; display: 
   return (
     <span
       className={display ? "md-math-block" : "md-math-inline"}
-      dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }}
+      dangerouslySetInnerHTML={{ __html: sanitizeKatexHtml(html) }}
     />
   )
 })

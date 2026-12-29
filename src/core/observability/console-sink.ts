@@ -79,7 +79,8 @@ export function installConsoleLogSink(file: string, options: ConsoleSinkOptions 
 
   console.warn = (...args: unknown[]) => write("Warn", args)
   console.error = (...args: unknown[]) => write("Error", args)
-  if (options.redirectStreams === true) {
+  const redirected = options.redirectStreams === true
+  if (redirected) {
     process.stdout.write = streamWrite("Info")
     process.stderr.write = streamWrite("Warn")
   }
@@ -87,8 +88,11 @@ export function installConsoleLogSink(file: string, options: ConsoleSinkOptions 
   return () => {
     console.warn = original.warn
     console.error = original.error
-    process.stdout.write = original.out
-    process.stderr.write = original.err
+    // 未接管流时不得覆盖他人对 stdout/stderr 的改动（主进程渲染器就写在那里）
+    if (redirected) {
+      process.stdout.write = original.out
+      process.stderr.write = original.err
+    }
   }
 }
 

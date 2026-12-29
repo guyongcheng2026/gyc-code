@@ -359,12 +359,31 @@ export class SQLiteEffectInsertBase<
 applyEffectWrapper(SQLiteEffectInsertBase)
 
 /**
+ * 从 drizzle SQL 片段里提取「拼接进 SQL 文本的字面量」。
+ * Drizzle 的 SQL 对象只有 queryChunks，没有 .sql 字符串属性；直接读 .sql 会得到
+ * undefined，导致安全检查恒为空操作。这里递归遍历 queryChunks，只取 StringChunk
+ * 的字面量文本与嵌套 SQL，跳过 Param（绑定参数不会拼进 SQL 文本，用户数据里的
+ * `--` 等字符不应造成误报）。
+ */
+function collectSqlChunkText(fragment: unknown): string {
+  if (typeof fragment === 'string') return fragment
+  if (fragment === null || typeof fragment !== 'object') return ''
+  if (Array.isArray(fragment)) return fragment.map(collectSqlChunkText).join('')
+  const chunk = fragment as { queryChunks?: unknown; value?: unknown }
+  if (Array.isArray(chunk.queryChunks)) return chunk.queryChunks.map(collectSqlChunkText).join('')
+  if (Array.isArray(chunk.value) && chunk.value.every((v) => typeof v === 'string')) {
+    return (chunk.value as string[]).join('')
+  }
+  return ''
+}
+
+/**
  * 防御性检查：SQL 片段不应来自外部用户输入，防止 SQL 注入。
  * 检查常见的注入模式：分号分隔的多语句、行尾注释、块注释标记。
  */
 function assertSqlFragmentSafe(fragment: SQL | undefined, name: string): void {
   if (fragment === undefined) return
-  const sqlStr = typeof fragment === 'string' ? fragment : (fragment as { sql?: string }).sql ?? ''
+  const sqlStr = collectSqlChunkText(fragment)
   const dangerousPatterns = [
     /;\s*(DROP|DELETE|UPDATE|INSERT|CREATE|ALTER|ATTACH|DETACH|VACUUM|REINDEX|PRAGMA)/i,
     /--\s*$/,

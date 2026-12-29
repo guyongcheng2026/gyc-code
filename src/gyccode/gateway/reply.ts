@@ -215,6 +215,16 @@ function armKillTimer(kill: (sig?: NodeJS.Signals | number) => unknown, timeoutM
  */
 async function spawnTask(description: string): Promise<TaskOutcome> {
   const cwd = process.cwd() || "C:\\gyc-code"
+  // description 来自用户输入，作为进程参数传递（避免 shell 注入），
+  // 但仍需对内容做长度与字符校验，防止注入控制字符或异常长参数。
+  // 两个运行时路径必须一致校验；换行/制表符是合法文本（/run 支持多行任务），放行。
+  if (!description || description.length > 200 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(description)) {
+    return {
+      stdout: "",
+      stderr: `任务描述非法：必须为非空、不超过 200 字符、不含控制字符`,
+      exitCode: 1,
+    }
+  }
   if (Runtime.isBunRuntime) {
     const proc = Bun.spawn(
       [
@@ -249,15 +259,6 @@ async function spawnTask(description: string): Promise<TaskOutcome> {
   // Node 路径（生产 dist）
   const { spawn } = await import("node:child_process")
   const entry = resolveNodeTaskEntry(cwd)
-  // description 来自用户输入，作为进程参数传递（避免 shell 注入），
-  // 但仍需对内容做长度与字符校验，防止注入控制字符或异常长参数。
-  if (!description || description.length > 200 || /[\x00-\x1f\x7f]/.test(description)) {
-    return {
-      stdout: "",
-      stderr: `任务描述非法：必须为非空、不超过 200 字符、不含控制字符`,
-      exitCode: 1,
-    }
-  }
   return await new Promise<TaskOutcome>((resolve, reject) => {
     const proc = spawn(process.execPath, [entry, "run", description, "--yolo"], {
       cwd,

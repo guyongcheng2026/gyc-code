@@ -245,25 +245,35 @@ const webhookRoute = HttpRouter.use((router) =>
               // 进程可能已退出
             }
           }, 120_000)
-          const [stdout, stderrText, exitCode] = await Promise.all([
+          const collect = (stream: NodeJS.ReadableStream | null) =>
             new Promise<string>((resolve) => {
+              if (!stream) return resolve("")
               let data = ""
-              child.stdout!.setEncoding("utf8")
-              child.stdout!.on("data", (chunk: string) => (data += chunk))
-              child.stdout!.on("end", () => resolve(data))
-            }),
-            new Promise<string>((resolve) => {
-              let data = ""
-              child.stderr!.setEncoding("utf8")
-              child.stderr!.on("data", (chunk: string) => (data += chunk))
-              child.stderr!.on("end", () => resolve(data))
-            }),
-            new Promise<number | null>((resolve) => {
-              child.once("exit", (code) => resolve(code))
-            }),
-          ])
-          clearTimeout(timer)
-          return { stdout, stderrText, exitCode }
+              stream.setEncoding("utf8")
+              stream.on("data", (chunk: string) => (data += chunk))
+              stream.on("end", () => resolve(data))
+              // spawn 失败时流可能只发 close 不发 end，兜底避免 Promise 挂起
+              stream.on("close", () => resolve(data))
+            })
+          let spawnFailure: Error | undefined
+          const exited = new Promise<number | null>((resolve) => {
+            child.once("exit", (code) => resolve(code))
+            // 无 error 监听时 spawn 失败（如 ENOENT）会抛未捕获异常，且 exit 永不触发导致请求挂起
+            child.once("error", (cause: Error) => {
+              spawnFailure = cause
+              resolve(null)
+            })
+          })
+          try {
+            const [stdout, stderrText, exitCode] = await Promise.all([collect(child.stdout), collect(child.stderr), exited])
+            return {
+              stdout,
+              stderrText: spawnFailure ? `spawn 失败：${spawnFailure.message}` : stderrText,
+              exitCode,
+            }
+          } finally {
+            clearTimeout(timer)
+          }
         })
         // 合规：远程触发必须留痕（任务与退出码），并写入 error_audit 表参与留存策略
         yield* Effect.logInfo("webhook.run", {
