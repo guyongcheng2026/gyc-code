@@ -11,23 +11,23 @@
 <!-- AUTO:STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 源码文件（.ts + .tsx，排除 node_modules/dist/gen） | 1842 |
-| 源码总行数 | 262,269 |
+| 源码文件（.ts + .tsx，排除 node_modules/dist/gen） | 1843 |
+| 源码总行数 | 262,886 |
 
 | 模块 | 文件数 | 行数 |
 |---|---|---|
-| `src/gyccode/` | 618 | 101,613 |
-| `src/tui/` | 335 | 51,244 |
-| `src/core/` | 432 | 47,834 |
+| `src/gyccode/` | 619 | 102,105 |
+| `src/tui/` | 335 | 51,263 |
+| `src/core/` | 432 | 47,911 |
 | `src/cli/` | 110 | 20,666 |
 | `src/llm/` | 64 | 10,826 |
 | `src/protocol/` | 98 | 9,066 |
 | `src/codemode/` | 25 | 6,972 |
-| `src/webapp/` | 76 | 6,878 |
+| `src/webapp/` | 76 | 6,888 |
 | `src/schema/` | 66 | 3,825 |
-| `src/effect-drizzle-sqlite/` | 18 | 3,345 |
+| `src/effect-drizzle-sqlite/` | 18 | 3,364 |
 
-> 采集时间：2026-12-28 · 口径见「七、数据口径」。
+> 采集时间：2026-12-29 · 口径见「七、数据口径」。
 <!-- AUTO:STATS:END -->
 
 ## 二、命令全景（自动）
@@ -83,11 +83,11 @@
 ## 四、测试规模（自动）
 
 <!-- AUTO:TESTS:BEGIN -->
-测试文件共 **366** 个（全仓 *.test.ts(x)，含 webapp）。
+测试文件共 **367** 个（全仓 *.test.ts(x)，含 webapp）。
 
 | 模块 | 测试文件数 |
 |---|---|
-| `src/gyccode/` | 182 |
+| `src/gyccode/` | 183 |
 | `src/tui/` | 85 |
 | `src/core/` | 65 |
 | `src/webapp/` | 16 |

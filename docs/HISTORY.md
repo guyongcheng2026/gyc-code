@@ -11,12 +11,12 @@
 <!-- AUTO:HISTORY_STATS:BEGIN -->
 | 指标 | 数值 |
 |---|---|
-| 总提交数 | 42 |
+| 总提交数 | 49 |
 | 首个提交日期 | 2026-12-13 |
-| 最近提交日期 | 2026-12-28 |
-| 当前 HEAD | `2a0dacc4af` |
+| 最近提交日期 | 2026-12-29 |
+| 当前 HEAD | `6fd7a3153e` |
 
-> 采集时间：2026-12-28。
+> 采集时间：2026-12-29。
 <!-- AUTO:HISTORY_STATS:END -->
 
 ## 二、近期里程碑（自动）
@@ -26,12 +26,19 @@
 
 | 月份 | 提交 | 说明 |
 |---|---|---|
-| 2026-12 | `84b61e2072` | feat: LLM 列表全部展示，移除 deprecated 过滤，免费可用项已在 sortModelOptions 中排前 |
+| 2026-12 | `af7d867b65` | feat: 新增 /rsi 斜杠命令与 RSI 递归自我改进技能 |
 
 ### 2.2 最近 15 条提交
 
 | 日期 | 提交 | 说明 |
 |---|---|---|
+| 2026-12-29 | `6fd7a3153e` | fix(tui): 修复启动即崩——opentui 0.9.17 资源属主必填（SyntaxStyle/TextBuffer） |
+| 2026-12-29 | `896ddcf38b` | build: 重建 dist 并同步 webapp manifest（含 /rsi 命令与 RSI 技能） |
+| 2026-12-29 | `af7d867b65` | feat: 新增 /rsi 斜杠命令与 RSI 递归自我改进技能 |
+| 2026-12-29 | `0528075187` | RSI 阶段 0-4 实现：沙箱、边界守卫、快照钩子、提示词优化、自重构流水线、覆盖率基线、四岗分离性质测试、分支金丝雀、漏洞闭环、季度治理复盘 |
+| 2026-12-29 | `8fe3d909b3` | fix(security): 落地第二轮安全审查 P0-P2 整改（工具输出不可信包裹、沙箱接线、grep 敏感屏蔽、鉴权 loopback 限定、限流收敛、审计覆盖与脱敏、记忆加密、postinstall 基准、SM4 MAC、dpapi 密钥迁移、weixin 凭证加密、KaTeX 消毒） |
+| 2026-12-29 | `bd4e369039` | fix: 修复安全复查遗留问题（控制台流重定向恢复、SQL 片段校验、网关参数校验前置、webhook spawn 兜底、KaTeX 消毒、CI 全量测试） |
+| 2026-12-28 | `fd0ca282cf` | docs: refresh ATLAS/HISTORY auto stats after workflow review fixes |
 | 2026-12-28 | `2a0dacc4af` | fix(workflow): 修复执行判定竞态、失败事件漏检与状态非原子提交 |
 | 2026-12-28 | `e4e0964bd1` | docs: ATLAS 语义区补充 SSRF 防护基座说明 |
 | 2026-12-28 | `22ad1302fb` | docs: 刷新 ATLAS/HISTORY 自动统计区 |
@@ -40,13 +47,6 @@
 | 2026-12-28 | `3724b0cc61` | fix: 修复发送提示词失败与乱码中断会话问题 |
 | 2026-12-28 | `b999cfaa13` | docs: 刷新 ATLAS/HISTORY 自动统计区 |
 | 2026-12-28 | `c3a9edc948` | fix(tool): 修复 read 与 bash 工具被安全加固提交改坏的执行路径 |
-| 2026-12-28 | `1799d925b6` | docs: 鍙栧悇鍙戠幇绋嬪簭鍜P0/P1/P2娴嬭瘯鍐欎箨锛屾墍浠ワ╁幓鎵嬫姇灏忎紶 |
-| 2026-12-28 | `70a177a645` | docs: 鍙栧悇灏忎紶鍒╂彃锛屾墍浠ワ╁幓鎵嬫姇灏忎紶锛屽睆寮傚父閮戒細P0/P1/P2 |
-| 2026-12-28 | `6610ef5112` | security: 完成 AI 渗透防线与供应链全面加固（P0-P2） |
-| 2026-12-27 | `65ed66172b` | docs: 同步操作手册与产品介绍 PPT（workflow 端到端打通） |
-| 2026-12-27 | `61a27c2fb3` | fix: 打通 workflow 端到端执行（服务端供值 WorkflowV2、驱动 fiber 挂服务层 scope、stepFailedSince 改有界查询、CLI start 轮询至结束） |
-| 2026-12-16 | `afda00b7d7` | 鸿蒙PC 6.1移植 P0-P2：运行时探测收敛、Bun API清除、TUI平台包降级、mksh支持、OHOS预检与交叉编译脚本 |
-| 2026-12-15 | `8179ff48ba` | fix: SEC3 过滤模型/工具输出中的危险终端控制序列（保留 SGR 颜色） |
 
 > 完整历史：`git log --oneline`。阶段叙事见「三、阶段叙事」。
 <!-- AUTO:MILESTONES:END -->
