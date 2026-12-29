@@ -15,6 +15,7 @@ import PROMPT_REVIEW from "./template/review.txt"
 import PROMPT_SKILL_CREATE from "./template/skill-create.txt"
 import PROMPT_PLAN from "./template/plan.txt"
 import PROMPT_STATUS from "./template/status.txt"
+import PROMPT_RSI from "./template/rsi.txt"
 import { LegacyEvent } from "@gyccode/schema/legacy-event"
 
 type State = {
@@ -55,6 +56,7 @@ export const Default = {
   SKILL_CREATE: "skill-create",
   PLAN: "plan",
   STATUS: "status",
+  RSI: "rsi",
   TEST: "test",
   LINT: "lint",
   TYPECHECK: "typecheck",
@@ -156,9 +158,20 @@ const layer = Layer.effect(
         description: "查看项目状态：git 状态、后台任务、进行中的 todo",
         source: "command",
         get template() {
-          return PROMPT_STATUS
+          return PROMPT_STATUS.replace("${path}", ctx.worktree)
         },
         hints: hints(PROMPT_STATUS),
+      }
+
+      commands[Default.RSI] = {
+        name: Default.RSI,
+        description: "RSI 递归自我改进：沙箱→快照→修改→验证→审批（五阶段流程）",
+        source: "command",
+        get template() {
+          return PROMPT_RSI
+        },
+        subtask: true,
+        hints: hints(PROMPT_RSI),
       }
 
       commands[Default.TEST] = {

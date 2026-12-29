@@ -1,0 +1,50 @@
+RSI 递归自我改进流程启动。
+
+目标：$ARGUMENTS
+
+请按照以下五阶段流程执行：
+
+## 阶段 0：基础设施与安全边界（前置条件）
+
+1. 运行边界守卫检查：`bun scripts/lint-boundary.mjs`
+2. 为待修改文件打前置快照：`bun scripts/rsi-snapshot.mjs <files>`
+3. 如需执行不可信代码，使用沙箱：`bun scripts/sandbox-run.mjs -- <command>`
+
+**保护路径**（禁止修改）：
+- src/gyccode/permission/
+- src/core/audit/
+- src/core/kms/
+- src/core/credential/
+
+## 阶段 1：L0 元数据层受控自优化（如适用）
+
+1. 分析历史数据：`bun scripts/prompt-optimize.mjs`
+2. 运行 A/B 测试：`GYCCODE_PROMPT_OPTIMIZE_DRY_RUN=0 bun scripts/prompt-optimize.mjs --ab-test`
+3. 应用最优变体（需人工审批）
+
+## 阶段 2：L1 业务代码层受控自重构（如适用）
+
+1. 分析候选目标：`bun scripts/rsi-refactor.mjs`
+2. 执行重构：`GYCCODE_RSI_REFACTOR_DRY_RUN=0 bun scripts/rsi-refactor.mjs --run <target>`
+3. 验证链：单测 + SAST + typecheck + bun audit
+4. 覆盖率基线对比：`bun scripts/coverage-baseline.mjs --check`
+
+## 阶段 3：L2 架构级自我演进（如适用）
+
+1. 运行性质测试：`bun test src/gyccode/permission/four-separation.property.test.ts`
+2. 分支金丝雀：`bun scripts/rsi-canary.mjs --create <name>`
+3. 回滚演练：`bun scripts/rsi-canary.mjs --drill`
+
+## 阶段 4：持续元优化与治理（如适用）
+
+1. 漏洞闭环：`bun scripts/rsi-vuln-loop.mjs`
+2. 季度治理复盘：`bun scripts/rsi-governance-review.mjs`
+
+## 安全约束
+
+- 不可越界修改保护路径
+- 必须可回滚（5 秒内恢复）
+- 必须有人工回环（核心路径需审批）
+- 必须有形式化边界（lint-boundary 拦截）
+
+请根据用户目标选择合适的阶段执行，并在每个阶段完成后汇报结果。
