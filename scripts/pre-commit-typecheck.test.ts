@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { tmpdir } from "node:os"
 import {
   buildIncrementalTsconfig,
+  filterStagedDiagnostics,
   MIN_FULL_TYPECHECK_FREE_MEM_MB,
   runIncrementalTypecheck,
   shouldDowngradeTypecheck,
@@ -37,6 +38,77 @@ describe("类型门禁的内存降级判定", () => {
   it("阈值可注入", () => {
     expect(shouldDowngradeTypecheck(1500, 1024)).toBe(false)
     expect(shouldDowngradeTypecheck(1500, 2048)).toBe(true)
+  })
+})
+
+describe("降级门禁的诊断归属过滤", () => {
+  // 背景：include 闭包会把未暂存文件（schema.gen.ts / migration 等存量类型债）
+  // 拉进编译，tsc exit code 无法区分错误归属；不过滤则任何 src 提交都会被
+  // 存量债务拦下（2026-12-29：312 条闭包债务卡死渲染器修复提交）。
+  const STAGED = ["src/tui/component/prompt/index.tsx"]
+
+  it("仅闭包债务（无暂存文件诊断）时 stagedCount 为 0", () => {
+    const r = filterStagedDiagnostics(
+      {
+        code: 2,
+        out: [
+          "src/core/database/schema.gen.ts(15,21): error TS2345: Argument of type 'string' is not assignable to parameter of type 'SQLWrapper<unknown>'.",
+          "src/tui/component/dialog-skill.tsx(38,43): error TS7006: Parameter 'skill' implicitly has an 'any' type.",
+        ].join("\n"),
+        err: "",
+      },
+      STAGED,
+    )
+    expect(r.stagedCount).toBe(0)
+    expect(r.otherCount).toBe(2)
+    expect(r.stagedLines).toEqual([])
+  })
+
+  it("暂存文件自身的 error 被拦下并按行展示", () => {
+    const r = filterStagedDiagnostics(
+      {
+        code: 2,
+        out: [
+          "src/core/database/schema.gen.ts(15,21): error TS2345: string not assignable to SQLWrapper<unknown>.",
+          "src/tui/component/prompt/index.tsx(272,9): error TS2339: Property 'markDirty' does not exist on type 'Readonly<Layout>'.",
+        ].join("\n"),
+        err: "",
+      },
+      STAGED,
+    )
+    expect(r.stagedCount).toBe(1)
+    expect(r.otherCount).toBe(1)
+    expect(r.stagedLines[0]).toContain("prompt/index.tsx(272,9)")
+  })
+
+  it("路径归一化：反斜杠与 ./ 前缀仍能命中暂存列表", () => {
+    const r = filterStagedDiagnostics(
+      {
+        code: 2,
+        out: ".\\src\\tui\\component\\prompt\\index.tsx(10,5): error TS7006: Parameter 'x' implicitly has an 'any' type.",
+        err: "",
+      },
+      STAGED,
+    )
+    expect(r.stagedCount).toBe(1)
+  })
+
+  it("stderr 里的诊断同样解析（tsc 崩溃输出走 stderr）", () => {
+    const r = filterStagedDiagnostics({ code: 1, out: "", err: "src/tui/component/prompt/index.tsx(1,1): error TS1005: boom" }, STAGED)
+    expect(r.stagedCount).toBe(1)
+  })
+
+  it("非 error 诊断（warning）与普通文本不计数", () => {
+    const r = filterStagedDiagnostics(
+      {
+        code: 0,
+        out: "src/tui/component/prompt/index.tsx(3,1): warning TS6133: unused\nsrc/tui/component/prompt/index.tsx is up to date",
+        err: "",
+      },
+      STAGED,
+    )
+    expect(r.stagedCount).toBe(0)
+    expect(r.otherCount).toBe(0)
   })
 })
 

@@ -185,6 +185,42 @@ for (const name of ["index.bun.js", "index.js"]) {
   }
 }
 
+// ── 6. @opentui/core 过期测量句柄容错 patch ──────────────────────
+// 0.9.17 原生帧步进对已销毁/已换代节点的测量回调会抛
+// "Native scene returned a stale measurement handle"，逐帧抛错 → 界面冻结 →
+// RenderHealthMonitor 熔断降级退出。该 patch 改为写 NaN 尺寸返回，不再抛错。
+// node / bun 两种 chunk 变体都必须打上，否则对应运行时会缺防护。
+{
+  let sawAnchor = false;
+  const variants = [];
+  for (const name of listFiles(coreDir)) {
+    if (!/^chunk-(node|bun)-.*\.js$/.test(name)) continue;
+    try {
+      const src = fs.readFileSync(path.join(coreDir, name), "utf8");
+      const ok = src.includes("new Float32Array(toArrayBuffer(output, 0, 8)).set(new Float32Array([NaN, NaN]))");
+      // 打完补丁后原始错误文案已被替换掉，故「锚点存在」必须同时接受两种形态
+      if (!src.includes("Native scene returned a stale measurement handle") && !ok) continue;
+      sawAnchor = true;
+      variants.push({ name, ok });
+    } catch {}
+  }
+  if (!sawAnchor) {
+    results.push({
+      name: "@opentui/core 过期测量句柄容错",
+      ok: false,
+      reason: "未找到 stale measurement handle 锚点（上游结构已变或上游已自行修复）",
+    });
+  } else {
+    for (const v of variants) {
+      results.push({
+        name: `@opentui/core 过期测量句柄容错（${v.name}）`,
+        ok: v.ok,
+        reason: v.ok ? undefined : "过期测量句柄仍会抛错，渲染循环逐帧失败并触发熔断降级退出",
+      });
+    }
+  }
+}
+
 const failed = results.filter((r) => !r.ok);
 
 console.log("[gyc-patch] 补丁链校验：");

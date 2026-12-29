@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import { For, Show, createSignal } from "solid-js"
-import { SyntaxStyle, TextBuffer } from "@opentui/core"
+import { SyntaxStyle, TextBuffer, TextareaRenderable as TextareaClass } from "@opentui/core"
 import { createTestRenderer } from "@opentui/core/testing"
 import { render } from "@opentui/solid"
 
@@ -120,5 +120,27 @@ describe("opentui 渲染路径回归", () => {
     await setup.renderOnce()
     const frame = setup.captureCharFrame()
     expect(frame).toContain("第 0 行文字。")
+  }, 60_000)
+
+  // 2026-12-29 排查：升级 0.9.17 后 prompt 的粘贴 / tui.prompt.append 路径
+  // 调用 (input as any).getLayout?.().markDirty()，而 0.9.17 的 getLayout()
+  // 返回纯数据 Layout（yoga.d.ts:184 仅六个数字字段），markDirty 不存在，
+  // 必抛 TypeError → uncaughtException → 降级退出（日志 14 次，表现为
+  // 「渲染器频繁退出」）。本测试锁住两个契约：旧调用必炸的根因、新调用
+  // （invalidateIntrinsicSize）的安全。
+  it("prompt 强制重排契约：getLayout() 无 markDirty，insertText 后 invalidateIntrinsicSize 不抛", async () => {
+    const setup = await createTestRenderer({ width: 80, height: 6 })
+    try {
+      const style = SyntaxStyle.create(setup.renderer.nativeScene)
+      const textarea = new TextareaClass(setup.renderer, { syntaxStyle: style })
+      const layout = textarea.getLayout() as unknown as Record<string, unknown>
+      expect(layout.markDirty).toBeUndefined()
+      textarea.insertText("粘贴文本内容")
+      expect(() => textarea.invalidateIntrinsicSize()).not.toThrow()
+      await setup.renderOnce()
+      textarea.destroy()
+    } finally {
+      await setup.dispose()
+    }
   }, 60_000)
 })

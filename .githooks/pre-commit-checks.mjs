@@ -147,6 +147,39 @@ export function shouldDowngradeTypecheck(
   return freeMemMB < thresholdMB
 }
 
+/** 归一化 tsc 诊断里的文件路径，便于与暂存列表比对（\ → /，去 ./ 前缀）。 */
+function normalizeDiagPath(p) {
+  return p.replace(/\\/g, "/").replace(/^\.\//, "")
+}
+
+/**
+ * 降级类型门禁的诊断归属过滤：只统计暂存文件行上的 error。
+ *
+ * 为什么需要：降级 tsconfig 的 include 会把暂存文件的依赖闭包整体拉进编译，
+ * 闭包里未暂存文件（schema.gen.ts / migration 等存量类型债）的诊断也会出现
+ * 在 tsc 输出中，而 exit code 无法区分错误归属——不过滤则任何 src 提交都会
+ * 被存量债务拦下（2026-12-29 实证：312 条闭包债务卡死渲染器修复提交）。
+ * 与 shouldDowngradeTypecheck 注释声明的边界一致：「未暂存文件的跨文件错误
+ * 不在本次检查范围内」。
+ *
+ * tsc 诊断行格式：`path(line,col): error TSxxxx: message`。
+ * @returns {{ stagedLines: string[], stagedCount: number, otherCount: number }}
+ */
+export function filterStagedDiagnostics(result, files) {
+  const staged = new Set(files.map(normalizeDiagPath))
+  const lines = `${String(result.out ?? "")}\n${String(result.err ?? "")}`.split("\n")
+  const stagedLines = []
+  let otherCount = 0
+  const re = /^\s*(.+?)\(\d+,\d+\):\s+error\s+TS\d+/
+  for (const line of lines) {
+    const m = line.match(re)
+    if (!m) continue
+    if (staged.has(normalizeDiagPath(m[1]))) stagedLines.push(line.trim())
+    else otherCount += 1
+  }
+  return { stagedLines, stagedCount: stagedLines.length, otherCount }
+}
+
 /**
  * 增量类型门禁的临时 tsconfig 内容。
  *
@@ -284,7 +317,31 @@ export function runChecks(options = {}) {
       ? `（内存自适应降级：可用内存 ${freeMemMB}MB < ${MIN_FULL_TYPECHECK_FREE_MEM_MB}MB，仅检查 ${srcTsFiles.length} 个暂存文件；未暂存文件的跨文件错误不在本次范围）`
       : ""
     const title = `类型门禁 tsc --noEmit${note}`
-    checks.push(r.code === 0 ? pass("typecheck", title, srcTsFiles) : fail("typecheck", title, r, srcTsFiles))
+    if (downgraded && r.code !== 0) {
+      // 降级模式下 exit code 被闭包存量债务污染：按设计边界只拦暂存文件
+      // 自身的 error，未暂存文件的诊断计数后放行（详见 filterStagedDiagnostics）。
+      const filtered = filterStagedDiagnostics(r, srcTsFiles)
+      if (filtered.stagedCount === 0) {
+        checks.push(
+          pass(
+            "typecheck",
+            `类型门禁 tsc --noEmit（降级：暂存文件 0 诊断；闭包存量 ${filtered.otherCount} 条不拦截）`,
+            srcTsFiles,
+          ),
+        )
+      } else {
+        checks.push(
+          fail(
+            "typecheck",
+            `类型门禁 tsc --noEmit（降级：暂存文件 ${filtered.stagedCount} 条诊断）`,
+            { code: 1, out: filtered.stagedLines.join("\n"), err: "" },
+            srcTsFiles,
+          ),
+        )
+      }
+    } else {
+      checks.push(r.code === 0 ? pass("typecheck", title, srcTsFiles) : fail("typecheck", title, r, srcTsFiles))
+    }
   }
 
   return { ok: checks.every((c) => c.status !== "fail"), checks }
