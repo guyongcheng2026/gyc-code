@@ -1,0 +1,8 @@
+{
+  "timestamp": "2026-12-29T06:58:34.524Z",
+  "testsPassed": 706,
+  "testsFailed": 6,
+  "totalTests": 712,
+  "totalFiles": 87,
+  "note": "简化基线：bun test --coverage 在当前环境崩溃，改用测试通过数作为代理指标"
+}

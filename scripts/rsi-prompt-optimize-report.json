@@ -1,0 +1,41 @@
+{
+  "timestamp": "2026-12-29T06:52:18.637Z",
+  "historicalData": {
+    "successfulTasks": 0,
+    "failedTasks": 0,
+    "totalSamples": 0
+  },
+  "taskCount": 10,
+  "variants": [
+    {
+      "variant": "variant-a",
+      "name": "基线提示词",
+      "strategy": "baseline",
+      "successRate": 0.8,
+      "successCount": 8,
+      "errorCount": 2,
+      "avgTokens": 219.5,
+      "totalTokens": 2195
+    },
+    {
+      "variant": "variant-b",
+      "name": "示例增强提示词",
+      "strategy": "few-shot",
+      "successRate": 0.7,
+      "successCount": 7,
+      "errorCount": 3,
+      "avgTokens": 189.6,
+      "totalTokens": 1896
+    },
+    {
+      "variant": "variant-c",
+      "name": "思维链提示词",
+      "strategy": "chain-of-thought",
+      "successRate": 0.8,
+      "successCount": 8,
+      "errorCount": 2,
+      "avgTokens": 213.9,
+      "totalTokens": 2139
+    }
+  ]
+}

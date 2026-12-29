@@ -1,0 +1,37 @@
+{
+  "quarter": "2026-Q4",
+  "timestamp": "2026-12-29T07:08:46.352Z",
+  "rsiSummary": {
+    "promptOptimizations": 1,
+    "refactorings": 0,
+    "canaryDrills": 0,
+    "vulnFixes": 0,
+    "lastPromptOptimization": "2026-12-29T06:52:18.637Z"
+  },
+  "securityEvents": {
+    "totalEvents": 0,
+    "topOperations": []
+  },
+  "brandCompliance": {
+    "passed": true,
+    "output": "[brand-guard] 通过：自有文案区未发现禁用品牌词"
+  },
+  "minimalism": {
+    "passed": true,
+    "output": "[workspace-junk] 工作区存在备份/临时残留文件（铁律 7：目录不得有多余文件）：\n  scripts/manual/__pycache__/\n\n共 1 个。确认无用后删除；.gitignore 忽略了它们，git 不会提醒。\n"
+  },
+  "coverageTrend": {
+    "available": true,
+    "baseline": {
+      "timestamp": "2026-12-29T06:58:34.524Z",
+      "testsPassed": 706,
+      "testsFailed": 6,
+      "totalTests": 712,
+      "totalFiles": 87,
+      "note": "简化基线：bun test --coverage 在当前环境崩溃，改用测试通过数作为代理指标"
+    }
+  },
+  "recommendations": [
+    "本季度未进行代码重构，建议运行 rsi-refactor.mjs"
+  ]
+}
