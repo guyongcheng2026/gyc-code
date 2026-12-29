@@ -1,4 +1,4 @@
-import { CliRenderEvents, SyntaxStyle, type TerminalColors } from "@opentui/core"
+import { CliRenderEvents, SyntaxStyle, type NativeResourceOwner, type TerminalColors } from "@opentui/core"
 import { useRenderer } from "@opentui/solid"
 import {
   DEFAULT_THEMES,
@@ -287,8 +287,8 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
 
     createEffect(() => renderer.setBackgroundColor(values().background))
 
-    const syntax = createSyntaxStyleMemo(() => generateSyntax(values()))
-    const subtleSyntax = createSyntaxStyleMemo(() => generateSubtleSyntax(values()))
+    const syntax = createSyntaxStyleMemo((owner) => generateSyntax(values(), owner))
+    const subtleSyntax = createSyntaxStyleMemo((owner) => generateSubtleSyntax(values(), undefined, owner))
 
     return {
       theme: new Proxy(values(), {
@@ -321,7 +321,7 @@ export const { use: useTheme, provider: ThemeProvider } = createSimpleContext({
   },
 })
 
-export function createSyntaxStyleMemo(factory: () => SyntaxStyle) {
+export function createSyntaxStyleMemo(factory: (owner: NativeResourceOwner) => SyntaxStyle) {
   const renderer = useRenderer()
   const retained = new Set<SyntaxStyle>()
   let current: SyntaxStyle | undefined
@@ -345,7 +345,9 @@ export function createSyntaxStyleMemo(factory: () => SyntaxStyle) {
 
   return createMemo(() => {
     const previous = current
-    current = factory()
+    // 0.9.17 起 SyntaxStyle 必须绑定存活 ResourceContext：传渲染器自己的
+    // nativeScene，样式与目标 scene 同 Context，markdown/diff 绑定零拷贝
+    current = factory(renderer.nativeScene)
     if (previous) release(previous)
     return current
   })

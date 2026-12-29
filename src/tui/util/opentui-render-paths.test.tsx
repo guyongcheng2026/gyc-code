@@ -29,7 +29,8 @@ describe("opentui 渲染路径回归", () => {
     const setup = await createTestRenderer({ width: 80, height: 12 })
     try {
       const buffers: TextBuffer[] = []
-      for (let i = 0; i < 400; i++) buffers.push(TextBuffer.create("unicode" as never))
+      // 0.9.17 起创建必须绑定存活属主；绑定渲染器 scene 的 Context
+      for (let i = 0; i < 400; i++) buffers.push(TextBuffer.create("unicode" as never, setup.renderer.nativeScene))
       for (const b of buffers) b.destroy()
     } finally {
       setup.renderer.destroy()
@@ -41,7 +42,7 @@ describe("opentui 渲染路径回归", () => {
     const setup = await createTestRenderer({ width: 80, height: 24 })
     // 样式必须绑定本渲染器的 scene：0.9.17 中 SyntaxStyle 与目标 scene 不同 Context 时
     // setSyntaxStyle 会抛 owner mismatch，markdown 的高亮路径直接失效
-    const style = SyntaxStyle.create()
+    const style = SyntaxStyle.create(setup.renderer.nativeScene)
     await render(() => (
       <box>
         <markdown content={content()} syntaxStyle={style} streaming={true} />
@@ -61,7 +62,7 @@ describe("opentui 渲染路径回归", () => {
   it("条件渲染在空文本与有文本间切换不中断，末态内容上屏", async () => {
     const [show, setShow] = createSignal(false)
     const setup = await createTestRenderer({ width: 80, height: 24 })
-    const style = SyntaxStyle.create()
+    const style = SyntaxStyle.create(setup.renderer.nativeScene)
     await render(() => (
       <box>
         <Show when={show()} fallback={<text>{""}</text>}>
@@ -84,7 +85,7 @@ describe("opentui 渲染路径回归", () => {
   it("列表项数量增减不中断，末态各条目上屏", async () => {
     const [count, setCount] = createSignal(1)
     const setup = await createTestRenderer({ width: 80, height: 24 })
-    const style = SyntaxStyle.create()
+    const style = SyntaxStyle.create(setup.renderer.nativeScene)
     await render(() => (
       <box>
         <For each={Array.from({ length: count() }, (_, i) => i)}>
@@ -106,7 +107,7 @@ describe("opentui 渲染路径回归", () => {
   it("单条 1000 行内容可完整上屏（首行在视口内）", async () => {
     const [content, setContent] = createSignal("")
     const setup = await createTestRenderer({ width: 80, height: 24 })
-    const style = SyntaxStyle.create()
+    const style = SyntaxStyle.create(setup.renderer.nativeScene)
     await render(() => (
       <box>
         <markdown content={content()} syntaxStyle={style} />

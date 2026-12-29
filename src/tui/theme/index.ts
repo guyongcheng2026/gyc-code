@@ -1,4 +1,4 @@
-import { SyntaxStyle, RGBA, type TerminalColors } from "@opentui/core"
+import { SyntaxStyle, RGBA, ResourceContext, type NativeResourceOwner, type TerminalColors } from "@opentui/core"
 import aura from "./assets/aura.json" with { type: "json" }
 import ayu from "./assets/ayu.json" with { type: "json" }
 import carbonfox from "./assets/carbonfox.json" with { type: "json" }
@@ -596,11 +596,26 @@ function generateMutedTextColor(bg: RGBA, isDark: boolean): RGBA {
   return RGBA.fromInts(grayValue, grayValue, grayValue)
 }
 
-export function generateSyntax(theme: Theme) {
-  return SyntaxStyle.fromTheme(getSyntaxRules(theme))
+// 0.9.17 起 SyntaxStyle 创建必须绑定一个存活的 ResourceContext（create 对
+// undefined 属主直接抛 "requires an explicit resource owner"）。有渲染器时调用方
+// 应传 renderer.nativeScene（样式与目标 scene 同 Context，绑定零拷贝）；
+// 无渲染器场景（单测、启动前预生成）回退到进程级独立 Context——跨 Context 绑定
+// 由 opentui 的样式拷贝兜底，不会崩溃。
+let headlessOwner: ResourceContext | undefined
+function defaultSyntaxOwner(): NativeResourceOwner {
+  headlessOwner ??= new ResourceContext({ objectCapacity: 4096, renderCellsMax: 1 })
+  return headlessOwner
 }
 
-export function generateSubtleSyntax(theme: Theme, overrides?: SyntaxStyleOverrides) {
+export function generateSyntax(theme: Theme, owner?: NativeResourceOwner) {
+  return SyntaxStyle.fromTheme(getSyntaxRules(theme), owner ?? defaultSyntaxOwner())
+}
+
+export function generateSubtleSyntax(
+  theme: Theme,
+  overrides?: SyntaxStyleOverrides,
+  owner?: NativeResourceOwner,
+) {
   const rules = getSyntaxRules(theme)
   return SyntaxStyle.fromTheme(
     rules.map((rule) => {
@@ -623,6 +638,7 @@ export function generateSubtleSyntax(theme: Theme, overrides?: SyntaxStyleOverri
       }
       return rule
     }) as any,
+    owner ?? defaultSyntaxOwner(),
   )
 }
 
