@@ -35,7 +35,7 @@ import { iife } from "@/util/iife"
 import { errorMessage } from "@/util/error"
 import { isMedia } from "@/util/media"
 import { buildMediaNotice, modelAcceptsMedia } from "./media-notice"
-import { scanMessages } from "../security/prompt-injection"
+import { scanMessages, wrapToolOutput } from "../security/prompt-injection"
 import type { Provider } from "@/provider/provider"
 import { Cause, Effect, Schema } from "effect"
 
@@ -695,7 +695,7 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
             )
             const unresolvedAttachments = resolvedAttachments.filter((a) => a.url === undefined)
 
-            let outputText = `[工具输出: ${part.tool}]\n${baseText}\n[工具输出结束]`
+            let outputText = wrapToolOutput(part.tool, baseText)
             if (unresolvedAttachments.length > 0) {
               outputText += `\n\n${attachmentNotice(unresolvedAttachments, "附件文件已不存在或无法读取")}`
             }
@@ -727,7 +727,7 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
           }
           if (part.state.status === "error") {
             const rawErrorOutput = part.state.metadata?.interrupted === true ? part.state.metadata.output : undefined
-            const output = typeof rawErrorOutput === "string" ? `[工具输出: ${part.tool}]\n${rawErrorOutput}\n[工具输出结束]` : undefined
+            const output = typeof rawErrorOutput === "string" ? wrapToolOutput(part.tool, rawErrorOutput) : undefined
             if (typeof output === "string") {
               assistantMessage.parts.push({
                 type: ("tool-" + part.tool) as `tool-${string}`,
@@ -818,15 +818,15 @@ export const toModelMessagesEffect = Effect.fnUntraced(function* (
 
   const tools = Object.fromEntries(Array.from(toolNames).map((toolName) => [toolName, { toModelOutput }]))
 
-  // C4：模型输入侧提示注入扫描（旁路告警，不改变任何行为）。
+  // C4：模型输入侧提示注入扫描。
   //
   // 2026-12-28：scanMessages 改为双向扫描（user 消息 + assistant 的 text/tool-*
-  // 输出），旁路告警用于发现模型输出侧被劫持的迹象；误报只落 Debug 日志，不阻断。
-  // 改走 Effect.logDebug 而非 console.warn，避免 TUI 渲染期间裸文本覆盖输入框；
+  // 输出）；工具输出已由 wrapToolOutput 做「不可信数据」定界包裹并对命中注入
+  // 模式的内容追加告警行。此处命中升级为 Warn 级别（进入告警/审计链路），
   // 真正的拦截在 permission/index.ts 的 scanPatterns（命中即 deny）。
   const injection = scanMessages(result)
   if (injection.detected) {
-    yield* Effect.logDebug(`模型输入检测到提示注入模式：${injection.matched.join(", ")}`, {
+    yield* Effect.logWarning(`模型输入检测到提示注入模式：${injection.matched.join(", ")}`, {
       matched: injection.matched,
     })
   }

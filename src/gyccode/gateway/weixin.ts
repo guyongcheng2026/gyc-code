@@ -10,6 +10,7 @@ import { join } from "node:path"
 import process from "node:process"
 import type { GatewayAdapter, GatewayMessage, GatewaySendResult } from "./adapter"
 import { logError, logWarn } from "@core/observability/log-error"
+import { protectSecret, unprotectSecret, DPAPI_PREFIX, FALLBACK_PREFIX } from "@core/util/dpapi"
 import { classifyIlinkResponse, GatewayError, GatewayErrorKind } from "./errors"
 
 const ILINK_BASE_URL = "https://ilinkai.weixin.qq.com"
@@ -159,6 +160,27 @@ async function readJson<T>(file: string): Promise<T | undefined> {
   }
 }
 
+/** 审查修复 P2-5：context_token 属于回复凭证，落盘前经 DPAPI/兜底加密。 */
+async function readEncryptedJson<T>(file: string): Promise<T | undefined> {
+  const raw = await readFile(join(WEIXIN_DATA_DIR, file), "utf-8").catch(() => undefined)
+  if (!raw) return undefined
+  try {
+    const plain =
+      raw.startsWith(DPAPI_PREFIX) || raw.startsWith(FALLBACK_PREFIX) ? unprotectSecret(raw) : raw
+    return JSON.parse(plain) as T
+  } catch {
+    return undefined
+  }
+}
+
+async function writeEncryptedJson(file: string, data: unknown): Promise<void> {
+  await mkdir(WEIXIN_DATA_DIR, { recursive: true })
+  const target = join(WEIXIN_DATA_DIR, file)
+  const tmp = `${target}.tmp`
+  await writeFile(tmp, protectSecret(JSON.stringify(data)), "utf-8")
+  await rename(tmp, target)
+}
+
 async function writeJson(file: string, data: unknown): Promise<void> {
   await mkdir(WEIXIN_DATA_DIR, { recursive: true })
   const target = join(WEIXIN_DATA_DIR, file)
@@ -254,15 +276,15 @@ export class WeixinAdapter implements GatewayAdapter {
 
   /** 读取指定会话的回复凭证。 */
   private async contextToken(chatId: string): Promise<string | undefined> {
-    const store = await readJson<Record<string, string>>("context-tokens.json")
+    const store = await readEncryptedJson<Record<string, string>>("context-tokens.json")
     return store?.[chatId]
   }
 
   /** 持久化回复凭证（收到对端消息或发送成功后调用）。 */
   private async saveContextToken(chatId: string, token: string): Promise<void> {
-    const store = (await readJson<Record<string, string>>("context-tokens.json")) ?? {}
+    const store = (await readEncryptedJson<Record<string, string>>("context-tokens.json")) ?? {}
     store[chatId] = token
-    await writeJson("context-tokens.json", store)
+    await writeEncryptedJson("context-tokens.json", store)
   }
 
   async sendText(chatId: string, text: string): Promise<GatewaySendResult> {

@@ -101,18 +101,19 @@ export const rateLimitLayer = Layer.effect(
     return RateLimit.of((effect) =>
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest
-        // 本机嵌入式 TUI（无密码 + loopback 连接）豁免限流：
+        // 本机嵌入式 TUI（无密码 + loopback 连接）使用独立桶而非完全豁免：
         // TUI 启动并发握手/首屏请求会瞬间超过 anonymous 新桶的 8 枚额度，
         // 触发 429「请求过于频繁，请稍后重试」，表现为「发送提示词失败」甚至
-        // 主进程崩溃降级。该场景无密码可保护，且必须按远端地址判定 loopback，
-        // 不能只看 Host 头——远程连接伪造 Host: localhost 仍须受限流约束。
+        // 主进程崩溃降级。故给 loopback 满桶起步（CAPACITY=240 突发）但仍受
+        // 补充速率约束，防止本机进程或端口转发洪水无限请求。
+        // 必须按远端地址判定 loopback，不能只看 Host 头——远程连接伪造
+        // Host: localhost 仍须受限流约束。
         const localSingleUser =
           !ServerAuth.required(authConfig) &&
           Option.match(request.remoteAddress, {
             onNone: () => false,
             onSome: isLoopbackAddress,
           })
-        if (localSingleUser) return yield* effect
         // WebSocket（PTY 长连接）建立后不逐帧计费，但握手请求本身与普通请求
         // 一样消耗 1 枚令牌——完全豁免会让伪造 Upgrade 头的握手洪水零成本
         // 绕过令牌桶。升级握手的特征判定统一在 authorization.ts 的
@@ -123,10 +124,10 @@ export const rateLimitLayer = Layer.effect(
           authConfig,
         )
         // 认证桶 key 与匿名桶隔离：认证用户即使与攻击者同用户名也不共享额度
-        const key = authenticated ? `authed:${credentials.username}` : credentials.username
-        if (take(key, authenticated)) return yield* effect
+        const key = localSingleUser ? "loopback" : authenticated ? `authed:${credentials.username}` : credentials.username
+        if (take(key, localSingleUser || authenticated)) return yield* effect
         // 用户名来自不可信 Basic 头：去空白 + 截断，防日志行注入与日志洪水
-        const safeRequester = credentials.username.replace(/\s+/g, "_").slice(0, 64)
+        const safeRequester = localSingleUser ? "loopback" : credentials.username.replace(/\s+/g, "_").slice(0, 64)
         yield* Effect.logWarning("rate limit exceeded", { requester: safeRequester })
         yield* HttpEffect.appendPreResponseHandler((_request, response) =>
           Effect.succeed(HttpServerResponse.setHeader(response, "retry-after", "5")),

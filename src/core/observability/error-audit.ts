@@ -171,6 +171,35 @@ export const hasErrorAuditSink = () => sink !== undefined
  * 落库只是可选增强。这里用 queueMicrotask 让写库完全脱离调用栈，避免把
  * 「记一条错误」的耗时算到业务路径上。
  */
+/**
+ * 审查修复 P1-5：落库前对 fields 与 message 做凭据脱敏，
+ * 防止 URL 中的 token/签名或 Authorization 头以明文进入 error_audit 表。
+ */
+const SECRET_KEY_PATTERN = /(?:api.?key|secret|password|token$|authorization$|cookie$|credential|private.?key)/i
+
+export function redactAuditString(input: string): string {
+  let out = input.replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, "$1***")
+  // URL 查询串中的凭据参数：?token=xxx / ?api_key=xxx
+  out = out.replace(/([?&][A-Za-z0-9_.-]*(?:token|key|secret|password|signature|sig)=)[^&\s"']+/gi, "$1***")
+  return out
+}
+
+export function redactAuditFields(fields: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  if (!fields) return fields
+  const walk = (value: unknown): unknown => {
+    if (typeof value === "string") return redactAuditString(value)
+    if (Array.isArray(value)) return value.map(walk)
+    if (value === null || typeof value !== "object") return value
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => {
+        if (SECRET_KEY_PATTERN.test(key) && typeof item === "string") return [key, "***"]
+        return [key, walk(item)]
+      }),
+    )
+  }
+  return walk(fields) as Record<string, unknown>
+}
+
 export function dispatchErrorAudit(record: ErrorAuditRecord) {
   const current = sink
   if (!current) return
@@ -181,10 +210,15 @@ export function dispatchErrorAudit(record: ErrorAuditRecord) {
   if (last !== undefined && now - last < DEDUPE_WINDOW_MS) return
   dedupeMap.set(key, now)
   pruneDedupe(now)
+  const safeRecord: ErrorAuditRecord = {
+    ...record,
+    message: redactAuditString(record.message),
+    fields: redactAuditFields(record.fields),
+  }
   try {
     queueMicrotask(() => {
       try {
-        current(record)
+        current(safeRecord)
       } catch {
         // 落库通道自身失败：无处可去，也不该递归上报。
       }

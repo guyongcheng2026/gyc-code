@@ -352,3 +352,23 @@ describe("error_audit · 接线不破坏 Layer 语义", () => {
   })
 })
 
+describe("error_audit · 落库脱敏（P1-5）", () => {
+  it("token/authorization 字段与 URL 查询串凭据落库前被脱敏", async () => {
+    const captured: ErrorAuditRecord[] = []
+    setErrorAuditSink((r) => captured.push(r))
+    dispatchErrorAudit({
+      scope: "t",
+      message: "GET https://x.test/a?token=abc123 Bearer sk-123",
+      fields: { apiKey: "sk-1", url: "https://x.test?secret=zzz" },
+      level: "error",
+    })
+    await new Promise((r) => setTimeout(r, 10))
+    setErrorAuditSink(undefined)
+    expect(captured.length).toBe(1)
+    expect(captured[0]?.fields?.apiKey).toBe("***")
+    expect(String(captured[0]?.fields?.url ?? "")).not.toContain("zzz")
+    expect(captured[0]?.message).not.toContain("abc123")
+    expect(captured[0]?.message).not.toContain("sk-123")
+  })
+})
+

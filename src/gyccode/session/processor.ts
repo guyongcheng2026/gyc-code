@@ -27,6 +27,7 @@ import { Database } from "@gyccode/core/database/database"
 import { Usage, type LLMEvent } from "@gyccode/llm"
 import { Usage as UsageBilling } from "@/billing/usage"
 import { sql } from "drizzle-orm"
+import { randomUUID } from "node:crypto"
 import { loadCacheAnchors, persistCacheAnchors, trackCacheDrift } from "./cache-anchor"
 
 // 会话级 cacheRead 锚点：与该会话上一次请求比较（消息内 step 累计口径对单
@@ -213,7 +214,7 @@ const layer = Layer.effect(
               \`tokens_input\`, \`tokens_output\`, \`tokens_reasoning\`,
               \`tokens_cache_read\`, \`tokens_cache_write\`, \`time_created\`
             ) VALUES (
-              ${`dt_${Date.now()}_${Math.random().toString(36).slice(2)}`},
+              ${`dt_${Date.now()}_${randomUUID()}`},
               ${ctx.sessionID},
               ${"tool"},
               ${`trace_${ctx.sessionID}_${ctx.assistantMessage.id}`},
@@ -270,7 +271,7 @@ const layer = Layer.effect(
               \`tokens_input\`, \`tokens_output\`, \`tokens_reasoning\`,
               \`tokens_cache_read\`, \`tokens_cache_write\`, \`time_created\`
             ) VALUES (
-              ${`dt_${Date.now()}_${Math.random().toString(36).slice(2)}`},
+              ${`dt_${Date.now()}_${randomUUID()}`},
               ${ctx.sessionID},
               ${"tool"},
               ${`trace_${ctx.sessionID}_${ctx.assistantMessage.id}`},
@@ -633,7 +634,7 @@ const layer = Layer.effect(
               \`tokens_input\`, \`tokens_output\`, \`tokens_reasoning\`,
               \`tokens_cache_read\`, \`tokens_cache_write\`, \`time_created\`
             ) VALUES (
-              ${`dt_${Date.now()}_${Math.random().toString(36).slice(2)}`},
+              ${`dt_${Date.now()}_${randomUUID()}`},
               ${ctx.sessionID},
               ${"llm"},
               ${`trace_${ctx.sessionID}_${ctx.assistantMessage.id}`},

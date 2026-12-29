@@ -9,7 +9,7 @@
  * 两种前缀的密文解密失败均抛错，由调用方丢弃凭据或报错。
  */
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { platform } from "node:process"
 import { gycHome } from "../global/gyc-home"
@@ -47,25 +47,44 @@ function loadFallbackKey(): Buffer | undefined {
   if (fallbackKeyCache !== undefined) return fallbackKeyCache ?? undefined
   try {
     const file = fallbackKeyPath()
-    mkdirSync(dirname(file), { recursive: true })
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
     if (existsSync(file)) {
       const key = readKeyFile(file)
+      if (key) {
+        try {
+          chmodSync(file, 0o600)
+        } catch {
+          // 权限收紧失败不影响密钥读取
+        }
+      }
       fallbackKeyCache = key ?? null
       return fallbackKeyCache ?? undefined
     }
-    // 新路径没有密钥时必须回退读旧路径，否则存量安装的非 Windows 凭据全部解不开：
-    // 解密失败如今会抛错并导致凭据条目被丢弃（见 unprotectSecret），重登录即可恢复；
-    // 沿用旧密钥（不迁走）是为了让该机器上已有的密文继续可读。
+    // 新路径没有密钥时必须回退读旧路径，否则存量安装的非 Windows 凭据全部解不开。
+    // 审查修复 P2-4：读到旧路径密钥后立即迁移到 credentials/（0600）并删除旧文件，
+    // 避免密钥长期与记忆/备份目录同目录暴露。
     const legacyFile = legacyFallbackKeyPath()
     if (existsSync(legacyFile)) {
       const legacy = readKeyFile(legacyFile)
       if (legacy) {
+        try {
+          writeFileSync(file, legacy.toString("hex"), { mode: 0o600 })
+          chmodSync(file, 0o600)
+          unlinkSync(legacyFile)
+        } catch {
+          // 迁移失败时仍沿用旧密钥，不阻断解密
+        }
         fallbackKeyCache = legacy
         return legacy
       }
     }
     const key = randomBytes(32)
     writeFileSync(file, key.toString("hex"), { mode: 0o600 })
+    try {
+      chmodSync(file, 0o600)
+    } catch {
+      // 权限收紧失败不影响密钥生成
+    }
     fallbackKeyCache = key
     return key
   } catch {

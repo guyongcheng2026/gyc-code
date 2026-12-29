@@ -45,18 +45,17 @@ export const WebFetchTool = Tool.define(
           const parsedUrl = assertPublicHttpUrl(params.url)
           yield* assertPublicResolution(parsedUrl.hostname)
 
-          // 7.3-P0：出口地址白名单。配置 GYCCODE_WEBFETCH_ALLOW_HOSTS 后，仅允许访问白名单内主机，
-          // 未知外联地址默认拒绝，防止模型被诱导将数据外传至未知域名。
-          const allowHostsEnv = process.env.GYCCODE_WEBFETCH_ALLOW_HOSTS
-          if (allowHostsEnv && allowHostsEnv.trim().length > 0) {
-            const allowHosts = new Set(
-              allowHostsEnv.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
+          // 7.3-P0：出口地址白名单（审查修复 P2-1：默认开启，空列表即拒绝）。
+          // 未配置 GYCCODE_WEBFETCH_ALLOW_HOSTS 时不再放行任意主机——模型被诱导
+          // 将数据外传至未知域名时直接拒绝；需要访问时显式配置白名单。
+          const allowHostsEnv = process.env.GYCCODE_WEBFETCH_ALLOW_HOSTS ?? ""
+          const allowHosts = new Set(
+            allowHostsEnv.split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
+          )
+          if (!allowHosts.has(parsedUrl.hostname.toLowerCase())) {
+            throw new Error(
+              `URL host not in allowlist: ${parsedUrl.hostname}. Set GYCCODE_WEBFETCH_ALLOW_HOSTS to permit.`,
             )
-            if (!allowHosts.has(parsedUrl.hostname.toLowerCase())) {
-              throw new Error(
-                `URL host not in allowlist: ${parsedUrl.hostname}. Set GYCCODE_WEBFETCH_ALLOW_HOSTS to permit.`,
-              )
-            }
           }
 
           yield* ctx.ask({

@@ -3,8 +3,9 @@ import { UnauthorizedError } from "@gyccode/protocol/errors"
 import { Authorization } from "@gyccode/protocol/middleware/authorization"
 export { Authorization } from "@gyccode/protocol/middleware/authorization"
 import { hasPtyConnectTicketURL } from "@gyccode/protocol/groups/pty"
-import { Effect, Encoding, Layer, Redacted } from "effect"
+import { Effect, Encoding, Layer, Option, Redacted } from "effect"
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/unstable/http"
+import { isLoopbackAddress } from "./rate-limit"
 
 const AUTH_TOKEN_QUERY = "auth_token"
 const WWW_AUTHENTICATE = 'Basic realm="Secure Area"'
@@ -46,7 +47,20 @@ export const authorizationLayer = Layer.effect(
   Authorization,
   Effect.gen(function* () {
     const config = yield* ServerAuth.Config
-    if (!ServerAuth.required(config)) return Authorization.of((effect) => effect)
+    // 审查修复 P1-2：未配置服务端密码时不再无条件放行，只允许本机 loopback 访问，
+    // 防止端口转发或本机任意进程无认证控制服务端（含 bash/PTY）。
+    if (!ServerAuth.required(config))
+      return Authorization.of((effect) =>
+        Effect.gen(function* () {
+          const request = yield* HttpServerRequest.HttpServerRequest
+          const loopback = Option.match(request.remoteAddress, { onNone: () => false, onSome: isLoopbackAddress })
+          if (loopback) return yield* effect
+          yield* HttpEffect.appendPreResponseHandler((_request, response) =>
+            Effect.succeed(HttpServerResponse.setHeader(response, "www-authenticate", WWW_AUTHENTICATE)),
+          )
+          return yield* new UnauthorizedError({ message: "Authentication required" })
+        }),
+      )
     return Authorization.of((effect) =>
       Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest

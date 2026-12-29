@@ -23,6 +23,29 @@ import { ModelV2 } from "@gyccode/core/model"
 import { isRecord } from "@/util/record"
 import { RuntimeFlags } from "@/effect/runtime-flags"
 import { Hook } from "../hook/service"
+import { recordAudit } from "../../core/audit/service"
+import { maskSecrets } from "../security/credential-mask"
+
+const SECRET_ENV_PATTERN = /(API[_]?KEY|SECRET|TOKEN|PASSWORD|CREDENTIAL)/i
+/** 收集进程环境中的密钥值用于审计目标脱敏（与 shell 工具一致）。 */
+function envSecretValues(): string[] {
+  return Object.entries(process.env)
+    .filter(([key]) => SECRET_ENV_PATTERN.test(key))
+    .map(([, value]) => value)
+    .filter((v): v is string => typeof v === "string" && v.length >= 4)
+}
+
+/** 审查修复 P1-4：所有工具执行统一写入不可篡改审计链（此前仅 shell 有记录）。 */
+function auditTool(tool: string, args: unknown, result: "allow" | "deny", detail?: string): void {
+  const target = maskSecrets(JSON.stringify(args ?? {}), envSecretValues()).slice(0, 500)
+  recordAudit({
+    operation: tool,
+    target,
+    result,
+    role: process.env.GYCCODE_USER_ROLE,
+    ...(detail ? { detail } : {}),
+  })
+}
 
 const MCP_RESOURCE_TOOLS = {
   list: "list_mcp_resources",
@@ -131,6 +154,7 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
             const denied = pre.find((o) => o.output?.decision === "deny" || o.output?.preventContinuation)
             if (denied) {
               const reason = denied.output?.stopReason ?? denied.output?.message ?? "被 hook 拒绝"
+              yield* Effect.sync(() => auditTool(item.id, args, "deny", `hook: ${reason}`))
               const deniedOutput = {
                 title: `${item.id}: hook 拒绝`,
                 metadata: { preview: `hook 拒绝：${reason}` },
@@ -153,6 +177,7 @@ export const resolve = Effect.fn("SessionTools.resolve")(function* (input: {
               { args },
             )
             const result = yield* item.execute(args, ctx)
+            yield* Effect.sync(() => auditTool(item.id, args, "allow"))
 
             // PostToolUse hooks：message / additionalContext 注入工具输出。
             const post = yield* hook.run("PostToolUse", {

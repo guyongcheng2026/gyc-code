@@ -5,6 +5,7 @@ import { FSUtil } from "@gyccode/core/fs-util"
 import { Ripgrep } from "@gyccode/core/ripgrep"
 import { rankMatches } from "@gyccode/core/filesystem/search-relevance"
 import { assertExternalDirectoryEffect } from "./external-directory"
+import { evaluateSensitiveFile } from "./read"
 import DESCRIPTION from "./grep.txt"
 import * as Tool from "./tool"
 
@@ -88,17 +89,26 @@ export const GrepTool = Tool.define(
           })
           const truncated = result.length > MATCH_LIMIT
 
-          const rows = result.map((item) => {
+          let blockedFiles = 0
+          const rows = result.flatMap((item) => {
             const abs = path.resolve(
               requestedInfo?.type === "Directory" ? requested : path.dirname(requested),
               item.entry.path,
             )
-            const rel = path.relative(ins.worktree, abs)
-            return {
-              path: rel && !rel.startsWith("..") ? rel : abs,
-              line: item.line,
-              text: item.text,
+            // 审查修复 P1-1：grep 与 read 共享同一套敏感文件屏蔽规则，
+            // 防止 .env / 私钥 / credentials 等内容绕过 read 的拦截直接进入模型上下文。
+            if (evaluateSensitiveFile(abs).blocked) {
+              blockedFiles += 1
+              return []
             }
+            const rel = path.relative(ins.worktree, abs)
+            return [
+              {
+                path: rel && !rel.startsWith("..") ? rel : abs,
+                line: item.line,
+                text: item.text,
+              },
+            ]
           })
 
           // P1-2 相关度排序：ripgrep 只按文件顺序平铺，这里改成按相关度——
@@ -106,7 +116,16 @@ export const GrepTool = Tool.define(
           // 排序发生在截断之前，取满 100 条的那一步不变，结构兼容下层协议。
           const ranked = rankMatches(rows, params.pattern).map((ranked) => ranked.item)
           const matches = truncated ? ranked.slice(0, MATCH_LIMIT) : ranked
-          if (matches.length === 0) return empty
+          if (matches.length === 0) {
+            if (blockedFiles > 0) {
+              return {
+                title: params.pattern,
+                metadata: { matches: 0, truncated: false },
+                output: `${emptyMatchNotice(params.pattern, params.path)}\n（${blockedFiles} 条命中位于敏感文件，已按凭据保护策略屏蔽）`,
+              }
+            }
+            return empty
+          }
 
           const total = matches.length
           const hasMore = truncated
@@ -120,6 +139,11 @@ export const GrepTool = Tool.define(
               output.push(`${match.path}:`)
             }
             output.push(`  Line ${match.line}: ${match.text}`)
+          }
+
+          if (blockedFiles > 0) {
+            output.push("")
+            output.push(`(${blockedFiles} matches in sensitive files were redacted by credential protection policy.)`)
           }
 
           if (truncated) {

@@ -156,9 +156,10 @@ async function atomicWriteFile(filePath: string, content: string): Promise<void>
 }
 
 /** Write a single entry to the memory file with dedup and cap enforcement. */
-// 等保 8.1.4.8：可选存储加密——GYC_MEMORY_ENCRYPT=1 时记忆文件经 DPAPI/AES 保护后落盘。
+// 等保 8.1.4.8：记忆文件默认经 DPAPI/AES 保护后落盘（审查修复 P1-6）。
+// 显式 GYC_MEMORY_ENCRYPT=0 才落明文（兼容排障/迁移场景）。
 // 读取侧对无前缀明文自动兼容（解密失败回退原值），保证历史文件可读。
-const memoryEncryptEnabled = () => process.env.GYC_MEMORY_ENCRYPT === "1"
+const memoryEncryptEnabled = () => process.env.GYC_MEMORY_ENCRYPT !== "0"
 
 function decodeMemory(raw: string): string {
   if (!memoryEncryptEnabled() || raw === "") return raw

@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto"
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto"
 
 // P2-5 沙箱凭据 mask（对标 Claude Code sandbox credential mask）：
 // 沙箱内命令读取凭据文件时只看到哨兵副本，真实值由出口代理替换。
@@ -57,21 +57,33 @@ function sm4KeyFromEnv(): Buffer {
   return buf
 }
 
-/** SM4-CBC 加密，返回 Base64 编码的密文（iv + ciphertext）。 */
+const SM4_MAC_LEN = 32
+
+/** 加密完整性标签：对 iv + 密文做 HMAC-SHA256，防止密文被篡改或重放。 */
+function sm4Tag(key: Buffer, iv: Buffer, encrypted: Buffer): Buffer {
+  return createHmac("sha256", key).update(iv).update(encrypted).digest()
+}
+
+/** SM4-CBC 加密（encrypt-then-MAC），返回 Base64 编码的 iv + ciphertext + tag。 */
 export function sm4Encrypt(plaintext: string): string {
   const key = sm4KeyFromEnv()
   const iv = randomBytes(SM4_IV_LEN)
   const cipher = createCipheriv(SM4_ALG, key, iv)
   const encrypted = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()])
-  return Buffer.concat([iv, encrypted]).toString("base64")
+  const tag = sm4Tag(key, iv, encrypted)
+  return Buffer.concat([iv, encrypted, tag]).toString("base64")
 }
 
-/** SM4-CBC 解密，接受 Base64 编码的密文（iv + ciphertext）。 */
+/** SM4-CBC 解密，接受 Base64 编码的 iv + ciphertext + tag；标签不匹配直接拒绝。 */
 export function sm4Decrypt(ciphertextB64: string): string {
   const key = sm4KeyFromEnv()
   const data = Buffer.from(ciphertextB64, "base64")
+  if (data.length < SM4_IV_LEN + SM4_MAC_LEN) throw new Error("SM4 密文格式非法：长度不足")
   const iv = data.subarray(0, SM4_IV_LEN)
-  const encrypted = data.subarray(SM4_IV_LEN)
+  const encrypted = data.subarray(SM4_IV_LEN, data.length - SM4_MAC_LEN)
+  const tag = data.subarray(data.length - SM4_MAC_LEN)
+  const expected = sm4Tag(key, iv, encrypted)
+  if (!timingSafeEqual(tag, expected)) throw new Error("SM4 密文完整性校验失败：可能被篡改")
   const decipher = createDecipheriv(SM4_ALG, key, iv)
   const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()])
   return decrypted.toString("utf8")

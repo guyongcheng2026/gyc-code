@@ -18,7 +18,7 @@ import { Runtime } from "@gyccode/core/util/runtime"
 import { ShellID } from "./shell/id"
 
 import * as Truncate from "./truncate"
-import { sandboxStatus } from "./shell/sandbox"
+import { sandboxExecPrefix, sandboxStatus } from "./shell/sandbox"
 import { Plugin } from "@/plugin"
 import { ChildProcess } from "effect/unstable/process"
 import { ChildProcessSpawner } from "effect/unstable/process/ChildProcessSpawner"
@@ -513,7 +513,19 @@ const ask = Effect.fn("ShellTool.ask")(function* (ctx: Tool.Context, scan: Scan,
   })
 })
 
-function cmd(shell: string, command: string, cwd: string, env: NodeJS.ProcessEnv) {
+function cmd(shell: string, command: string, cwd: string, env: NodeJS.ProcessEnv, sandboxed = false) {
+  if (sandboxed) {
+    const prefix = sandboxExecPrefix({ shell, command, cwd })
+    if (prefix) {
+      return ChildProcess.make(prefix.file, prefix.args, {
+        cwd,
+        env,
+        stdin: "ignore",
+        detached: false,
+      })
+    }
+  }
+
   const spec = ShellCommand.resolve(shell, command, cwd, env, process.platform !== "win32")
 
   if (!spec.useShell) {
@@ -851,7 +863,7 @@ export const ShellTool = Tool.define(
       const code: number | null = yield* Effect.scoped(
         Effect.gen(function* () {
           yield* Effect.addFinalizer(closeSink)
-          const handle = yield* spawner.spawn(cmd(input.shell, input.command, input.cwd, input.env))
+          const handle = yield* spawner.spawn(cmd(input.shell, input.command, input.cwd, input.env, sandboxInfo.enforcing))
 
           // P0-5：Windows 上开启实验性沙箱（GYCCODE_EXPERIMENTAL_SANDBOX=1）时，把子进程
           // 计入 Job Object：kill/终结时会把子进程树（含孙进程）一并结束，避免孤儿进程

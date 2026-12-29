@@ -9,8 +9,23 @@ import { readFileSync } from "fs"
 
 const BASELINE_FILE = "scripts/.postinstall-baseline.sha256"
 
+/**
+ * 审查修复 P1-7：基准文件自身的摘要固定在本脚本中，避免「脚本与基准同仓被
+ * 一并篡改」时校验形同虚设。更新基准时必须同步更新此处常量。
+ */
+const BASELINE_SHA256 = "25bbcb4d945e998fc73f77a79407039a82da26182b05571e0861d7ca42b6eec2"
+
 function main() {
-  const lines = readFileSync(BASELINE_FILE, "utf8")
+  const baselineBuf = readFileSync(BASELINE_FILE)
+  const baselineActual = createHash("sha256").update(baselineBuf).digest("hex")
+  if (baselineActual !== BASELINE_SHA256) {
+    console.error(`[postinstall-integrity] 基准文件被篡改：${BASELINE_FILE}`)
+    console.error(`  期望：${BASELINE_SHA256}`)
+    console.error(`  当前：${baselineActual}`)
+    process.exit(1)
+  }
+  const lines = baselineBuf
+    .toString("utf8")
     .trim()
     .split("\n")
     .filter((l) => l.trim())

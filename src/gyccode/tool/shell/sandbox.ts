@@ -1,7 +1,7 @@
 import { start as backgroundStart, kill as backgroundKill, get as backgroundGet } from "./background"
 import { jobObjectSandbox } from "./sandbox.win32"
 import { linuxSandbox } from "./sandbox.linux"
-import { macosSandbox } from "./sandbox.macos"
+import { macosSandbox, seatbeltProfile } from "./sandbox.macos"
 import { existsSync } from "node:fs"
 import which from "which"
 
@@ -85,6 +85,54 @@ export const createSandbox = (useJobObject: boolean): Sandbox => {
   }
   if (!useJobObject) return passthroughSandbox
   return factories[process.platform]?.() ?? passthroughSandbox
+}
+
+export type SandboxSpawnPrefix = { readonly file: string; readonly args: string[] }
+
+/**
+ * 把一条 shell 命令包装进平台沙箱（仅在 sandboxStatus().enforcing 为真时调用）。
+ * 返回可直接交给 ChildProcess.make 的 file/args；不支持的平台或工具不可用返回 null。
+ *
+ * 审查修复 P0-2：此前沙箱实现只存在于工厂里、从未被 shell 工具调用，导致
+ * auto 模式误以为「已沙箱」而自动放行危险命令，实际执行毫无隔离。
+ */
+export function sandboxExecPrefix(input: { shell: string; command: string; cwd: string }): SandboxSpawnPrefix | null {
+  if (process.platform === "linux") {
+    if (which.sync("bwrap", { nothrow: true }) === null) return null
+    return {
+      file: "bwrap",
+      args: [
+        "--die-with-parent",
+        "--unshare-pid",
+        "--unshare-ipc",
+        "--unshare-uts",
+        "--unshare-cgroup",
+        "--unshare-net",
+        "--ro-bind",
+        "/",
+        "/",
+        "--dev",
+        "/dev",
+        "--proc",
+        "/proc",
+        "--bind",
+        input.cwd,
+        input.cwd,
+        "--",
+        input.shell,
+        "-c",
+        input.command,
+      ],
+    }
+  }
+  if (process.platform === "darwin") {
+    if (!existsSync("/usr/bin/sandbox-exec")) return null
+    return {
+      file: "/usr/bin/sandbox-exec",
+      args: ["-p", seatbeltProfile({ cwd: input.cwd }), input.shell, "-c", input.command],
+    }
+  }
+  return null
 }
 
 

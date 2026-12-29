@@ -8,6 +8,7 @@ import * as RefModule from "effect/Ref"
 import os from "os"
 import { PermissionV1 } from "@gyccode/core/v1/permission"
 import { scanPatterns } from "../security/prompt-injection"
+import { recordAudit } from "../../core/audit/service"
 import { sandboxStatus } from "../tool/shell/sandbox"
 import { SessionID } from "@gyccode/schema/session-id"
 import { EventV2Bridge } from "@/event-v2-bridge"
@@ -283,6 +284,17 @@ export const layer = Layer.effect(
             patterns: [...request.patterns],
             reason,
           })
+          // 审查修复 P1-4：权限拒绝同样写入不可篡改审计链，覆盖 read/write/edit/webfetch 等全部工具。
+          yield* Effect.sync(() =>
+            recordAudit({
+              sessionID: request.sessionID,
+              operation: String(request.permission),
+              target: request.patterns.join(",").slice(0, 500),
+              result: "deny",
+              role: process.env.GYCCODE_USER_ROLE,
+              detail: reason,
+            }),
+          )
           return yield* new PermissionV1.DeniedError({ ruleset })
         })
 

@@ -1,6 +1,6 @@
 // P2-5 凭据 mask：哨兵替换 / 长密钥优先 / 残留自检 / 三种策略
 import { describe, expect, it } from "bun:test"
-import { applyCredentialPolicy, containsSecret, maskSecrets, sentinel } from "./credential-mask"
+import { applyCredentialPolicy, containsSecret, maskSecrets, sentinel, sm4Decrypt, sm4Encrypt } from "./credential-mask"
 
 const KEY = "sk-live-abcdef123456"
 
@@ -42,5 +42,32 @@ describe("applyCredentialPolicy", () => {
   it("allow 原样、deny 拒绝", () => {
     expect(applyCredentialPolicy(KEY, [KEY], "allow")).toEqual({ ok: true, content: KEY })
     expect(applyCredentialPolicy(KEY, [KEY], "deny").ok).toBe(false)
+  })
+})
+
+describe("sm4 加密完整性（P2-2）", () => {
+  it("往返解密一致，篡改密文后拒绝", () => {
+    // Bun 的 node:crypto 未实现 SM4（Unknown cipher: sm4），该用例在无 SM4 运行时跳过。
+    const supported = (() => {
+      try {
+        require("node:crypto").createCipheriv("sm4", Buffer.alloc(16), Buffer.alloc(16))
+        return true
+      } catch {
+        return false
+      }
+    })()
+    if (!supported) return
+    const prev = process.env.GYCCODE_SM4_KEY
+    process.env.GYCCODE_SM4_KEY = "0123456789abcdef0123456789abcdef"
+    try {
+      const cipher = sm4Encrypt("secret-value")
+      expect(sm4Decrypt(cipher)).toBe("secret-value")
+      const raw = Buffer.from(cipher, "base64")
+      raw[raw.length - 1] ^= 0xff
+      expect(() => sm4Decrypt(raw.toString("base64"))).toThrow(/完整性/)
+    } finally {
+      if (prev === undefined) delete process.env.GYCCODE_SM4_KEY
+      else process.env.GYCCODE_SM4_KEY = prev
+    }
   })
 })
