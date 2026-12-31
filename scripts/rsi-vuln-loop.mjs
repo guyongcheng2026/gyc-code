@@ -82,20 +82,17 @@ function generatePatch(vulnId) {
 }
 
 // ===== 审计留痕 =====
-function recordAuditEntry(vulnId, action, result) {
-  const entry = {
+// AuditRecord.result 仅允许 "allow" | "deny"（见 src/core/audit/service.ts:32）。
+// 工作流状态（如 pending-approval）必须放入 detail，不得污染 result 字段；
+// recordAudit 内部已吞掉落盘异常，调用方无需再包 try/catch。
+function recordAuditEntry(vulnId, action, status) {
+  recordAudit({
     operation: "rsi-vuln-fix",
     target: vulnId,
-    result: result,
-    detail: JSON.stringify({ action, timestamp: new Date().toISOString() }),
-  }
-  
-  try {
-    recordAudit(entry)
-    console.log(`[rsi-vuln-loop] 审计记录已写入：${vulnId} - ${action} - ${result}`)
-  } catch (e) {
-    console.error(`[rsi-vuln-loop] 审计写入失败：${e.message}`)
-  }
+    result: "allow",
+    detail: JSON.stringify({ action, status, timestamp: new Date().toISOString() }),
+  })
+  console.log(`[rsi-vuln-loop] 审计记录已写入：${vulnId} - ${action} - ${status}`)
 }
 
 // ===== 审计摘要报告 =====
@@ -158,7 +155,12 @@ function checkSLA(vulns) {
   
   if (p1Count > 0) {
     console.log(`  ⚠️  存在 P1 漏洞，需立即修复`)
-    recordAudit("bulk-p1", "detected", "warning")
+    recordAudit({
+      operation: "rsi-vuln-detect",
+      target: "p1-bulk",
+      result: "allow",
+      detail: JSON.stringify({ event: "detected", severity: "P1", count: p1Count, timestamp: new Date().toISOString() }),
+    })
   }
   
   return { p1Count, p2Count }

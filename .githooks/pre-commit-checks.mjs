@@ -11,6 +11,7 @@
 //   2. brandGuard  —— 自有文案区品牌合规守卫（scripts/brand-guard.mjs）
 //   3. bugPatterns —— 空 catch 吞错 / 空壳自递归（scripts/check-bug-patterns.mjs）
 //   4. typecheck   —— 全量 tsc --noEmit，仅在暂存区含 src/ 下 TS/TSX 时执行
+//   5. boundary    —— 核心安全模块边界守卫（scripts/lint-boundary.mjs，拦截 permission/audit/kms/credential 越权修改）
 //
 // pre-commit 只剩「取仓库根 → 调本模块 → 按退出码放行」，行为与抽出的逐字等价。
 // 三项 node 脚本全部为真实实现，无占位。
@@ -342,6 +343,13 @@ export function runChecks(options = {}) {
     } else {
       checks.push(r.code === 0 ? pass("typecheck", title, srcTsFiles) : fail("typecheck", title, r, srcTsFiles))
     }
+  }
+
+  // 7. 边界守卫：拦截对核心安全模块（permission/audit/kms/credential）的越权修改。
+  //    路径级检查，直接对 git 暂存区文件列表生效，与暂存内容无关，故无需 snapshotIndex。
+  {
+    const r = runNodeScript(cwd, join(root, "scripts", "lint-boundary.mjs"), ["--staged"])
+    checks.push(r.code === 0 ? pass("boundary", "边界守卫 lint-boundary") : fail("boundary", "边界守卫 lint-boundary", r))
   }
 
   return { ok: checks.every((c) => c.status !== "fail"), checks }

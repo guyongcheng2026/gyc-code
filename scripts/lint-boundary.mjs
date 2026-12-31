@@ -13,15 +13,15 @@
 // 扫描待修改文件列表，命中保护路径时退出码 1 并输出违规详情。
 //
 // 用法:
-//   bun scripts/lint-boundary.mjs                    检查整个 src（预提交钩子）
+//   bun scripts/lint-boundary.mjs                    检查工作区相对 HEAD 的改动文件（安全审查）
 //   bun scripts/lint-boundary.mjs <file...>          检查指定文件（RSI 流水线调用）
 //   bun scripts/lint-boundary.mjs --staged           检查 git 暂存区文件
 //
 // 环境变量:
 //   GYCCODE_BOUNDARY_ALLOW   逗号分隔的放行路径（仅用于紧急豁免，需记录审计）
 
-import { readFileSync, readdirSync, statSync } from "fs"
-import { join, extname, relative, resolve } from "path"
+import { statSync } from "fs"
+import { relative } from "path"
 import { execSync } from "child_process"
 
 // ===== 保护路径定义 =====
@@ -50,8 +50,6 @@ if (allowEnv) {
 }
 
 // ===== 工具函数 =====
-const SKIP_DIRS = new Set(["node_modules", "dist", ".git", "gen", ".gen", "generated", "webapp"])
-const CHECK_EXTS = new Set([".ts", ".tsx", ".mjs", ".cjs", ".js"])
 
 /** 判断文件路径是否命中保护规则 */
 function isProtected(relPath) {
@@ -73,31 +71,21 @@ function isProtected(relPath) {
   return false
 }
 
-/** 递归遍历目录，收集所有待检查文件 */
-function walk(dir, acc = []) {
-  let entries
-  try {
-    entries = readdirSync(dir, { withFileTypes: true })
-  } catch {
-    return acc
-  }
-  for (const ent of entries) {
-    if (ent.name.startsWith(".")) continue
-    const p = join(dir, ent.name)
-    if (ent.isDirectory()) {
-      if (SKIP_DIRS.has(ent.name)) continue
-      walk(p, acc)
-    } else if (CHECK_EXTS.has(extname(ent.name))) {
-      acc.push(p)
-    }
-  }
-  return acc
-}
-
 /** 获取 git 暂存区文件列表 */
 function getStagedFiles() {
   try {
     const out = execSync("git diff --cached --name-only --diff-filter=ACMR", { encoding: "utf8" })
+    return out.trim().split("\n").filter(Boolean)
+  } catch {
+    return []
+  }
+}
+
+/** 获取工作区相对 HEAD 的改动文件（含暂存与未暂存）。无参模式用此而非遍历整个 src，
+ *  否则会把仓库中本就存在的保护文件全部误报为违规。 */
+function getModifiedFiles() {
+  try {
+    const out = execSync("git diff HEAD --name-only", { encoding: "utf8" })
     return out.trim().split("\n").filter(Boolean)
   } catch {
     return []
@@ -120,8 +108,8 @@ if (args.includes("--staged")) {
     }
   })
 } else {
-  // 默认检查整个 src
-  filesToCheck = walk("src")
+  // 默认检查工作区相对 HEAD 的改动文件（安全审查场景）
+  filesToCheck = getModifiedFiles()
 }
 
 // 相对路径化（便于与保护规则匹配）

@@ -22,6 +22,8 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync } from "fs"
 import { join, relative, extname } from "path"
 import { execSync } from "child_process"
+import { checkPath } from "../src/core/constitution/rules"
+import { getApprovalPolicy } from "../src/core/capability-tier"
 
 // ===== 配置 =====
 const args = process.argv.slice(2)
@@ -114,16 +116,26 @@ function generatePatch(targetFile) {
   return patch
 }
 
+// 通过执行沙箱运行验证命令（网络全禁 + 进程树约束），确保重构验证在隔离环境进行。
+// sandbox-run.mjs 自带降级契约：平台工具不可用时回退直通，绝不阻断验证链。
+function sandboxExec(command, timeoutMs) {
+  const sandboxScript = join(process.cwd(), "scripts", "sandbox-run.mjs")
+  return execSync(`bun "${sandboxScript}" --timeout ${timeoutMs + 20000} -- ${command}`, {
+    stdio: "pipe",
+    timeout: timeoutMs + 30000,
+  })
+}
+
 // ===== 验证链 =====
 async function runVerification(files) {
-  console.log("[rsi-refactor] 运行验证链...")
+  console.log("[rsi-refactor] 运行验证链（沙箱隔离）...")
   
   const checks = []
   
   // 1. 单元测试
   try {
     console.log("  [1/4] 运行单元测试...")
-    execSync("bun test --bail", { stdio: "pipe", timeout: 60000 })
+    sandboxExec("bun test --bail", 60000)
     checks.push({ name: "unit-test", passed: true })
   } catch (e) {
     checks.push({ name: "unit-test", passed: false, error: e.message })
@@ -132,7 +144,7 @@ async function runVerification(files) {
   // 2. SAST 扫描
   try {
     console.log("  [2/4] 运行 SAST 扫描...")
-    execSync("bun scripts/sast-scan.mjs", { stdio: "pipe", timeout: 30000 })
+    sandboxExec("bun scripts/sast-scan.mjs", 30000)
     checks.push({ name: "sast-scan", passed: true })
   } catch (e) {
     checks.push({ name: "sast-scan", passed: false, error: e.message })
@@ -141,7 +153,7 @@ async function runVerification(files) {
   // 3. 类型检查
   try {
     console.log("  [3/4] 运行类型检查...")
-    execSync("bun run typecheck", { stdio: "pipe", timeout: 60000 })
+    sandboxExec("bun run typecheck", 60000)
     checks.push({ name: "typecheck", passed: true })
   } catch (e) {
     checks.push({ name: "typecheck", passed: false, error: e.message })
@@ -150,7 +162,7 @@ async function runVerification(files) {
   // 4. 依赖审计
   try {
     console.log("  [4/4] 运行依赖审计...")
-    execSync("bun audit", { stdio: "pipe", timeout: 30000 })
+    sandboxExec("bun audit", 30000)
     checks.push({ name: "dependency-audit", passed: true })
   } catch (e) {
     checks.push({ name: "dependency-audit", passed: false, error: e.message })
@@ -164,9 +176,13 @@ async function runVerification(files) {
 
 // ===== 人工审批输出 =====
 function generateApprovalReport(patch, verification) {
+  const policy = getApprovalPolicy(patch.file)
   const report = {
     timestamp: new Date().toISOString(),
     target: patch.file,
+    capabilityTier: policy.tier,
+    approvalLevel: policy.approval,
+    auditLevel: policy.auditLevel,
     changes: patch.changes,
     estimatedImprovement: patch.estimatedImprovement,
     verification: verification.checks,
@@ -216,10 +232,11 @@ async function main() {
       process.exit(1)
     }
     
-    // 1. 检查保护路径
+    // 1. 宪法约束前置门禁：生成补丁前先做静态宪法评估，违宪直接拒绝（无需人工审批）
     const rel = relative(process.cwd(), target).replace(/\\/g, "/")
-    if (PROTECTED_PATHS.some((p) => rel.startsWith(p))) {
-      console.error(`[rsi-refactor] 错误：${target} 属于保护路径，禁止重构`)
+    const constitutionViolation = checkPath(rel)
+    if (constitutionViolation) {
+      console.error(`[rsi-refactor] 宪法违宪，拒绝重构：${constitutionViolation.reason}`)
       process.exit(1)
     }
     
