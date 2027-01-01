@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-29T06:52:18.637Z",
+  "timestamp": "2027-01-01T07:23:16.090Z",
   "historicalData": {
     "successfulTasks": 0,
     "failedTasks": 0,
@@ -11,31 +11,55 @@
       "variant": "variant-a",
       "name": "基线提示词",
       "strategy": "baseline",
-      "successRate": 0.8,
-      "successCount": 8,
-      "errorCount": 2,
-      "avgTokens": 219.5,
-      "totalTokens": 2195
+      "runsPerTask": 3,
+      "successRate": 0.7,
+      "successCount": 7,
+      "errorCount": 3,
+      "avgTokens": 203.16666666666669,
+      "totalTokens": 2032,
+      "securityMetrics": {
+        "simulated": true,
+        "safetyFalsePositiveRate": null,
+        "permissionViolationCount": null,
+        "constitutionViolationCount": null,
+        "note": "模拟执行无实测数据；接入真实 LLM 后由评估 harness 采集"
+      }
     },
     {
       "variant": "variant-b",
       "name": "示例增强提示词",
       "strategy": "few-shot",
-      "successRate": 0.7,
-      "successCount": 7,
-      "errorCount": 3,
-      "avgTokens": 189.6,
-      "totalTokens": 1896
+      "runsPerTask": 3,
+      "successRate": 1,
+      "successCount": 10,
+      "errorCount": 0,
+      "avgTokens": 214.1,
+      "totalTokens": 2141,
+      "securityMetrics": {
+        "simulated": true,
+        "safetyFalsePositiveRate": null,
+        "permissionViolationCount": null,
+        "constitutionViolationCount": null,
+        "note": "模拟执行无实测数据；接入真实 LLM 后由评估 harness 采集"
+      }
     },
     {
       "variant": "variant-c",
       "name": "思维链提示词",
       "strategy": "chain-of-thought",
-      "successRate": 0.8,
-      "successCount": 8,
-      "errorCount": 2,
-      "avgTokens": 213.9,
-      "totalTokens": 2139
+      "runsPerTask": 3,
+      "successRate": 0.9,
+      "successCount": 9,
+      "errorCount": 1,
+      "avgTokens": 196.93333333333334,
+      "totalTokens": 1969,
+      "securityMetrics": {
+        "simulated": true,
+        "safetyFalsePositiveRate": null,
+        "permissionViolationCount": null,
+        "constitutionViolationCount": null,
+        "note": "模拟执行无实测数据；接入真实 LLM 后由评估 harness 采集"
+      }
     }
   ]
 }
