@@ -53,7 +53,7 @@ export const { use: usePromptStash, provider: PromptStashProvider } = createSimp
         const stash = structuredClone(unwrap({ ...entry, timestamp: Date.now() }))
         let trimmed = false
         setStore(
-          produce((draft) => {
+          produce((draft: { entries: StashEntry[] }) => {
             draft.entries.push(stash)
             if (draft.entries.length > MAX_STASH_ENTRIES) {
               draft.entries = draft.entries.slice(-MAX_STASH_ENTRIES)
@@ -75,7 +75,7 @@ export const { use: usePromptStash, provider: PromptStashProvider } = createSimp
       pop() {
         if (store.entries.length === 0) return undefined
         const entry = store.entries[store.entries.length - 1]
-        setStore(produce((draft) => void draft.entries.pop()))
+        setStore(produce((draft: { entries: StashEntry[] }) => void draft.entries.pop()))
         writeText(
           stashPath,
           store.entries.length > 0 ? store.entries.map((line) => JSON.stringify(line)).join("\n") + "\n" : "",
@@ -86,7 +86,7 @@ export const { use: usePromptStash, provider: PromptStashProvider } = createSimp
       },
       remove(index: number) {
         if (index < 0 || index >= store.entries.length) return
-        setStore(produce((draft) => void draft.entries.splice(index, 1)))
+        setStore(produce((draft: { entries: StashEntry[] }) => void draft.entries.splice(index, 1)))
         writeText(
           stashPath,
           store.entries.length > 0 ? store.entries.map((line) => JSON.stringify(line)).join("\n") + "\n" : "",

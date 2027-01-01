@@ -3,6 +3,7 @@
 // 闸门二（read-before-write）：改技能或覆盖已存在的支持文件前，必须在本轮里先读过对应文件。
 // 容错原则：语义拒绝与文件系统错误一律转成 ok:false 的结构化结果，异常绝不抛给调用方。
 import { mkdir, readFile, readdir, rename, stat, writeFile } from "fs/promises"
+import type { Dirent } from "node:fs"
 import path from "path"
 import { appendEntry, snapshotSkill } from "./ledger"
 import type { FileSnapshot } from "./ledger"
@@ -514,7 +515,7 @@ export function make(root: string): SkillStore {
       const { name, sessionId } = input
       // 归档根不存在时按空目录处理：恢复一个从未归档过的技能应当得到 not-found，
       // 而不是把 ENOENT 抛给调用方。
-      const entries = await readdir(archiveRoot(root), { withFileTypes: true }).catch(() => [])
+      const entries = await readdir(archiveRoot(root), { withFileTypes: true }).catch(() => [] as Dirent[])
       const backups = entries
         .filter((entry) => entry.isDirectory() && entry.name.startsWith(`${name}-`))
         .map((entry) => entry.name)

@@ -169,7 +169,7 @@ const layer = Layer.effect(
           if (result.events.some((item) => item.type === "session.next.step.failed")) return true
           if (!result.hasMore) return false
           const last = result.events.at(-1)
-          if (!last) return false
+          if (!last?.durable) return false
           cursorAfter = last.durable.seq
         }
       }).pipe(Effect.orElseSucceed(() => false))

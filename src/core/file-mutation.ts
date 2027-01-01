@@ -380,16 +380,22 @@ function resolveCommand(cmd0: string): string | null {
 }
 
 function runCommand(command: readonly string[], cwd: string, timeoutMs: number): Promise<RunResult> {
-  const resolved = resolveCommand(command[0])
+  const head = command[0]
+  const resolved = head === undefined ? null : resolveCommand(head)
   if (!resolved) {
-    return Promise.resolve({ kind: "spawn-error", reason: `spawn ${command[0]} ENOENT` })
+    return Promise.resolve({ kind: "spawn-error", reason: `spawn ${head ?? ""} ENOENT` })
   }
+  // Node/Bun 对 .cmd/.bat/.ps1 直接 spawn（shell:false）会抛 EINVAL（安全修复），
+  // 这类 shim 必须经 shell 启动并整体加引号；.exe 保持 shell:false 避免转义问题。
+  const isShim = /\.(cmd|bat|ps1)$/i.test(resolved)
+  const args = command.slice(1)
+  const spawnTarget = isShim ? [`"${resolved}"`, ...args.map((a) => `"${a.replace(/"/g, '\\"')}"`)].join(" ") : resolved
   return new Promise<RunResult>((resolve) => {
     let child: ChildProcess
     try {
-      child = spawn(resolved, command.slice(1), {
+      child = spawn(spawnTarget, isShim ? [] : args, {
         cwd,
-        shell: false,
+        shell: isShim,
         windowsHide: true,
         env: process.env,
       })

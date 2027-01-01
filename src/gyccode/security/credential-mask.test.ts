@@ -63,7 +63,7 @@ describe("sm4 加密完整性（P2-2）", () => {
       const cipher = sm4Encrypt("secret-value")
       expect(sm4Decrypt(cipher)).toBe("secret-value")
       const raw = Buffer.from(cipher, "base64")
-      raw[raw.length - 1] ^= 0xff
+      raw[raw.length - 1] = (raw[raw.length - 1] ?? 0) ^ 0xff
       expect(() => sm4Decrypt(raw.toString("base64"))).toThrow(/完整性/)
     } finally {
       if (prev === undefined) delete process.env.GYCCODE_SM4_KEY

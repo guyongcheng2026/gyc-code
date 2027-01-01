@@ -139,7 +139,7 @@ describe("四岗分离性质测试（fast-check）", () => {
       fc.property(fc.constantFrom(...Object.keys(OP_REQUIRED_ROLE)), (op) => {
         const required = OP_REQUIRED_ROLE[op]
         expect(required).toBeDefined()
-        expect(ROLES).toContain(required)
+        expect(required !== undefined && ROLES.includes(required)).toBe(true)
       }),
       { numRuns: 50 },
     )

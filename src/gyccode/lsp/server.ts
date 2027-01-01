@@ -4,6 +4,7 @@ import os from "os"
 import { Global } from "@gyccode/core/global"
 import { text } from "node:stream/consumers"
 import fs from "fs/promises"
+import type { Dirent } from "node:fs"
 import { Filesystem } from "@/util/filesystem"
 import type { InstanceContext } from "../project/instance-context"
 import { Archive } from "@/util/archive"
@@ -819,7 +820,7 @@ async function findVscodeRazorExtension() {
   ].filter((item) => item !== undefined)
 
   for (const root of [...new Set(roots)]) {
-    const entries = await fs.readdir(root, { withFileTypes: true }).catch(() => [])
+    const entries = await fs.readdir(root, { withFileTypes: true }).catch(() => [] as Dirent[])
     // Use Promise.allSettled to avoid failing fast on any individual stat error
     const settled = await Promise.allSettled(
       entries

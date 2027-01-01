@@ -126,7 +126,7 @@ interface State {
   // 7.2-P0：临时权限 TTL 自动回收。key = "permission:pattern"，value = 过期时间戳（ms）
   tempApprovedExpiry: RefModule.Ref<Map<string, number>>
   // 7.2-P0：关键操作双人审批首次记录。key = "permission:pattern:sessionID"，value = 第一个审批者角色
-  dualApprovalFirst: RefModule.Ref<Map<string, string>>
+  dualApprovalFirst: RefModule.Ref<Map<string, { role: string; ts: number }>>
   // R-1：权限模式。默认 default——未显式设置时不得默认绕过任何询问。
   mode: RefModule.Ref<PermissionMode>
   // C1：本实例项目ID，供 listRules/addRule/removeRule 使用，避免再次解析 InstanceContext（会污染 R 通道）。
@@ -329,7 +329,7 @@ export const layer = Layer.effect(
       // P0-2：提示注入检测——对权限请求的 patterns 扫描注入模式，检测到即拒绝。
       // 四岗分离：制单人≠审批人≠保管人≠财务付款人（启用条件：GYCCODE_FOUR_SEPARATION=1）。
       // read 不设角色门槛：只读是所有角色的基础操作，否则任一角色都会被锁死。
-      const OP_REQUIRED_ROLE = { bash: "APPROVER", edit: "CUSTODIAN", write: "CUSTODIAN", apply_patch: "CUSTODIAN", webfetch: "PAYER" }
+      const OP_REQUIRED_ROLE: Record<string, string> = { bash: "APPROVER", edit: "CUSTODIAN", write: "CUSTODIAN", apply_patch: "CUSTODIAN", webfetch: "PAYER" }
       if (FOUR_SEP_ENABLED && USER_ROLE) {
         const required = OP_REQUIRED_ROLE[String(request.permission)]
         if (required && USER_ROLE !== required) {

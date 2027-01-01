@@ -323,13 +323,14 @@ export function Prompt(props: PromptProps) {
     }
   })
 
-  const [store, setStore] = createStore<{
+  type PromptStore = {
     prompt: PromptInfo
     mode: "normal" | "shell"
     extmarkToPartIndex: Map<number, number>
     interrupt: number
     placeholder: number
-  }>({
+  }
+  const [store, setStore] = createStore<PromptStore>({
     placeholder: randomIndex(list().length),
     prompt: {
       input: "",
@@ -824,7 +825,7 @@ title: "打开编辑器",
   function syncExtmarksWithPromptParts() {
     const allExtmarks = input.extmarks.getAllForTypeId(promptPartTypeId)
     setStore(
-      produce((draft) => {
+      produce((draft: PromptStore) => {
         const newMap = new Map<number, number>()
         const newParts: typeof draft.prompt.parts = []
 
@@ -1301,7 +1302,7 @@ title: "打开编辑器",
     })
 
     setStore(
-      produce((draft) => {
+      produce((draft: PromptStore) => {
         const partIndex = draft.prompt.parts.length
         draft.prompt.parts.push({
           type: "text" as const,
@@ -1399,7 +1400,7 @@ title: "打开编辑器",
       },
     }
     setStore(
-      produce((draft) => {
+      produce((draft: PromptStore) => {
         const partIndex = draft.prompt.parts.length
         draft.prompt.parts.push(part)
         draft.extmarkToPartIndex.set(extmarkId, partIndex)

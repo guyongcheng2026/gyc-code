@@ -70,7 +70,12 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | Path.Path | HttpClient
       // 复用 security/ssrf：覆盖 IPv6 字面量、127.0.0.0/8、169.254/元数据、DNS rebinding，
       // 并手动跟随重定向逐跳复检，避免 3xx 跳转绕过。
       const parsedUrl = assertPublicHttpUrl(url)
-      yield* assertPublicResolution(parsedUrl.hostname)
+      const publicHost = yield* assertPublicResolution(parsedUrl.hostname).pipe(
+        Effect.catch((error) =>
+          Effect.logError("skill download url rejected by ssrf", { url, error }).pipe(Effect.as(false)),
+        ),
+      )
+      if (!publicHost) return false
 
       return yield* redirectLoop(baseHttp, HttpClientRequest.get(url), 5).pipe(
         Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
@@ -83,7 +88,12 @@ const layer: Layer.Layer<Service, never, FSUtil.Service | Path.Path | HttpClient
 
     const pull = Effect.fn("Discovery.pull")(function* (url: string) {
       const parsedUrl = assertPublicHttpUrl(url)
-      yield* assertPublicResolution(parsedUrl.hostname)
+      const publicHost = yield* assertPublicResolution(parsedUrl.hostname).pipe(
+        Effect.catch((error) =>
+          Effect.logError("skill url rejected by ssrf guard", { url, error }).pipe(Effect.as(false)),
+        ),
+      )
+      if (!publicHost) return []
 
       const base = url.endsWith("/") ? url : `${url}/`
       const index = new URL("index.json", base).href

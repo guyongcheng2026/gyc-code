@@ -52,7 +52,7 @@ function readLastHash(): string {
     const text = readFileSync(AUDIT_LOG, "utf8")
     const lines = text.trim().split("\n").filter(Boolean)
     if (lines.length === 0) return ""
-    const last = JSON.parse(lines[lines.length - 1])
+    const last = JSON.parse(lines[lines.length - 1] ?? "")
     return last.hash ?? ""
   } catch {
     return ""

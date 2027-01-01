@@ -113,7 +113,7 @@ export const { use: usePromptHistory, provider: PromptHistoryProvider } = create
         }
         let rewrite = false
         setStore(
-          produce((draft) => {
+          produce((draft: { index: number; history: PromptInfo[] }) => {
             const next = dedupeHistory([...draft.history, entry])
             rewrite = next.length < draft.history.length + 1 || next.length > MAX_HISTORY_ENTRIES
             draft.history = next.slice(-MAX_HISTORY_ENTRIES)
@@ -135,7 +135,7 @@ export const { use: usePromptHistory, provider: PromptHistoryProvider } = create
       remove(index: number) {
         if (index < 0 || index >= store.history.length) return
         setStore(
-          produce((draft) => {
+          produce((draft: { index: number; history: PromptInfo[] }) => {
             draft.history.splice(index, 1)
           }),
         )

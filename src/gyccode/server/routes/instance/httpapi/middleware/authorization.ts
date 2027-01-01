@@ -57,7 +57,7 @@ function unauthorizedResponse() {
 function loopbackOnly<A, E, R>(
   effect: Effect.Effect<A, E, R>,
   request: HttpServerRequest.HttpServerRequest,
-): Effect.Effect<A, E | HttpApiError.Unauthorized, R> {
+): Effect.Effect<A, E | HttpApiError.Unauthorized, R | HttpServerRequest.HttpServerRequest> {
   if (isLoopbackRequest(request)) return effect
   return Effect.gen(function* () {
     yield* HttpEffect.appendPreResponseHandler((_request, response) =>

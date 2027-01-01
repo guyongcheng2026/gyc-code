@@ -217,19 +217,19 @@ export class SQLiteEffectDatabase<
     )
   }
 
-  run(query: SQLWrapper): SQLiteEffectRaw<TRunResult, TEffectHKT> {
+  run(query: SQLWrapper | string): SQLiteEffectRaw<TRunResult, TEffectHKT> {
     return this.raw(query, "run", (sequel) => this.session.run(sequel))
   }
 
-  all<T = unknown>(query: SQLWrapper): SQLiteEffectRaw<T[], TEffectHKT> {
+  all<T = unknown>(query: SQLWrapper | string): SQLiteEffectRaw<T[], TEffectHKT> {
     return this.raw(query, "all", (sequel) => this.session.all(sequel))
   }
 
-  get<T = unknown>(query: SQLWrapper): SQLiteEffectRaw<T | undefined, TEffectHKT> {
+  get<T = unknown>(query: SQLWrapper | string): SQLiteEffectRaw<T | undefined, TEffectHKT> {
     return this.raw(query, "get", (sequel) => this.session.get(sequel))
   }
 
-  values<T extends unknown[] = unknown[]>(query: SQLWrapper): SQLiteEffectRaw<T[], TEffectHKT> {
+  values<T extends unknown[] = unknown[]>(query: SQLWrapper | string): SQLiteEffectRaw<T[], TEffectHKT> {
     return this.raw(query, "values", (sequel) => this.session.values(sequel))
   }
 

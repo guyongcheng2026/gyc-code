@@ -137,6 +137,81 @@ const nextArrivalSeq = () => ++arrivalSeq
 const completedWatermark = createCompletionWatermark()
 const dropCounter = createDropCounter()
 
+// produce 回调必须显式标注 SyncStore：solid-js 的 StoreSetter 函数分支返回
+// `T | CustomPartial<T>`，靠推断会把 draft 推成并集，所有顶层字段都被视为可空。
+type SyncStore = {
+  status: "loading" | "partial" | "complete"
+  provider: Provider[]
+  provider_default: Record<string, string>
+  provider_next: ProviderListResponse
+  console_state: ConsoleState
+  credits: CreditsState
+  capabilities: {
+    experimentalBackgroundSubagents: boolean
+  }
+  provider_auth: Record<string, ProviderAuthMethod[]>
+  agent: Agent[]
+  command: Command[]
+  permission: {
+    [sessionID: string]: PermissionRequest[]
+  }
+  question: {
+    [sessionID: string]: QuestionRequest[]
+  }
+  config: Config
+  session: Session[]
+  session_status: {
+    [sessionID: string]: SessionStatus
+  }
+  session_diff: {
+    [sessionID: string]: SnapshotFileDiff[]
+  }
+  /**
+   * diff 因字节预算被裁掉的文件数。capDiffByBytes 的模块注释写明「把被裁数量
+   * 带给 UI，避免静默丢 diff」，此前只取 .diff 把 truncated/dropped 整个丢掉，
+   * 于是截断发生与否在界面上完全不可见。
+   */
+  session_diff_dropped: {
+    [sessionID: string]: number
+  }
+  todo: {
+    [sessionID: string]: Todo[]
+  }
+  message: {
+    [sessionID: string]: Message[]
+  }
+  part: {
+    [messageID: string]: Part[]
+  }
+  lsp: LspStatus[]
+  mcp: {
+    [key: string]: McpStatus
+  }
+  mcp_resource: {
+    [key: string]: McpResource
+  }
+  formatter: FormatterStatus[]
+  vcs: VcsInfo | undefined
+  session_cwd: {
+    [sessionID: string]: string
+  }
+  session_instructions: {
+    [sessionID: string]: string[]
+  }
+  session_goal: {
+    [sessionID: string]: {
+      condition: string
+      lastVerdict?: {
+        ok: boolean
+        impossible?: boolean
+        error?: boolean
+        reason: string
+        attempt: number
+      }
+    }
+  }
+}
+
 export const {
   context: SyncContext,
   use: useSync,
@@ -149,78 +224,7 @@ export const {
     const permission = usePermission()
     const [bootReady, setBootReady] = createSignal(false)
     setTimeout(() => setBootReady(true), 5000).unref?.()
-    const [store, setStore] = createStore<{
-      status: "loading" | "partial" | "complete"
-      provider: Provider[]
-      provider_default: Record<string, string>
-      provider_next: ProviderListResponse
-      console_state: ConsoleState
-      credits: CreditsState
-      capabilities: {
-        experimentalBackgroundSubagents: boolean
-      }
-      provider_auth: Record<string, ProviderAuthMethod[]>
-      agent: Agent[]
-      command: Command[]
-      permission: {
-        [sessionID: string]: PermissionRequest[]
-      }
-      question: {
-        [sessionID: string]: QuestionRequest[]
-      }
-      config: Config
-      session: Session[]
-      session_status: {
-        [sessionID: string]: SessionStatus
-      }
-      session_diff: {
-        [sessionID: string]: SnapshotFileDiff[]
-      }
-      /**
-       * diff 因字节预算被裁掉的文件数。capDiffByBytes 的模块注释写明「把被裁数量
-       * 带给 UI，避免静默丢 diff」，此前只取 .diff 把 truncated/dropped 整个丢掉，
-       * 于是截断发生与否在界面上完全不可见。
-       */
-      session_diff_dropped: {
-        [sessionID: string]: number
-      }
-      todo: {
-        [sessionID: string]: Todo[]
-      }
-      message: {
-        [sessionID: string]: Message[]
-      }
-      part: {
-        [messageID: string]: Part[]
-      }
-      lsp: LspStatus[]
-      mcp: {
-        [key: string]: McpStatus
-      }
-      mcp_resource: {
-        [key: string]: McpResource
-      }
-      formatter: FormatterStatus[]
-      vcs: VcsInfo | undefined
-      session_cwd: {
-        [sessionID: string]: string
-      }
-      session_instructions: {
-        [sessionID: string]: string[]
-      }
-      session_goal: {
-        [sessionID: string]: {
-          condition: string
-          lastVerdict?: {
-            ok: boolean
-            impossible?: boolean
-            error?: boolean
-            reason: string
-            attempt: number
-          }
-        }
-      }
-    }>({
+    const [store, setStore] = createStore<SyncStore>({
       provider_next: {
         all: [],
         default: {},
@@ -287,7 +291,7 @@ export const {
       const messages = store.message[sessionID] ?? []
       batch(() => {
         setStore(
-          produce((draft) => {
+          produce((draft: SyncStore) => {
             for (const message of messages) delete draft.part[message.id]
             delete draft.message[sessionID]
             delete draft.todo[sessionID]
@@ -517,7 +521,7 @@ export const {
             // Prune per-session maps so a long-running session cannot retain
             // orphaned messages/parts/todos after a session is deleted.
             setStore(
-              produce((draft) => {
+              produce((draft: SyncStore) => {
                 const messages = draft.message[id] ?? []
                 for (const message of messages) delete draft.part[message.id]
                 delete draft.message[id]
@@ -555,7 +559,7 @@ export const {
           setStore(
             "session",
             result.index,
-            produce((session) => {
+            produce((session: Session) => {
               session.directory = event.properties.location.directory
               session.path = event.properties.subdirectory
               session.workspaceID = event.properties.location.workspaceID
@@ -966,7 +970,7 @@ export const {
               sdk.client.session.messages({ sessionID, limit: 100 }),
             ])
             setStore(
-              produce((draft) => {
+              produce((draft: SyncStore) => {
                 const match = search(draft.session, sessionID, (s) => s.id)
                 if (match.found) draft.session[match.index] = session.data!
                 if (!match.found) draft.session.splice(match.index, 0, session.data!)
@@ -1027,7 +1031,7 @@ export const {
             ])
               .then(([todo, diff]) => {
                 setStore(
-                  produce((draft) => {
+                  produce((draft: SyncStore) => {
                     draft.todo[sessionID] = todo.data ?? []
                     const cappedDiff = capDiffByBytes(diff.data ?? [])
                     draft.session_diff[sessionID] = cappedDiff.diff
