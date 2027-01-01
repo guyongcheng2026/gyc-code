@@ -1,0 +1,10 @@
+{
+  "timestamp": "2027-01-01T02:24:27.924Z",
+  "totalFixes": 0,
+  "recentFixes": [],
+  "slaCompliance": {
+    "p1Target": "≤24h",
+    "p2Target": "≤72h",
+    "note": "需人工核对修复时间戳与漏洞发现时间"
+  }
+}
