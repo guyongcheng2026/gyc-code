@@ -11,7 +11,6 @@ const app = "gyccode"
 const data = path.join(xdgData!, app)
 const cache = path.join(xdgCache!, app)
 const config = path.join(xdgConfig!, app)
-const state = path.join(xdgState!, app)
 const tmp = path.join(os.tmpdir(), app)
 
 const paths = {
@@ -24,13 +23,15 @@ const paths = {
   repos: path.join(data, "repos"),
   cache,
   config,
-  state,
+  get state() {
+    return path.join(process.env.XDG_STATE_HOME ?? path.join(os.homedir(), '.local', 'state'), app)
+  },
   tmp,
 }
 
 export const Path = paths
 
-Flock.setGlobal({ state })
+Flock.setGlobal({ state: paths.state })
 
 // 惰性目录初始化：各模块在 import 期只引用路径常量，不自动创建目录。
 // 真正的目录创建由 ensureDirs() 在服务实例化时（make()）或首次需要时调用，
