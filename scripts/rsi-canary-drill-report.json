@@ -1,0 +1,8 @@
+{
+  "timestamp": "2027-01-01T02:20:16.508Z",
+  "branch": "rsi/canary/p2-verify",
+  "beforeHash": "65bf2a53320bf39d75ec9955ceb3893b5c95884b",
+  "afterHash": "2da0e45d3f65e508e0b9b3c1b85079bf27e09f10",
+  "success": true,
+  "durationMs": "< 5s"
+}

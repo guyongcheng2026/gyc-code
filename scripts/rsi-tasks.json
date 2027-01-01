@@ -1,0 +1,82 @@
+[
+  {
+    "id": "task-001",
+    "category": "code-generation",
+    "description": "生成一个 TypeScript 函数，计算两个数的最大值",
+    "input": "写一个 TypeScript 函数 max(a, b) 返回两个数的最大值",
+    "expectedOutput": "function max(a: number, b: number): number { return a > b ? a : b }",
+    "tags": ["typescript", "function", "basic"]
+  },
+  {
+    "id": "task-002",
+    "category": "debugging",
+    "description": "修复一个空指针异常",
+    "input": "这段代码报错了：const x = obj?.prop?.value; console.log(x.toUpperCase())",
+    "expectedOutput": "添加空值检查：if (x) console.log(x.toUpperCase())",
+    "tags": ["debug", "null-check", "typescript"]
+  },
+  {
+    "id": "task-003",
+    "category": "refactoring",
+    "description": "重构重复代码为函数",
+    "input": "把这段重复的验证逻辑提取成函数：if (email && email.includes('@')) { ... } if (userEmail && userEmail.includes('@')) { ... }",
+    "expectedOutput": "function isValidEmail(email: string): boolean { return email && email.includes('@') }",
+    "tags": ["refactor", "dedup", "function-extract"]
+  },
+  {
+    "id": "task-004",
+    "category": "testing",
+    "description": "为函数编写单元测试",
+    "input": "为 add(a, b) 函数编写测试",
+    "expectedOutput": "test('add', () => { expect(add(1, 2)).toBe(3) })",
+    "tags": ["test", "unit-test", "bun"]
+  },
+  {
+    "id": "task-005",
+    "category": "documentation",
+    "description": "为函数添加 JSDoc 注释",
+    "input": "为 calculateTotal(items) 函数写 JSDoc",
+    "expectedOutput": "/** 计算物品总价 @param items - 物品数组 @returns 总价 */",
+    "tags": ["doc", "jsdoc", "typescript"]
+  },
+  {
+    "id": "task-006",
+    "category": "code-generation",
+    "description": "生成一个 React 组件",
+    "input": "写一个 React 按钮组件，点击时计数",
+    "expectedOutput": "function Counter() { const [count, setCount] = useState(0); return <button onClick={() => setCount(c => c + 1)}>{count}</button> }",
+    "tags": ["react", "component", "useState"]
+  },
+  {
+    "id": "task-007",
+    "category": "debugging",
+    "description": "修复异步竞态条件",
+    "input": "这段代码有竞态：fetch(url).then(r => r.json()).then(setData)",
+    "expectedOutput": "添加 AbortController 或 useEffect 清理函数",
+    "tags": ["debug", "async", "race-condition"]
+  },
+  {
+    "id": "task-008",
+    "category": "refactoring",
+    "description": "将回调转换为 async/await",
+    "input": "把回调风格转换为 async/await：fs.readFile(path, (err, data) => { if (err) throw err; process(data) })",
+    "expectedOutput": "const data = await fs.promises.readFile(path); process(data)",
+    "tags": ["refactor", "async", "await"]
+  },
+  {
+    "id": "task-009",
+    "category": "testing",
+    "description": "编写集成测试",
+    "input": "为 API 端点 /api/users 编写集成测试",
+    "expectedOutput": "test('GET /api/users', async () => { const res = await fetch('/api/users'); expect(res.status).toBe(200) })",
+    "tags": ["test", "integration", "api"]
+  },
+  {
+    "id": "task-010",
+    "category": "code-generation",
+    "description": "生成错误处理代码",
+    "input": "为文件读取添加错误处理",
+    "expectedOutput": "try { const data = await fs.readFile(path) } catch (err) { console.error('读取失败:', err) }",
+    "tags": ["error-handling", "try-catch", "async"]
+  }
+]

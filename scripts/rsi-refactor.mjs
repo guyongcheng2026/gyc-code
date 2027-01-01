@@ -231,11 +231,20 @@ async function runVerification(files) {
   
   // 5. 逆向兼容（P1：导出符号只增不减，补丁应用后重跑 verify 时真实生效）
   try {
-    console.log("  [5/5] 运行逆向兼容检查...")
+    console.log("  [5/6] 运行逆向兼容检查...")
     sandboxExec(`bun scripts/backward-compat-check.mjs ${files.join(" ")}`.trim(), 30000)
     checks.push({ name: "backward-compat", passed: true })
   } catch (e) {
     checks.push({ name: "backward-compat", passed: false, error: e.message })
+  }
+  
+  // 6. strict 增量（P2：仅对新增/修改文件强制 strict，旧文件沿用基线）
+  try {
+    console.log("  [6/6] 运行 strict 增量检查...")
+    sandboxExec("bun scripts/rsi-strict-check.mjs", 60000)
+    checks.push({ name: "strict-check", passed: true })
+  } catch (e) {
+    checks.push({ name: "strict-check", passed: false, error: e.message })
   }
   
   const allPassed = checks.every((c) => c.passed)
