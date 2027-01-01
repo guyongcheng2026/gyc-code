@@ -384,13 +384,12 @@ function runCommand(command: readonly string[], cwd: string, timeoutMs: number):
   if (!resolved) {
     return Promise.resolve({ kind: "spawn-error", reason: `spawn ${command[0]} ENOENT` })
   }
-  const useShell = /\.(cmd|bat|ps1)$/i.test(resolved)
   return new Promise<RunResult>((resolve) => {
     let child: ChildProcess
     try {
       child = spawn(resolved, command.slice(1), {
         cwd,
-        shell: useShell,
+        shell: false,
         windowsHide: true,
         env: process.env,
       })
