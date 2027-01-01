@@ -7,6 +7,7 @@ import { dirname, join } from "path"
 import { spawn } from "node:child_process"
 import type { ChildProcess } from "node:child_process"
 import { readFile } from "node:fs/promises"
+import { existsSync } from "node:fs"
 import { KeyedMutex } from "./effect/keyed-mutex"
 import { FSUtil } from "./fs-util"
 import { detectTextEncoding, encodeForWrite } from "./util/text-encoding"
@@ -344,10 +345,10 @@ function autocheckEnabledByEnv() {
   return !DISABLED_ENV_VALUES.has(raw.trim().toLowerCase())
 }
 
-function readScripts(root: string) {
+function readScripts(root: string): Promise<Record<string, string> | undefined> {
   return readFile(join(root, "package.json"), "utf8")
-    .then((raw) => (JSON.parse(raw) as { scripts?: Record<string, string> }).scripts)
-    .catch(() => undefined)
+    .then((raw): Record<string, string> | undefined => (JSON.parse(raw) as { scripts?: Record<string, string> }).scripts)
+    .catch((): undefined => undefined)
 }
 
 /** 先看工程 scripts 里有没有现成的 typecheck，没有再退回 npx tsc --noEmit */
@@ -362,11 +363,42 @@ async function resolveTypecheckCommand(root: string): Promise<readonly string[]>
   return ["npx", "--no-install", "tsc", "--noEmit"]
 }
 
-/**
- * 启动子进程并收集输出。硬超时到点立即 kill，保证自动检查绝不会把主流程挂死。
- */
+/** 在 PATH 上按 PATHEXT 解析命令，返回绝对路径；未找到返回 null。
+ * Windows 上 bun/npx 等经 npm 安装时可能只有 .cmd/.ps1 而无 .exe，
+ * 直接 spawn shell:false 会 ENOENT。解析到 .cmd/.bat/.ps1 时须 shell:true。 */
+function resolveCommand(cmd0: string): string | null {
+  if (cmd0.match(/^[a-zA-Z]:[\\/]|^[\\/]/)) return existsSync(cmd0) ? cmd0 : null
+  const pathEnv = process.env.PATH ?? ""
+  const exts = (process.env.PATHEXT ?? ".exe;.cmd;.bat;.ps1").split(";").filter(Boolean)
+  for (const dir of pathEnv.split(";").filter(Boolean)) {
+    for (const ext of exts) {
+      const p = join(dir, cmd0 + ext)
+      if (existsSync(p)) return p
+    }
+  }
+  return null
+}
+
 function runCommand(command: readonly string[], cwd: string, timeoutMs: number): Promise<RunResult> {
+  const resolved = resolveCommand(command[0])
+  if (!resolved) {
+    return Promise.resolve({ kind: "spawn-error", reason: `spawn ${command[0]} ENOENT` })
+  }
+  const useShell = /\.(cmd|bat|ps1)$/i.test(resolved)
   return new Promise<RunResult>((resolve) => {
+    let child: ChildProcess
+    try {
+      child = spawn(resolved, command.slice(1), {
+        cwd,
+        shell: useShell,
+        windowsHide: true,
+        env: process.env,
+      })
+    } catch (error) {
+      resolve({ kind: "spawn-error", reason: error instanceof Error ? error.message : String(error) })
+      return
+    }
+
     let settled = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const finish = (result: RunResult) => {
@@ -374,19 +406,6 @@ function runCommand(command: readonly string[], cwd: string, timeoutMs: number):
       settled = true
       if (timer) clearTimeout(timer)
       resolve(result)
-    }
-
-    let child: ChildProcess
-    try {
-      child = spawn(command[0] as string, command.slice(1), {
-        cwd,
-        shell: false,
-        windowsHide: true,
-        env: process.env,
-      })
-    } catch (error) {
-      finish({ kind: "spawn-error", reason: error instanceof Error ? error.message : String(error) })
-      return
     }
 
     timer = setTimeout(() => {
@@ -398,7 +417,7 @@ function runCommand(command: readonly string[], cwd: string, timeoutMs: number):
       } catch (error) {
         killReason = error instanceof Error ? error.message : String(error)
       }
-      finish({ kind: "timeout", reason: killReason })
+      finish({ kind: "timeout", reason: killReason ?? "超时" })
     }, timeoutMs)
 
     let stdout = ""

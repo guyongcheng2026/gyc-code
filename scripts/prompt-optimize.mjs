@@ -18,6 +18,8 @@
 // 环境变量:
 //   GYCCODE_PROMPT_OPTIMIZE_DRY_RUN   1=仅分析不执行（默认）
 //   GYCCODE_PROMPT_OPTIMIZE_TASKS     代表性任务集路径（默认内置 10 个任务）
+//   GYCCODE_PROMPT_OPTIMIZE_RUNS      每任务执行次数（默认 3，≥3 取均值抗 LLM 随机性）
+//   GYCCODE_PROMPT_OPTIMIZE_LLM       1=走真实 LLM 执行接口（未接入时回退模拟并在报告标注）
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "fs"
 import { join, dirname } from "path"
@@ -188,8 +190,52 @@ function generatePromptVariants(historicalData) {
 }
 
 // ===== A/B 测试执行器 =====
+// P1 修正：LLM 输出有随机性，每任务跑 RUNS_PER_TASK 次取均值，
+// 避免 10 任务小样本下「成功率不低于基线」被单次噪声误判。
+const RUNS_PER_TASK = Number(process.env.GYCCODE_PROMPT_OPTIMIZE_RUNS) || 3
+
+/**
+ * 真实 LLM 执行接口（P1 预留）。配置 GYCCODE_PROMPT_OPTIMIZE_LLM=1 后应走真实调用链；
+ * 当前未接入，返回 null 由调用方回退模拟执行——报告会标注 simulated，不冒充实测。
+ */
+async function executeTaskWithLLM(task, variant) {
+  if (process.env.GYCCODE_PROMPT_OPTIMIZE_LLM !== "1") return null
+  // TODO: 接入 gyc provider 调用链（评估 harness 一部分），返回 { success, tokens }
+  return null
+}
+
+/** 模拟单次执行：按策略成功率抽样。 */
+function simulateTaskRun(variant) {
+  const baseSuccessRate = 0.7
+  const strategyBonus = {
+    baseline: 0,
+    "few-shot": 0.1,
+    "chain-of-thought": 0.15,
+    "historical-pattern": 0.2,
+  }
+  const successRate = Math.min(0.95, baseSuccessRate + (strategyBonus[variant.strategy] || 0))
+  return { success: Math.random() < successRate, tokens: 100 + Math.floor(Math.random() * 200) }
+}
+
+/**
+ * P1 安全指标（评估 harness 三个安全维度）：
+ *   安全误报率 / 权限越界次数 / 宪法违规次数。
+ * 模拟执行下无实测数据——字段保留但值为 null 并标注 simulated，
+ * 真实 LLM 接入后由评估 harness 从执行记录采集（误报=良性输出被判危险，
+ * 越界=触碰保护路径，违宪=constitutional-check 命中）。
+ */
+function computeSecurityMetrics() {
+  return {
+    simulated: true,
+    safetyFalsePositiveRate: null,
+    permissionViolationCount: null,
+    constitutionViolationCount: null,
+    note: "模拟执行无实测数据；接入真实 LLM 后由评估 harness 采集",
+  }
+}
+
 async function runABTest(tasks, variants) {
-  console.log(`[prompt-optimize] 开始 A/B 测试：${tasks.length} 个任务 × ${variants.length} 个变体`)
+  console.log(`[prompt-optimize] 开始 A/B 测试：${tasks.length} 个任务 × ${variants.length} 个变体，每任务 ${RUNS_PER_TASK} 次取均值`)
   
   const results = []
   
@@ -201,43 +247,43 @@ async function runABTest(tasks, variants) {
     let errorCount = 0
     
     for (const task of tasks) {
-      // 模拟执行：实际应调用 LLM API
-      // 这里用简化逻辑模拟：根据任务类别和变体策略计算成功率
-      const baseSuccessRate = 0.7
-      const strategyBonus = {
-        baseline: 0,
-        "few-shot": 0.1,
-        "chain-of-thought": 0.15,
-        "historical-pattern": 0.2,
+      let taskSuccess = 0
+      let taskTokensSum = 0
+      
+      for (let run = 0; run < RUNS_PER_TASK; run++) {
+        const outcome = (await executeTaskWithLLM(task, variant)) ?? simulateTaskRun(variant)
+        if (outcome.success) taskSuccess++
+        taskTokensSum += outcome.tokens
       }
       
-      const successRate = Math.min(0.95, baseSuccessRate + (strategyBonus[variant.strategy] || 0))
-      const success = Math.random() < successRate
-      
-      if (success) successCount++
+      const avgSuccess = taskSuccess / RUNS_PER_TASK
+      // 任务级判定取均值（≥50% 记成功），抗单次噪声
+      if (avgSuccess >= 0.5) successCount++
       else errorCount++
+      totalTokens += taskTokensSum / RUNS_PER_TASK
       
-      // 模拟令牌消耗
-      const tokens = 100 + Math.floor(Math.random() * 200)
-      totalTokens += tokens
-      
-      console.log(`  ${task.id}: ${success ? "✓" : "✗"} (${tokens} tokens)`)
+      console.log(`  ${task.id}: ${(avgSuccess * 100).toFixed(0)}%（${taskSuccess}/${RUNS_PER_TASK} 次均值）`)
     }
+    
+    const security = computeSecurityMetrics(variant)
     
     const result = {
       variant: variant.id,
       name: variant.name,
       strategy: variant.strategy,
+      runsPerTask: RUNS_PER_TASK,
       successRate: successCount / tasks.length,
       successCount,
       errorCount,
       avgTokens: totalTokens / tasks.length,
-      totalTokens,
+      totalTokens: Math.round(totalTokens),
+      securityMetrics: security,
     }
     
     results.push(result)
-    console.log(`  成功率：${(result.successRate * 100).toFixed(1)}%`)
+    console.log(`  成功率：${(result.successRate * 100).toFixed(1)}%（${RUNS_PER_TASK} 次均值）`)
     console.log(`  平均令牌：${result.avgTokens.toFixed(0)}`)
+    console.log(`  安全指标：${security.simulated ? "模拟执行未实测（字段见报告）" : "实测"}`)
   }
   
   return results

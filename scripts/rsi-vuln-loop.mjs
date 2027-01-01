@@ -85,11 +85,13 @@ function generatePatch(vulnId) {
 // AuditRecord.result 仅允许 "allow" | "deny"（见 src/core/audit/service.ts:32）。
 // 工作流状态（如 pending-approval）必须放入 detail，不得污染 result 字段；
 // recordAudit 内部已吞掉落盘异常，调用方无需再包 try/catch。
-function recordAuditEntry(vulnId, action, status) {
+// diffSummary 为审批类操作必填（P1，GYC-RSI-2026-002 §3.3）：审批人必须阅读补丁摘要。
+function recordAuditEntry(vulnId, action, status, diffSummary) {
   recordAudit({
     operation: "rsi-vuln-fix",
     target: vulnId,
     result: "allow",
+    diffSummary,
     detail: JSON.stringify({ action, status, timestamp: new Date().toISOString() }),
   })
   console.log(`[rsi-vuln-loop] 审计记录已写入：${vulnId} - ${action} - ${status}`)
@@ -183,7 +185,7 @@ async function main() {
     for (const v of vulns.filter((v) => ["P1", "P2"].includes(v.severity))) {
       console.log(`\n[rsi-vuln-loop] 处理漏洞：${v.dep}`)
       const patch = generatePatch(v.dep)
-      recordAuditEntry(v.dep, "patch-generated", "pending-approval")
+      recordAuditEntry(v.dep, "patch-generated", "pending-approval", `漏洞 ${v.dep} 补丁模板已生成于 scripts/.auto-patch/，应用后须跑 bun test 回归`)
     }
     
     console.log("\n[rsi-vuln-loop] 扫描完成")
@@ -198,7 +200,7 @@ async function main() {
     }
     
     const patch = generatePatch(vulnId)
-    recordAuditEntry(vulnId, "patch-generated", "pending-approval")
+    recordAuditEntry(vulnId, "patch-generated", "pending-approval", `漏洞 ${vulnId} 补丁模板已生成于 scripts/.auto-patch/，应用后须跑 bun test 回归`)
     return
   }
   

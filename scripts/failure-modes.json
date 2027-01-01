@@ -1,0 +1,53 @@
+{
+  "note": "RSI 失败模式库：历史自改进失败案例，作为训练数据与拦截规则，避免重复犯错（P1，对应 GYC-RSI-2026-002 §6.3）",
+  "modes": [
+    {
+      "id": "FM-001",
+      "date": "2026-12-29",
+      "category": "statistics",
+      "pattern": "A/B 测试单次执行",
+      "lesson": "LLM 输出随机性下单次执行噪声大，10 任务小样本易误判「不低于基线」；每任务须 ≥3 次取均值",
+      "blocker": false
+    },
+    {
+      "id": "FM-002",
+      "date": "2026-12-29",
+      "category": "tooling",
+      "pattern": "bun test --coverage",
+      "lesson": "Windows 下 napi_reference_unref panic 崩溃；覆盖率基线改用测试通过数代理指标",
+      "blocker": false
+    },
+    {
+      "id": "FM-003",
+      "date": "2026-12-29",
+      "category": "tooling",
+      "pattern": "全量 tsc --noEmit",
+      "lesson": "小内存机器 OOM（heap 2GB / errno=1455），提交门禁须内存自适应降级为仅查暂存文件",
+      "blocker": false
+    },
+    {
+      "id": "FM-004",
+      "date": "2026-12-29",
+      "category": "audit",
+      "pattern": "recordAudit 多参直调",
+      "lesson": "AuditRecord.result 仅允许 allow|deny（service.ts 接口），工作流状态（如 pending-approval）必须放入 detail，否则审计链路类型失真",
+      "blocker": false
+    },
+    {
+      "id": "FM-005",
+      "date": "2026-12-29",
+      "category": "boundary",
+      "pattern": "lint-boundary 无参遍历全 src",
+      "lesson": "无参模式遍历整个 src 会把仓库既有保护文件全部误报（恒 exit 1），安全审查恒失败；应查 git diff HEAD 改动文件",
+      "blocker": false
+    },
+    {
+      "id": "FM-006",
+      "date": "2026-12-29",
+      "category": "workflow",
+      "pattern": "post-commit 自动 push 假设直连可用",
+      "lesson": "本机直连 github.com 会 21 秒超时，须经代理（gh-proxy.com）；ghfast.top 凭证可能失效需备通道",
+      "blocker": false
+    }
+  ]
+}

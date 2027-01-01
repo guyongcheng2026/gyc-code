@@ -38,6 +38,9 @@ export interface AuditRecord {
   readonly beforeValue?: string
   /** 变更后值（可选，脱敏后） */
   readonly afterValue?: string
+  /** diff 摘要：审批类操作（rsi-refactor-approval / rsi-vuln-fix 等）必填——
+   *  审批人必须阅读 diff 摘要才能批准，防止形式化签字（GYC-RSI-2026-002 §3.3） */
+  readonly diffSummary?: string
   /** 额外细节（脱敏后） */
   readonly detail?: string
 }
