@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true
+  },
+  "include": [
+    "src/core/database/database.ts",
+    "src/gyccode/plugin/tui/runtime.ts"
+  ],
+  "exclude": [
+    "./src/webapp/**"
+  ]
+}
