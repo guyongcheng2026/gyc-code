@@ -13,6 +13,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "fs/promises"
 import path from "path"
 import { createFileLock } from "./file-lock"
 import { gycMemoryHome } from "./home"
+import { logWarn } from "@core/observability/log-error"
 
 /** 条目分隔符，与 memory-bridge.ts 保持一致。 */
 const SEP = "\n§\n"
@@ -216,7 +217,10 @@ export async function writeUserModel(
 
   // 串行化：并发的读改写会互相覆盖，串行后每次都在最新快照上追加。
   const result = writeQueue.then(run, run)
-  writeQueue = result.catch(() => undefined)
+  writeQueue = result.catch((cause) => {
+    logWarn("memory.user-model", "写队列失败", { cause: String(cause) })
+    return undefined
+  })
   return result
 }
 

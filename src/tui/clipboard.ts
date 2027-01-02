@@ -3,6 +3,7 @@ import { readFile, rm } from "node:fs/promises"
 import { platform, release, tmpdir } from "node:os"
 import path from "node:path"
 import { promisify } from "node:util"
+import { logWarn } from "@core/observability/log-error"
 
 const exec = promisify(execFile)
 
@@ -73,7 +74,10 @@ export async function read() {
   }
 
   const { default: clipboardy } = await import("clipboardy")
-  const text = await clipboardy.read().catch(() => undefined)
+  const text = await clipboardy.read().catch((cause) => {
+    logWarn("tui.clipboard", "剪贴板读取失败", { cause: String(cause) })
+    return undefined
+  })
   if (text) return { data: text, mime: "text/plain" }
 }
 
@@ -106,7 +110,9 @@ function getCopyMethod() {
     if (native?.[0] === "osascript") {
       return async (text: string) => {
         const escaped = text.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
-        await command("osascript", ["-e", `set the clipboard to "${escaped}"`]).catch(() => undefined)
+        await command("osascript", ["-e", `set the clipboard to "${escaped}"`]).catch((cause) => {
+          logWarn("tui.clipboard", "osascript 剪贴板写入失败", { cause: String(cause) })
+        })
       }
     }
     if (native) {
@@ -115,12 +121,16 @@ function getCopyMethod() {
       return async (text: string) => {
         // 命令名缺失时静默跳过，与其它分支的 catch(() => undefined) 容错保持一致
         if (!bin) return
-        await command(bin, args, text).catch(() => undefined)
+        await command(bin, args, text).catch((cause) => {
+          logWarn("tui.clipboard", "原生命令剪贴板写入失败", { cause: String(cause) })
+        })
       }
     }
     return async (text: string) => {
       const { default: clipboardy } = await import("clipboardy")
-      await clipboardy.write(text).catch(() => undefined)
+      await clipboardy.write(text).catch((cause) => {
+        logWarn("tui.clipboard", "剪贴板写入失败", { cause: String(cause) })
+      })
     }
   })())
 }

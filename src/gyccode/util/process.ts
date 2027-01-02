@@ -4,6 +4,7 @@ import { Readable } from "node:stream"
 import launch from "cross-spawn"
 import { buffer } from "node:stream/consumers"
 import { errorMessage } from "./error"
+import { logWarn } from "@core/observability/log-error"
 
 export type Stdio = "inherit" | "pipe" | "ignore" | number | Stream
 export type Shell = boolean | string
@@ -104,7 +105,9 @@ export function spawn(cmd: string[], opts: Options = {}): Child {
       reject(error)
     })
   })
-  void exited.catch(() => undefined)
+  void exited.catch((cause) => {
+    logWarn("gyc.process", "进程退出事件处理失败", { cause: String(cause) })
+  })
 
   if (opts.abort) {
     opts.abort.addEventListener("abort", abort, { once: true })

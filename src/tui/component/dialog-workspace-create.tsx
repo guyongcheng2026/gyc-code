@@ -10,6 +10,7 @@ import { useSDK } from "../context/sdk"
 import { useToast } from "../ui/toast"
 import { DialogAlert } from "../ui/dialog-alert"
 import { DialogWorkspaceFileChanges } from "./dialog-workspace-file-changes"
+import { logWarn } from "@core/observability/log-error"
 
 type Adapter = ExperimentalWorkspaceAdapterListResponse[number]
 
@@ -78,8 +79,12 @@ export async function openWorkspaceSelect(input: {
   onSelect: (selection: WorkspaceSelection) => Promise<void> | void
 }) {
   input.dialog.clear()
-  await input.sdk.client.experimental.workspace.syncList().catch(() => undefined)
-  await input.project.workspace.sync().catch(() => undefined)
+  await input.sdk.client.experimental.workspace.syncList().catch((cause) => {
+    logWarn("tui.dialog-workspace-create", "同步工作区列表失败", { cause: String(cause) })
+  })
+  await input.project.workspace.sync().catch((cause) => {
+    logWarn("tui.dialog-workspace-create", "同步工作区失败", { cause: String(cause) })
+  })
   const adapters = await loadWorkspaceAdapters(input)
   if (!adapters) return
   input.dialog.replace(() => <DialogWorkspaceSelect adapters={adapters} onSelect={input.onSelect} />)
@@ -132,7 +137,9 @@ export async function warpWorkspaceSession(input: {
 
   input.project.workspace.set(input.workspaceID)
 
-  await input.sync.bootstrap({ fatal: false }).catch(() => undefined)
+  await input.sync.bootstrap({ fatal: false }).catch((cause) => {
+    logWarn("tui.dialog-workspace-create", "工作区引导失败", { cause: String(cause) })
+  })
 
   const dir = input.project.instance.directory() || input.sync.path.directory
   if (dir) {
@@ -149,7 +156,9 @@ export async function warpWorkspaceSession(input: {
           },
         ],
       })
-      .catch(() => undefined)
+      .catch((cause) => {
+        logWarn("tui.dialog-workspace-create", "会话提示失败", { cause: String(cause) })
+      })
   }
 
   await Promise.all([input.project.workspace.sync(), input.sync.session.refresh()])
@@ -167,7 +176,10 @@ export async function confirmWorkspaceFileChanges(input: {
   sdk: ReturnType<typeof useSDK>
   sourceWorkspaceID?: string
 }) {
-  const status = await input.sdk.client.vcs.status({ workspace: input.sourceWorkspaceID }).catch(() => undefined)
+  const status = await input.sdk.client.vcs.status({ workspace: input.sourceWorkspaceID }).catch((cause) => {
+    logWarn("tui.dialog-workspace-create", "获取 VCS 状态失败", { cause: String(cause) })
+    return undefined
+  })
   const fileChangeChoice = status?.data?.length
     ? await DialogWorkspaceFileChanges.show(input.dialog, status.data)
     : "no"

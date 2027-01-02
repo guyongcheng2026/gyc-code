@@ -1,6 +1,6 @@
 import type { Hooks, PluginInput } from "@gyccode/protocol/plugin"
 import type { Model } from "@gyccode/protocol/v2"
-import { logError } from "@core/observability/log-error"
+import { logError, logWarn } from "@core/observability/log-error"
 import { InstallationVersion } from "@gyccode/core/installation/version"
 import { digitalOceanCallbackPort } from "@gyccode/core/oauth/port"
 import { OauthCallbackPage } from "@gyccode/core/oauth/page"
@@ -188,10 +188,16 @@ async function listRouters(
       "User-Agent": `gyccode/${InstallationVersion}`,
     },
     signal: AbortSignal.timeout(10_000),
-  }).catch(() => undefined)
+  }).catch((cause) => {
+    logWarn("gyc.plugin.digitalocean", "列出路由器失败", { cause: String(cause) })
+    return undefined
+  })
   if (!res) return { ok: false, status: 0 }
   if (!res.ok) return { ok: false, status: res.status }
-  const body = (await res.json().catch(() => undefined)) as { model_routers?: RouterEntry[] } | undefined
+  const body = (await res.json().catch((cause) => {
+    logWarn("gyc.plugin.digitalocean", "解析路由器响应失败", { cause: String(cause) })
+    return undefined
+  })) as { model_routers?: RouterEntry[] } | undefined
   return { ok: true, routers: body?.model_routers ?? [] }
 }
 
@@ -294,7 +300,9 @@ export async function DigitalOceanAuthPlugin(input: PluginInput): Promise<Hooks>
             const state = generateState()
             const callbackPromise = waitForOAuthCallback(state)
             const url = buildAuthorizeUrl(state)
-            await openUrl(url).catch(() => undefined)
+            await openUrl(url).catch((cause) => {
+              logWarn("gyc.plugin.digitalocean", "打开 OAuth 浏览器失败", { cause: String(cause) })
+            })
             return {
               url,
               instructions:

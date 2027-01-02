@@ -15,6 +15,7 @@ import { NonNegativeInt } from "@gyccode/core/schema"
 import { RuntimeFlags } from "@/effect/runtime-flags"
 import { LspEvent } from "@gyccode/schema/lsp-event"
 import { LanguageServerService } from "@gyccode/core/ports/language-server"
+import { logWarn } from "@core/observability/log-error"
 
 export const Event = LspEvent
 
@@ -391,7 +392,10 @@ const layer = Layer.effect(
             textDocument: { uri: pathToFileURL(input.file).href },
             position: { line: input.line, character: input.character },
           })
-          .catch(() => null),
+          .catch((cause) => {
+          logWarn("lsp.lsp", "LSP 请求失败", { cause: String(cause) })
+          return null
+        })
       )
     })
 
@@ -402,7 +406,10 @@ const layer = Layer.effect(
             textDocument: { uri: pathToFileURL(input.file).href },
             position: { line: input.line, character: input.character },
           })
-          .catch(() => null),
+          .catch((cause) => {
+          logWarn("lsp.lsp", "LSP 请求失败", { cause: String(cause) })
+          return null
+        })
       )
       return results.flat().filter(Boolean)
     })
@@ -427,7 +434,10 @@ const layer = Layer.effect(
             textDocument: { uri: pathToFileURL(input.file).href },
             position: { line: input.line, character: input.character },
           })
-          .catch(() => null),
+          .catch((cause) => {
+          logWarn("lsp.lsp", "LSP 请求失败", { cause: String(cause) })
+          return null
+        })
       )
       return results.flat().filter(Boolean)
     })

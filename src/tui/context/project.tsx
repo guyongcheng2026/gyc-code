@@ -3,6 +3,7 @@ import type { Path, Workspace } from "@gyccode/protocol/v2"
 import { createStore, reconcile } from "solid-js/store"
 import { createSimpleContext } from "./helper"
 import { useSDK } from "./sdk"
+import { logWarn } from "@core/observability/log-error"
 
 type WorkspaceStatus = "connected" | "connecting" | "disconnected" | "error"
 
@@ -53,9 +54,15 @@ export const { use: useProject, provider: ProjectProvider } = createSimpleContex
     }
 
     async function syncWorkspace() {
-      const listed = await sdk.client.experimental.workspace.list().catch(() => undefined)
+      const listed = await sdk.client.experimental.workspace.list().catch((cause) => {
+        logWarn("tui.project", "获取工作区列表失败", { cause: String(cause) })
+        return undefined
+      })
       if (!listed?.data) return
-      const status = await sdk.client.experimental.workspace.status().catch(() => undefined)
+      const status = await sdk.client.experimental.workspace.status().catch((cause) => {
+        logWarn("tui.project", "获取工作区状态失败", { cause: String(cause) })
+        return undefined
+      })
       const next = Object.fromEntries((status?.data ?? []).map((item) => [item.workspaceID, item.status]))
 
       batch(() => {

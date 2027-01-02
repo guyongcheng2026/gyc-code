@@ -5,6 +5,7 @@ import { InstanceState } from "@/effect/instance-state"
 import type * as Tool from "./tool"
 import { containsPath } from "../project/instance-context"
 import { FSUtil } from "@gyccode/core/fs-util"
+import { logWarn } from "@core/observability/log-error"
 
 type Kind = "file" | "directory"
 
@@ -42,11 +43,17 @@ export const assertExternalDirectoryEffect = Effect.fn("Tool.assertExternalDirec
         // realpath failed. Distinguish a broken symlink (writing would create
         // the link target outside the worktree -> external) from a plain
         // missing path (new file -> judged by its nearest existing ancestor).
-        const stat = await lstat(fullPath).catch(() => undefined)
+        const stat = await lstat(fullPath).catch((cause) => {
+          logWarn("gyc.tool.external-directory", `lstat 失败：${fullPath}`, { cause: String(cause) })
+          return undefined
+        })
         if (stat?.isSymbolicLink()) return false
         let current = path.dirname(fullPath)
         for (;;) {
-          const ancestor = await realpath(current).catch(() => undefined)
+          const ancestor = await realpath(current).catch((cause) => {
+            logWarn("gyc.tool.external-directory", `realpath 失败：${current}`, { cause: String(cause) })
+            return undefined
+          })
           if (ancestor) return containsPath(ancestor, ins)
           const parent = path.dirname(current)
           if (parent === current) return false

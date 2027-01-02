@@ -10,6 +10,7 @@ import { UI } from "../ui"
 import { readLine } from "./input"
 import { TokyoNight, Typography } from "../theme"
 import { parseModelInput, resolveFileParts } from "./pipeline"
+import { logWarn } from "@core/observability/log-error"
 
 export interface ExecutorContext {
   sdk: GyccodeClient
@@ -140,7 +141,10 @@ registerBuiltinCommand("sessions", async (ctx, args) => {
   }
 
   if (target) {
-    const session = await ctx.sdk.session.get({ sessionID: target }).catch(() => undefined)
+    const session = await ctx.sdk.session.get({ sessionID: target }).catch((cause) => {
+      logWarn("cli.executor", `读取会话失败：${target}`, { cause: String(cause) })
+      return undefined
+    })
     if (!session?.data) {
       UI.error(`会话不存在: ${target}`)
       return "continue"
@@ -175,7 +179,10 @@ registerBuiltinCommand("model", async (ctx, args) => {
     try {
       const [cfg, session] = await Promise.all([
         ctx.sdk.config.get(),
-        ctx.sdk.session.get({ sessionID: ctx.sessionId }).catch(() => undefined),
+        ctx.sdk.session.get({ sessionID: ctx.sessionId }).catch((cause) => {
+          logWarn("cli.executor", "读取会话失败", { cause: String(cause) })
+          return undefined
+        }),
       ])
       const current = session?.data?.model
         ? `${session.data.model.providerID}/${session.data.model.id}`
@@ -387,7 +394,10 @@ registerBuiltinCommand("context", async (ctx) => {
   try {
     const [ctxRes, session] = await Promise.all([
       ctx.sdk.v2.session.context({ sessionID: ctx.sessionId }),
-      ctx.sdk.session.get({ sessionID: ctx.sessionId }).catch(() => undefined),
+      ctx.sdk.session.get({ sessionID: ctx.sessionId }).catch((cause) => {
+        logWarn("cli.executor", "读取会话失败", { cause: String(cause) })
+        return undefined
+      }),
     ])
     if (ctxRes.error) { UI.error(JSON.stringify(ctxRes.error)); return "continue" }
 

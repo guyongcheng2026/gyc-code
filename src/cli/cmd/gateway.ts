@@ -10,6 +10,7 @@ import { Effect, Scope } from "effect"
 import { effectCmd, fail } from "../effect-cmd"
 import { isPidAlive, recordHeartbeat, resolveWeixinConfig, WeixinAdapter } from "@/gateway/weixin"
 import { Replier } from "@/gateway/reply"
+import { logWarn } from "@core/observability/log-error"
 
 interface GatewayArgs {
   force?: boolean
@@ -218,7 +219,9 @@ const gatewayHandler = Effect.fn("Cli.gateway")(function* (args: GatewayArgs) {
             process.stdout.write(`[gyc gateway] Message handling failed: ${String(cause).slice(0, 200)}${EOL}`)
             await adapter
               .sendText(message.from, `Error processing message, please retry. Cause: ${String(cause).slice(0, 120)}`)
-              .catch(() => undefined)
+              .catch((sendCause) => {
+                logWarn("cli.gateway", "错误回复发送失败", { cause: String(sendCause) })
+              })
           }
         }, controller.signal)
         .catch((cause: unknown) => ({ error: String(cause) })),

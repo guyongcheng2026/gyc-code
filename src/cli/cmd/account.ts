@@ -7,8 +7,14 @@ import { AccountID, OrgID, PollExpired, type PollResult, type AccountError } fro
 import { effectCmd } from "../effect-cmd"
 import * as Prompt from "../effect/prompt"
 import { openUrl } from "@gyccode/core/open"
+import { logWarn } from "@core/observability/log-error"
 
-const openBrowser = (url: string) => Effect.promise(() => openUrl(url).catch(() => undefined))
+const openBrowser = (url: string) =>
+  Effect.promise(() =>
+    openUrl(url).catch((cause) => {
+      logWarn("cli.account", `打开浏览器失败：${url}`, { cause: String(cause) })
+    })
+  )
 
 const println = (msg: string) => Effect.sync(() => UI.println(msg))
 

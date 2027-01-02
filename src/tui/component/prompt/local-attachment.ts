@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises"
 import path from "node:path"
+import { logWarn } from "@core/observability/log-error"
 
 export type LocalFiles = Readonly<{
   readText(path: string): Promise<string>
@@ -34,15 +35,24 @@ const mimeTypes: Record<string, string> = {
 }
 
 export async function readLocalAttachmentWith(files: LocalFiles, path: string): Promise<LocalAttachment | undefined> {
-  const mime = await files.mime(path).catch(() => undefined)
+  const mime = await files.mime(path).catch((cause) => {
+    logWarn("tui.local-attachment", `MIME 检测失败：${path}`, { cause: String(cause) })
+    return undefined
+  })
   if (!mime) return
   if (mime === "image/svg+xml") {
-    const content = await files.readText(path).catch(() => undefined)
+    const content = await files.readText(path).catch((cause) => {
+      logWarn("tui.local-attachment", `读取文本失败：${path}`, { cause: String(cause) })
+      return undefined
+    })
     if (!content) return
     return { type: "text", mime, content }
   }
   if (!mime.startsWith("image/") && mime !== "application/pdf") return
-  const content = await files.readBytes(path).catch(() => undefined)
+  const content = await files.readBytes(path).catch((cause) => {
+    logWarn("tui.local-attachment", `读取字节失败：${path}`, { cause: String(cause) })
+    return undefined
+  })
   if (!content) return
   return { type: "binary", mime, content }
 }

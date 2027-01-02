@@ -13,6 +13,7 @@ import {
 import * as ConfigPaths from "@/config/paths"
 import { Global } from "@gyccode/core/global"
 import { Filesystem } from "@/util/filesystem"
+import { logWarn } from "@core/observability/log-error"
 import { Flock } from "@gyccode/core/util/flock"
 import { isRecord } from "@/util/record"
 
@@ -592,7 +593,10 @@ export async function installFromSource(input: {
     if (!/^[0-9a-f]{64}$/.test(expected)) {
       return { ok: false, error: "expectedSha256 必须是 64 位十六进制摘要" }
     }
-    const bytes = await fs.readFile(input.source).catch(() => undefined)
+    const bytes = await fs.readFile(input.source).catch((cause) => {
+      logWarn("gyc.plugin.install", `读取压缩包失败：${input.source}`, { cause: String(cause) })
+      return undefined
+    })
     if (!bytes) return { ok: false, error: `无法读取压缩包：${input.source}` }
     const actual = createHash("sha256").update(bytes).digest("hex")
     if (actual !== expected) {

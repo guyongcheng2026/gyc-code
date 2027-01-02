@@ -13,6 +13,7 @@ import { Locale } from "../util/locale"
 import { errorMessage } from "../util/error"
 import { useToast } from "../ui/toast"
 import { useCommandShortcut } from "../keymap"
+import { logWarn } from "@core/observability/log-error"
 import { useProject } from "../context/project"
 import { Spinner } from "./spinner"
 import { DialogWorkspaceFileChanges } from "./dialog-workspace-file-changes"
@@ -63,7 +64,10 @@ export function DialogMoveSession(props: DialogMoveSessionProps) {
       sdk.client.project
         .current({}, { throwOnError: true })
         .then((result) => (result.data?.id === projectID ? result.data.worktree : undefined))
-        .catch(() => undefined),
+        .catch((cause) => {
+          logWarn("tui.dialog-move-session", "获取项目工作树失败", { cause: String(cause) })
+          return undefined
+        }),
   )
   const currentCheckout = createMemo(() => {
     if (projectContext.project() === props.projectID) return projectContext.instance.path().worktree
@@ -233,7 +237,10 @@ export function DialogMoveSession(props: DialogMoveSessionProps) {
       setRemoving(undefined)
       setWorking(false)
       if ("data" in result.error && result.error.data.forceRequired) {
-        const status = await sdk.client.vcs.status({ directory: selected.directory }).catch(() => undefined)
+        const status = await sdk.client.vcs.status({ directory: selected.directory }).catch((cause) => {
+          logWarn("tui.dialog-move-session", "获取 VCS 状态失败", { cause: String(cause) })
+          return undefined
+        })
         const choice = await DialogWorkspaceFileChanges.show(dialog, status?.data ?? [], {
           title: "删除工作副本？",
           message: "该工作副本有未提交的更改。仍要删除吗？",

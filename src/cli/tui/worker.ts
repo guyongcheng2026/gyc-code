@@ -10,6 +10,7 @@ import { tuiTiming } from "@gyccode/tui/util/timing"
 import { GlobalBus } from "@/bus/global"
 import type { Listener } from "@/server/server"
 import { dispatchErrorAudit } from "@core/observability/error-audit"
+import { logWarn } from "@core/observability/log-error"
 
 // 尽早关闭 ai-sdk 警告（原 Server 模块顶层设置，改为懒加载后此处前置兜底，
 // 避免加载前 ai-sdk 向 stdout 打日志污染 TUI 渲染）。统一下沉到共享模块。
@@ -274,7 +275,9 @@ export const rpc = {
       const onAbort = () => resolve(undefined)
       ctx.signal.addEventListener("abort", onAbort, { once: true })
       upgrade().then(resolve).finally(() => ctx.signal.removeEventListener("abort", onAbort))
-    }).catch(() => undefined)
+    }).catch((cause) => {
+      logWarn("cli.tui.worker", "升级检查失败", { cause: String(cause) })
+    })
   },
   async reload(_input: undefined, ctx: { signal: AbortSignal }) {
     const { AppRuntime } = await importMod<typeof import("@/effect/app-runtime")>("@/effect/app-runtime")

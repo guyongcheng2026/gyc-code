@@ -10,6 +10,7 @@ import type * as LSPServer from "./server"
 import { withTimeout } from "../util/timeout"
 import { Filesystem } from "@/util/filesystem"
 import type { InstanceContext } from "@/project/instance-context"
+import { logWarn } from "@core/observability/log-error"
 
 const DIAGNOSTICS_DEBOUNCE_MS = 150
 const DIAGNOSTICS_DOCUMENT_WAIT_TIMEOUT_MS = 5_000
@@ -300,7 +301,10 @@ export async function create(input: {
         },
       }),
       DIAGNOSTICS_REQUEST_TIMEOUT_MS,
-    ).catch(() => null)
+    ).catch((cause) => {
+      logWarn("lsp.client", "诊断请求失败", { cause: String(cause) })
+      return null
+    })
     if (!report) return { handled: false, matched: false, byFile: new Map<string, Diagnostic[]>() }
 
     const byFile = new Map<string, Diagnostic[]>()
@@ -338,7 +342,10 @@ export async function create(input: {
         previousResultIds: [],
       }),
       DIAGNOSTICS_REQUEST_TIMEOUT_MS,
-    ).catch(() => null)
+    ).catch((cause) => {
+      logWarn("lsp.client", "诊断请求失败", { cause: String(cause) })
+      return null
+    })
     if (!report) return { handled: false, matched: false, byFile: new Map<string, Diagnostic[]>() }
 
     const byFile = new Map<string, Diagnostic[]>()

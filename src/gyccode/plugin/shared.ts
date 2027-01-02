@@ -5,6 +5,7 @@ import semver from "semver"
 import { Filesystem } from "@/util/filesystem"
 import { isRecord } from "@/util/record"
 import { Npm } from "@gyccode/core/npm"
+import { logWarn } from "@core/observability/log-error"
 
 // Old npm package names for plugins that are now built-in
 export const DEPRECATED_PLUGIN_PACKAGES = ["gyccode-openai-codex-auth", "gyccode-copilot-auth"]
@@ -138,7 +139,10 @@ async function resolveTargetDirectory(target: string) {
 async function resolvePluginEntrypoint(spec: string, target: string, kind: PluginKind, pkg?: PluginPackage) {
   const source = pluginSource(spec)
   const hit =
-    pkg ?? (source === "npm" ? await readPluginPackage(target) : await readPluginPackage(target).catch(() => undefined))
+    pkg ?? (source === "npm" ? await readPluginPackage(target) : await readPluginPackage(target).catch((cause) => {
+      logWarn("gyc.plugin.shared", "读取插件包失败", { cause: String(cause) })
+      return undefined
+    }))
   if (!hit) return target
 
   const entry = resolvePackageEntrypoint(spec, kind, hit)
@@ -195,7 +199,10 @@ export async function resolvePathPluginTarget(spec: string) {
 
 export async function checkPluginCompatibility(target: string, gyccodeVersion: string, pkg?: PluginPackage) {
   if (!semver.valid(gyccodeVersion) || semver.major(gyccodeVersion) === 0) return
-  const hit = pkg ?? (await readPluginPackage(target).catch(() => undefined))
+  const hit = pkg ?? (await readPluginPackage(target).catch((cause) => {
+      logWarn("gyc.plugin.shared", "读取插件包失败", { cause: String(cause) })
+      return undefined
+    }))
   if (!hit) return
   const engines = hit.json.engines
   if (!isRecord(engines)) return
@@ -226,7 +233,10 @@ export async function readPluginPackage(target: string): Promise<PluginPackage> 
 export async function createPluginEntry(spec: string, target: string, kind: PluginKind): Promise<PluginEntry> {
   const source = pluginSource(spec)
   const pkg =
-    source === "npm" ? await readPluginPackage(target) : await readPluginPackage(target).catch(() => undefined)
+    source === "npm" ? await readPluginPackage(target) : await readPluginPackage(target).catch((cause) => {
+      logWarn("gyc.plugin.shared", "读取插件包失败", { cause: String(cause) })
+      return undefined
+    })
   const entry = await resolvePluginEntrypoint(spec, target, kind, pkg)
   return {
     spec,

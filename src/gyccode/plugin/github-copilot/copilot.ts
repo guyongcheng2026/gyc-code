@@ -5,6 +5,7 @@ import { iife } from "@/util/iife"
 import { setTimeout as sleep } from "node:timers/promises"
 import { CopilotModels } from "./models"
 import { MessageV2 } from "@/session/message-v2"
+import { logWarn } from "@core/observability/log-error"
 
 const CLIENT_ID = "Ov23li8tweQw6odWQebz"
 const API_VERSION = "2026-06-01"
@@ -403,7 +404,10 @@ export async function CopilotAuthPlugin(input: PluginInput): Promise<Hooks> {
           },
           throwOnError: true,
         })
-        .catch(() => undefined)
+        .catch((cause) => {
+          logWarn("gyc.plugin.copilot", "API 请求失败", { cause: String(cause) })
+          return undefined
+        })
 
       if (
         parts?.data.parts?.some(
@@ -428,7 +432,10 @@ export async function CopilotAuthPlugin(input: PluginInput): Promise<Hooks> {
           },
           throwOnError: true,
         })
-        .catch(() => undefined)
+        .catch((cause) => {
+          logWarn("gyc.plugin.copilot", "API 请求失败", { cause: String(cause) })
+          return undefined
+        })
       if (!session || !session.data.parentID) return
       // mark subagent sessions as agent initiated matching standard that other copilot tools have
       output.headers["x-initiator"] = "agent"

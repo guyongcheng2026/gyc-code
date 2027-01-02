@@ -788,7 +788,10 @@ export const {
       const capabilitiesPromise = sdk.client.experimental.capabilities
         .get({ workspace }, { throwOnError: true })
         .then((x) => x.data)
-        .catch(() => undefined)
+        .catch((cause) => {
+          logWarn("tui.sync", "获取能力失败", { cause: String(cause) })
+          return undefined
+        })
       const consoleStatePromise = sdk.client.experimental.console
         .get({ workspace }, { throwOnError: true })
         .then((x) => x.data)
@@ -850,13 +853,19 @@ export const {
               .then((capabilities) => {
                 setStore("capabilities", "experimentalBackgroundSubagents", capabilities?.backgroundSubagents === true)
               })
-              .catch(() => undefined),
+              .catch((cause) => {
+                logWarn("tui.sync", "获取控制台状态失败", { cause: String(cause) })
+                return undefined
+              }),
             consoleStatePromise
               .then((consoleState) => {
                 setStore("console_state", reconcile(consoleState))
                 setStore("credits", reconcile(pickCredits(consoleState)))
               })
-              .catch(() => undefined),
+              .catch((cause) => {
+                logWarn("tui.sync", "获取控制台状态失败", { cause: String(cause) })
+                return undefined
+              }),
             safeQuery(
               "command.list",
               sdk.client.command.list({ workspace }).then((x) => setStore("command", reconcile(x.data ?? []))),
@@ -892,7 +901,9 @@ export const {
             safeQuery("vcs.get", sdk.client.vcs.get({ workspace }).then((x) => setStore("vcs", reconcile(x.data)))),
             safeQuery("project.workspace.sync", project.workspace.sync()),
           ])
-            .catch(() => undefined)
+            .catch((cause) => {
+              logWarn("tui.sync", "非阻塞 bootstrap 查询失败", { cause: String(cause) })
+            })
             .finally(() => {
               // 无论各查询成败，状态都必须推进到 complete（否则永远停在 partial）
               setStore("status", "complete")

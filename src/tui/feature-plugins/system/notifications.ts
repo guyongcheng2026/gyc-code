@@ -1,6 +1,7 @@
 import type { Event } from "@gyccode/protocol/v2"
 import type { TuiAttentionSoundName, TuiPlugin, TuiPluginApi } from "@gyccode/protocol/plugin/tui"
 import type { BuiltinTuiPlugin } from "../builtins"
+import { logWarn } from "@core/observability/log-error"
 
 const id = "internal:notifications"
 
@@ -48,7 +49,9 @@ function pushToGateway(
         durationMs: busyAt === undefined ? undefined : Date.now() - busyAt,
       }),
     )
-    .catch(() => undefined)
+    .catch((cause) => {
+      logWarn("tui.notifications", "发送任务完成通知失败", { cause: String(cause) })
+    })
 }
 
 const tui: TuiPlugin = async (api) => {

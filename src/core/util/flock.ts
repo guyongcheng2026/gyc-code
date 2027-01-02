@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from "crypto"
 import { mkdir, readFile, rm, stat, utimes, writeFile } from "fs/promises"
 import { Hash } from "./hash"
 import { Effect } from "effect"
+import { logWarn } from "@core/observability/log-error"
 
 export type FlockGlobal = {
   state: string
@@ -231,7 +232,9 @@ export namespace Flock {
       if (timer) return
       timer = setInterval(() => {
         const t = new Date()
-        void utimes(heartbeatPath, t, t).catch(() => undefined)
+        void utimes(heartbeatPath, t, t).catch((cause) => {
+          logWarn("core.flock", "心跳写盘失败", { cause: String(cause) })
+        })
       }, intervalMs)
       timer.unref?.()
     }

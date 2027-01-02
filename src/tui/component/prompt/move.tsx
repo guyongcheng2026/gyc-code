@@ -10,6 +10,7 @@ import { DialogMoveSession, type MoveSessionSelection } from "../dialog-move-ses
 import { DialogWorkspaceFileChanges } from "../dialog-workspace-file-changes"
 import { useHomeSessionDestination } from "../../routes/home/session-destination"
 import { useProject } from "../../context/project"
+import { logWarn } from "@core/observability/log-error"
 
 function moveReminderText(directory: string) {
   return `<system-reminder>The user has changed the current working directory to "${directory}". This is still the same project but at a possibly new location; take this into account when working with any files from now on.</system-reminder>`
@@ -116,7 +117,10 @@ export function usePromptMove(input: { projectID: () => string | undefined; sess
 
   async function moveExistingSession(sessionID: string, selection: MoveSessionSelection) {
     const session = sync.session.get(sessionID)
-    const status = await sdk.client.vcs.status({ directory: session?.directory }).catch(() => undefined)
+    const status = await sdk.client.vcs.status({ directory: session?.directory }).catch((cause) => {
+      logWarn("tui.prompt.move", "获取 VCS 状态失败", { cause: String(cause) })
+      return undefined
+    })
     const choice = status?.data?.length ? await DialogWorkspaceFileChanges.show(dialog, status.data) : "no"
     if (!choice) return
     dialog.clear()
@@ -149,7 +153,9 @@ export function usePromptMove(input: { projectID: () => string | undefined; sess
             },
           ],
         })
-        .catch(() => undefined)
+        .catch((cause) => {
+          logWarn("tui.prompt.move", "会话移动操作失败", { cause: String(cause) })
+        })
       dialog.clear()
     } catch (error) {
       toast.error(error)

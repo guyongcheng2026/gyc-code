@@ -403,7 +403,10 @@ export async function searchMemories(query: string, limit = 20): Promise<MemoryE
 
   const entries = await readMemoriesCached()
   // E1 时效衰减：以记忆文件 mtime 为时间基准，越旧权重越低（同相关度下近期优先）
-  const info = await getMemoryFileInfo().catch(() => null)
+  const info = await getMemoryFileInfo().catch((cause) => {
+    logWarn("memory.memory-bridge", "读取记忆文件信息失败", { cause: String(cause) })
+    return null
+  })
   const configured = Number(process.env.GYC_MEMORY_HALF_LIFE_DAYS ?? "30")
   const decay = info ? memoryDecayFactor(Date.now() - info.mtimeMs, configured) : 1
   const scored: Array<{ entry: MemoryEntry; score: number }> = []

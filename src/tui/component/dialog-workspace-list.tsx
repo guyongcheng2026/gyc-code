@@ -10,6 +10,7 @@ import { createStore } from "solid-js/store"
 import { errorMessage } from "../util/error"
 import { useSDK } from "../context/sdk"
 import { useToast } from "../ui/toast"
+import { logWarn } from "@core/observability/log-error"
 
 type WorkspaceOption = { workspace: Workspace }
 
@@ -82,16 +83,22 @@ export function DialogWorkspaceList() {
       route.navigate({ type: "home" })
     }
     await project.workspace.sync()
-    await sync.bootstrap({ fatal: false }).catch(() => undefined)
+    await sync.bootstrap({ fatal: false }).catch((cause) => {
+      logWarn("tui.dialog-workspace-list", "工作区引导失败", { cause: String(cause) })
+    })
     setRemoving(undefined)
   }
 
   onMount(() => {
     dialog.setSize("large")
-    void sdk.client.experimental.workspace.syncList().catch(() => undefined)
+    void sdk.client.experimental.workspace.syncList().catch((cause) => {
+      logWarn("tui.dialog-workspace-list", "同步工作区列表失败", { cause: String(cause) })
+    })
     // 与上一行保持一致：fire-and-forget 必须自带 catch，
     // 否则 rejection 会冒到进程级 unhandledRejection（触发降级判定）。
-    void project.workspace.sync().catch(() => undefined)
+    void project.workspace.sync().catch((cause) => {
+      logWarn("tui.dialog-workspace-list", "同步工作区失败", { cause: String(cause) })
+    })
   })
 
   return (

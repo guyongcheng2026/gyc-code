@@ -6,6 +6,7 @@ import * as path from "node:path"
 import { Global } from "@gyccode/core/global"
 import { decodeBufferText } from "@gyccode/core/util/text-encoding"
 import { resolve } from "./command"
+import { logWarn } from "@core/observability/log-error"
 
 export type BackgroundStatus = "running" | "exited" | "killed"
 
@@ -171,7 +172,10 @@ export function kill(id: string): { ok: true } | { ok: false; reason: "unknown" 
 export async function tail(id: string, maxBytes: number) {
   const job = get(id)
   if (!job) return undefined
-  const info = await stat(job.outputPath).catch(() => undefined)
+  const info = await stat(job.outputPath).catch((cause) => {
+    logWarn("gyc.shell.background", `stat 失败：${job.outputPath}`, { cause: String(cause) })
+    return undefined
+  })
   if (!info || info.size === 0) return { job, text: "(no output)" }
   let start = Math.max(0, info.size - maxBytes)
   const handle = await open(job.outputPath, "r")

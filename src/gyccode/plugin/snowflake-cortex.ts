@@ -1,6 +1,6 @@
 import type { Hooks, PluginInput } from "@gyccode/protocol/plugin"
 import { OAUTH_DUMMY_KEY } from "../auth"
-import { logError } from "@core/observability/log-error"
+import { logError, logWarn } from "@core/observability/log-error"
 import { InstallationVersion } from "@gyccode/core/installation/version"
 import { generatePKCE, generateRandomString } from "@gyccode/core/util/pkce"
 import { OauthCallbackPage } from "@gyccode/core/oauth/page"
@@ -487,7 +487,9 @@ export async function SnowflakeCortexAuthPlugin(_input: PluginInput): Promise<Ho
             const role = (inputs.role || "").trim() || undefined
             const url = buildAuthorizeUrl(account, role, state, pkce)
             const callbackPromise = waitForOAuthCallback(account, pkce, state)
-            await openUrl(url).catch(() => undefined)
+            await openUrl(url).catch((cause) => {
+              logWarn("gyc.plugin.snowflake-cortex", "打开 OAuth 浏览器失败", { cause: String(cause) })
+            })
 
             return {
               url,

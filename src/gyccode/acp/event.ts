@@ -9,7 +9,7 @@ import type {
   ToolPart,
 } from "@gyccode/protocol/v2"
 import { Effect } from "effect"
-import { logError } from "@core/observability/log-error"
+import { logError, logWarn } from "@core/observability/log-error"
 import { ACPSession } from "./session"
 import { ACPPermission } from "./permission"
 import { partsToContentChunks, type ReplayPart } from "./content"
@@ -285,7 +285,10 @@ export class Subscription {
         { throwOnError: true },
       )
       .then((response) => response.data)
-      .catch(() => undefined)
+      .catch((cause) => {
+        logWarn("acp.event", "获取消息失败", { cause: String(cause) })
+        return undefined
+      })
     if (!message) return
 
     const part = message.parts.find((item) => item.id === partId)

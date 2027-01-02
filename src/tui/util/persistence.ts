@@ -2,6 +2,7 @@ import path from "path"
 import { randomUUID } from "node:crypto"
 import { appendFile, mkdir, open, readFile, rename, rm, writeFile } from "fs/promises"
 import { Path } from "@gyccode/core/global"
+import { logWarn } from "@core/observability/log-error"
 
 export async function readText(filePath: string) {
   return readFile(filePath, "utf8")
@@ -38,8 +39,12 @@ export async function writeJsonAtomic(filePath: string, value: unknown) {
     await handle.writeFile(JSON.stringify(value))
     await handle.sync()
   } catch (error) {
-    await handle.close().catch(() => undefined)
-    await rm(temporary, { force: true }).catch(() => undefined)
+    await handle.close().catch((cause) => {
+      logWarn("tui.persistence", "临时句柄关闭失败", { cause: String(cause) })
+    })
+    await rm(temporary, { force: true }).catch((cause) => {
+      logWarn("tui.persistence", "临时文件删除失败", { cause: String(cause) })
+    })
     throw error
   }
   await handle.close()
@@ -51,7 +56,9 @@ export async function writeJsonAtomic(filePath: string, value: unknown) {
     } catch (error) {
       const code = (error as NodeJS.ErrnoException | undefined)?.code ?? ""
       if (attempt >= 2 || !TRANSIENT_RENAME_ERRORS.has(code)) {
-        await rm(temporary, { force: true }).catch(() => undefined)
+        await rm(temporary, { force: true }).catch((cause) => {
+          logWarn("tui.persistence", "临时文件删除失败", { cause: String(cause) })
+        })
         throw error
       }
       await sleep(100 * 2 ** attempt)

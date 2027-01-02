@@ -32,6 +32,7 @@ import { hasTheme, upsertTheme } from "@gyccode/tui/context/theme"
 import { Global } from "@gyccode/core/global"
 import { Filesystem } from "@/util/filesystem"
 import { Process } from "@/util/process"
+import { logWarn } from "@core/observability/log-error"
 import { Flock } from "@gyccode/core/util/flock"
 import { Flag } from "@gyccode/core/flag/flag"
 import { internalTuiPlugins, type InternalTuiPlugin } from "./internal"
@@ -299,7 +300,10 @@ function createThemeInstaller(
         if (prev?.dest === dest && prev.mtime === mtime && prev.size === size) return
       }
 
-      const text = await Filesystem.readText(src).catch(() => undefined)
+      const text = await Filesystem.readText(src).catch((cause) => {
+        logWarn("gyc.plugin.tui.runtime", `读取插件元数据失败：${src}`, { cause: String(cause) })
+        return undefined
+      })
       if (text === undefined) return
 
       const fail = Symbol()
@@ -812,7 +816,10 @@ async function addExternalPluginEntries(state: RuntimeState, ready: PluginLoad[]
       target: item.target,
       id: item.id,
     })),
-  ).catch(() => undefined)
+  ).catch((cause) => {
+    logWarn("gyc.plugin.tui.runtime", "批量处理插件元数据失败", { cause: String(cause) })
+    return undefined
+  })
 
   const plugins: PluginEntry[] = []
   let ok = true

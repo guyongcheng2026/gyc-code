@@ -5,6 +5,7 @@ import { Flag } from "@gyccode/core/flag/flag"
 import { Global } from "@gyccode/core/global"
 import { Filesystem } from "@/util/filesystem"
 import { Flock } from "@gyccode/core/util/flock"
+import { logWarn } from "@core/observability/log-error"
 
 import { parsePluginSpecifier, pluginSource } from "./shared"
 
@@ -77,7 +78,10 @@ async function npmVersion(target: string) {
   const dir = stat?.isDirectory() ? resolved : path.dirname(resolved)
   return Filesystem.readJson<{ version?: string }>(path.join(dir, "package.json"))
     .then((item) => item.version)
-    .catch(() => undefined)
+    .catch((cause) => {
+      logWarn("gyc.plugin.meta", "读取 npm 版本失败", { cause: String(cause) })
+      return undefined
+    })
 }
 
 async function entryCore(item: Touch): Promise<Core> {

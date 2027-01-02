@@ -6,6 +6,7 @@ import os from "node:os"
 import path from "node:path"
 import { Option, Schema } from "effect"
 import type { EditorSelection } from "./context/editor"
+import { logWarn } from "@core/observability/log-error"
 
 const ZedEditorRowSchema = Schema.Struct({
   item_kind: Schema.String,
@@ -65,7 +66,10 @@ export async function resolveZedSelection(dbPath: string, cwd = process.cwd()): 
   const text =
     contents.type === "contents" && contents.contents != null
       ? contents.contents
-      : await readFileAsync(row.buffer_path, "utf8").catch(() => undefined)
+      : await readFileAsync(row.buffer_path, "utf8").catch((cause) => {
+        logWarn("tui.editor-zed", "读取编辑器缓冲区失败", { cause: String(cause) })
+        return undefined
+      })
   if (text == null) return { type: "unavailable" }
 
   const ranges = byteRanges.map((range) => {
