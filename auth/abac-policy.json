@@ -1,0 +1,70 @@
+{
+  "version": "1.0",
+  "description": "gyc-code ABAC 属性基准访问控制策略",
+  "updatedAt": "2026-12-02T09:00:00+08:00",
+  "policies": [
+    {
+      "id": "p1",
+      "description": "财务部门在工作时间可执行资金转出",
+      "effect": "allow",
+      "conditions": {
+        "departments": ["财务部"],
+        "hours": [9, 10, 11, 12, 13, 14, 15, 16, 17],
+        "resources": ["erp", "finance"],
+        "actions": ["资金转出"]
+      }
+    },
+    {
+      "id": "p2",
+      "description": "审计部门可查看所有审计日志",
+      "effect": "allow",
+      "conditions": {
+        "departments": ["审计部"],
+        "resources": ["audit-log"],
+        "actions": ["读取", "导出"]
+      }
+    },
+    {
+      "id": "p3",
+      "description": "系统管理员可执行系统配置变更",
+      "effect": "allow",
+      "conditions": {
+        "roles": ["系统管理员"],
+        "resources": ["system-config"],
+        "actions": ["变更"]
+      }
+    },
+    {
+      "id": "p4",
+      "description": "非工作时间拒绝所有敏感操作",
+      "effect": "deny",
+      "conditions": {
+        "hours": [0, 1, 2, 3, 4, 5, 6, 7, 8, 18, 19, 20, 21, 22, 23],
+        "actions": ["资金转出", "数据库修改", "系统配置变更"]
+      }
+    },
+    {
+      "id": "p5",
+      "description": "非合规设备拒绝所有操作",
+      "effect": "deny",
+      "conditions": {
+        "deviceCompliant": false
+      }
+    },
+    {
+      "id": "p6",
+      "description": "外部地点拒绝资金转出",
+      "effect": "deny",
+      "conditions": {
+        "locations": ["海外", "未知"],
+        "actions": ["资金转出"]
+      }
+    }
+  ],
+  "defaultEffect": "deny",
+  "notes": [
+    "默认拒绝：未匹配到任何 allow 策略的请求均被拒绝",
+    "deny 优先于 allow：同一请求若匹配到 deny 规则，直接拒绝",
+    "策略支持热更新：修改本文件后无需重启服务即可生效"
+  ]
+}
