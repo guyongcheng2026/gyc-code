@@ -31,7 +31,7 @@
     "audit": "bun audit",
     "lockfile-verify": "bun scripts/lockfile-verify.mjs",
     "lint-secrets": "bun scripts/lint-secrets.mjs",
-    "prepublishOnly": "bun run build && bun audit && bun run lockfile-verify",
+    "prepublishOnly": "bun run build && bun audit && bun run lockfile-verify && bun run sast-scan && bun run lint-secrets && bun run slsa-provenance.mjs && bun run build-sign-verify.mjs && bun run dependency-guard.mjs && bun run secret-scan.mjs && bun run private-registry-check.mjs",
     "health": "node scripts/gyc-health.mjs",
     "health:full": "node scripts/gyc-health.mjs --tests"
   },
