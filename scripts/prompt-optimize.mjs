@@ -347,7 +347,7 @@ async function main() {
       if (a.successRate !== b.successRate) return a.successRate > b.successRate ? a : b
       return a.avgTokens < b.avgTokens ? a : b
     })
-    console.log(`\n[prompt-optimize] 最优变体：${best.name} (${best.id})`)
+    console.log(`\n[prompt-optimize] 最优变体：${best.name} (${best.variant})`)
     console.log(`  成功率：${(best.successRate * 100).toFixed(1)}%`)
     console.log(`  平均令牌：${best.avgTokens.toFixed(0)}`)
     
@@ -361,7 +361,7 @@ async function main() {
           historicalData,
           taskCount: tasks.length,
           variants: results,
-          best: best.id,
+          best: best.variant,
         },
         null,
         2,
@@ -372,7 +372,7 @@ async function main() {
     // 6. 人工审批提示
     console.log("\n[prompt-optimize] 下一步：")
     console.log(`  1. 审查报告：${reportPath}`)
-    console.log(`  2. 如确认采用 ${best.name}，运行：bun scripts/prompt-optimize.mjs --apply ${best.id}`)
+    console.log(`  2. 如确认采用 ${best.name}，运行：bun scripts/prompt-optimize.mjs --apply ${best.variant}`)
     console.log(`  3. 应用前必须经人工审批（四岗分离：制单=自动优化，审批=开发者）`)
     return
   }
