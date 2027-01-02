@@ -55,10 +55,8 @@ export async function openEditor(input: { value: string; renderer: CliRenderer; 
           reject(err)
           return
         }
-        const quoted = [parts[0]!, ...parts.slice(1), file].map((a) => (a.includes(" ") ? `"${a}"` : a))
-        const retry = spawn(quoted.join(" "), {
+        const retry = spawn(parts[0]!, [...parts.slice(1), file], {
           ...spawnOpts,
-          shell: process.platform === "win32",
         })
         retry.on("error", reject)
         settle(retry)
