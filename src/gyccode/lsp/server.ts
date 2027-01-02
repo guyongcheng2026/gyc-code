@@ -14,6 +14,7 @@ import { Module } from "@gyccode/core/util/module"
 import { spawn } from "./launch"
 import { Npm } from "@gyccode/core/npm"
 import type { RuntimeFlags } from "@/effect/runtime-flags"
+import { logWarn } from "@core/observability/log-error"
 
 const pathExists = async (p: string) =>
   fs
@@ -203,7 +204,12 @@ export const ESLint: Info = {
       const extractedPath = path.join(Global.Path.bin, "vscode-eslint-main")
       const finalPath = path.join(Global.Path.bin, "vscode-eslint")
 
-      const stats = await fs.stat(finalPath).catch(() => undefined)
+      const stats = await fs.stat(finalPath).catch((cause) => {
+        if ((cause as NodeJS.ErrnoException)?.code !== "ENOENT") {
+          logWarn("lsp.server", `stat 失败：${finalPath}`, { cause: String(cause) })
+        }
+        return undefined
+      })
       if (stats) {
         await fs.rm(finalPath, { force: true, recursive: true })
       }
@@ -827,7 +833,13 @@ async function findVscodeRazorExtension() {
         .filter((entry) => entry.isDirectory() && entry.name.startsWith("ms-dotnettools.csharp-"))
         .map(async (entry) => ({
           path: path.join(root, entry.name, ".razorExtension"),
-          modified: (await fs.stat(path.join(root, entry.name)).catch(() => undefined))?.mtimeMs ?? 0,
+          modified:
+            (await fs.stat(path.join(root, entry.name)).catch((cause) => {
+              if ((cause as NodeJS.ErrnoException)?.code !== "ENOENT") {
+                logWarn("lsp.server", `stat 失败：${path.join(root, entry.name)}`, { cause: String(cause) })
+              }
+              return undefined
+            }))?.mtimeMs ?? 0,
         })),
     )
     const candidates = settled
@@ -1212,7 +1224,14 @@ export const JDTLS: Info = {
         if (parentPom === undefined) break
         const parentDir = path.dirname(parentPom)
         const rel = path.relative(parentDir, root)
-        const content = await fs.readFile(parentPom, "utf-8").catch(() => null)
+        const content = await fs
+          .readFile(parentPom, "utf-8")
+          .catch((cause) => {
+            if ((cause as NodeJS.ErrnoException)?.code !== "ENOENT") {
+              logWarn("lsp.server", `readFile 失败：${parentPom}`, { cause: String(cause) })
+            }
+            return null
+          })
         if (content && isModuleOf(content, rel)) {
           root = parentDir
         } else {
@@ -1530,7 +1549,12 @@ export const LuaLS: Info = {
       const installDir = path.join(Global.Path.bin, `lua-language-server-${lualsArch}-${lualsPlatform}`)
 
       // Remove old installation if exists
-      const stats = await fs.stat(installDir).catch(() => undefined)
+      const stats = await fs.stat(installDir).catch((cause) => {
+        if ((cause as NodeJS.ErrnoException)?.code !== "ENOENT") {
+          logWarn("lsp.server", `stat 失败：${installDir}`, { cause: String(cause) })
+        }
+        return undefined
+      })
       if (stats) {
         await fs.rm(installDir, { force: true, recursive: true })
       }

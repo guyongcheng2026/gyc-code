@@ -4,6 +4,7 @@ import { stat } from "fs/promises"
 import path from "path"
 import { Effect } from "effect"
 import { effectCmd } from "../effect-cmd"
+import { logWarn } from "@core/observability/log-error"
 
 export const CdCommand = effectCmd({
   command: "cd <dir>",
@@ -19,7 +20,12 @@ export const CdCommand = effectCmd({
       return
     }
     const target = path.resolve(process.cwd(), dir)
-    const info = yield* Effect.promise(() => stat(target).catch(() => undefined))
+    const info = yield* Effect.promise(() =>
+      stat(target).catch((cause) => {
+        logWarn("cli.cd", `stat 失败：${target}`, { cause: String(cause) })
+        return undefined
+      }),
+    )
     if (!info || !info.isDirectory()) {
       process.stderr.write(`目录不存在：${target}` + EOL)
       process.exitCode = 1

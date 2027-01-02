@@ -9,6 +9,7 @@ import os from "os"
 import { Filesystem } from "@/util/filesystem"
 import { Process } from "@/util/process"
 import { withHomeTilde } from "@/util/path-display"
+import { logWarn } from "@core/observability/log-error"
 
 interface UninstallArgs {
   keepConfig: boolean
@@ -329,7 +330,10 @@ async function getDirectorySize(dir: string): Promise<number> {
         continue
       }
       if (entry.isFile()) {
-        const stat = await fs.stat(full).catch(() => null)
+        const stat = await fs.stat(full).catch((cause) => {
+          logWarn("cli.uninstall", `stat 失败，跳过该文件：${full}`, { cause: String(cause) })
+          return null
+        })
         if (stat) total += stat.size
       }
     }
