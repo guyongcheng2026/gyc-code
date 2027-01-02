@@ -81,7 +81,8 @@ __pycache__/
 # learning skill-store 运行时测试数据（本地产物，不入库）
 version-trust-test/
 
-# 运行时生成的密钥材料（私钥不入库）
+# 运行时生成的密钥材料与扫描报告（不入库）
 security/*.pem
 security/*.key
+security/*.json
 
