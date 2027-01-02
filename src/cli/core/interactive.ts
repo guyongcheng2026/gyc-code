@@ -11,7 +11,7 @@ import { UI } from "../ui"
 import { executeBuiltinCommand, ExecutorContext } from "./executor"
 import { HistorySearchResult } from "./history"
 import { TokyoNight, Typography } from "../theme"
-import { logError } from "@core/observability/log-error"
+import { logError, logWarn } from "@core/observability/log-error"
 
 export interface InteractiveOptions {
   directory?: string
@@ -54,7 +54,10 @@ export async function runInteractiveLoop(options: InteractiveOptions): Promise<v
     // CLI 对齐前两档（config.model），recent/免费模型属 TUI 本地持久化状态，CLI 不持有。
     let modelInput = options.model
     if (!modelInput) {
-      const cfg = await sdk.config.get().catch(() => undefined)
+      const cfg = await sdk.config.get().catch((cause) => {
+        logWarn("cli.interactive", "读取配置失败，使用默认模型", { cause: String(cause) })
+        return undefined
+      })
       modelInput = cfg?.data?.model
     }
     const parsedModel = parseModelInput(modelInput)
@@ -235,7 +238,10 @@ async function renderWelcome(sdk: GyccodeClient, sessionId: string, input: Execu
   try {
     const [cfg, session] = await Promise.all([
       sdk.config.get(),
-      sdk.session.get({ sessionID: sessionId }).catch(() => undefined),
+      sdk.session.get({ sessionID: sessionId }).catch((cause) => {
+        logWarn("cli.interactive", "读取会话失败，使用当前输入模型", { cause: String(cause) })
+        return undefined
+      }),
     ])
     const data = session?.data
     if (data?.model) {

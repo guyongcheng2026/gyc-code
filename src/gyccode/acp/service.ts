@@ -1,4 +1,4 @@
-import { logError } from "@core/observability/log-error"
+import { logError, logWarn } from "@core/observability/log-error"
 import {
   type AgentSideConnection,
   type AuthenticateRequest,
@@ -806,7 +806,10 @@ async function loadDirectorySnapshot(sdk: GyccodeClient, directory: string) {
       ACPProfile.measure("acp.directory.command.list", () => sdk.command.list({ directory }, { throwOnError: true })),
       ACPProfile.measure("acp.directory.skill.list", () => sdk.app.skills({ directory }, { throwOnError: true })),
       ACPProfile.measure("acp.directory.defaultModel.config", () =>
-        sdk.config.get({ directory }, { throwOnError: true }).catch(() => undefined),
+        sdk.config.get({ directory }, { throwOnError: true }).catch((cause) => {
+          logWarn("acp.service", `目录配置获取失败，已降级：${directory}`, { cause: String(cause) })
+          return undefined
+        }),
       ),
     ])
     const providersData = providersResponse.data!

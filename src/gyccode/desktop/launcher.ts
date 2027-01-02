@@ -8,12 +8,9 @@ export type DesktopTarget = {
   password?: string
 }
 
-/** 构造桌面壳加载的本地地址；带密码时以 query 传递（仅本机回环使用）。 */
+/** 构造桌面壳加载的本地地址；认证由调用方通过 HTTP Header / 短期令牌通道传递，密码不再拼入 URL，避免写入浏览器历史与服务器访问日志。 */
 export function resolveDesktopUrl(target: DesktopTarget): string {
-  const host = target.host || "127.0.0.1"
-  const base = `http://${host}:${target.port}`
-  if (!target.password) return base
-  return `${base}/?password=${encodeURIComponent(target.password)}`
+  return `http://${target.host || "127.0.0.1"}:${target.port}`
 }
 
 /**

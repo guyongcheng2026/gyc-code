@@ -329,7 +329,10 @@ export const RunCommand = effectCmd({
             .get({
               sessionID: args.session,
             })
-            .catch(() => undefined)
+            .catch((cause) => {
+              logWarn("cli.run", `获取会话失败：${args.session}`, { cause: String(cause) })
+              return undefined
+            })
 
           if (!current?.data) {
             UI.error("会话不存在")
@@ -421,7 +424,10 @@ export const RunCommand = effectCmd({
         const next = await sdk.path
           .get()
           .then((x) => x.data?.directory)
-          .catch(() => undefined)
+          .catch((cause) => {
+            logWarn("cli.run", "解析远程目录失败", { cause: String(cause) })
+            return undefined
+          })
         if (next) {
           return next
         }
@@ -463,7 +469,10 @@ export const RunCommand = effectCmd({
         const modes = await sdk.app
           .agents(undefined, { throwOnError: true })
           .then((x) => x.data ?? [])
-          .catch(() => undefined)
+          .catch((cause) => {
+            logWarn("cli.run", "列出智能体失败，将回退到默认智能体", { cause: String(cause) })
+            return undefined
+          })
 
         if (!modes) {
           UI.println(

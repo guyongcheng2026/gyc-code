@@ -150,7 +150,10 @@ export function resolveWeixinConfig(): WeixinConfig {
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 async function readJson<T>(file: string): Promise<T | undefined> {
-  const raw = await readFile(join(WEIXIN_DATA_DIR, file), "utf-8").catch(() => undefined)
+  const raw = await readFile(join(WEIXIN_DATA_DIR, file), "utf-8").catch((cause) => {
+  logWarn("gateway.weixin", `读取凭证文件失败：${file}`, { cause: String(cause) })
+  return undefined
+})
   if (!raw) return undefined
   try {
     return JSON.parse(raw) as T
@@ -162,7 +165,10 @@ async function readJson<T>(file: string): Promise<T | undefined> {
 
 /** 审查修复 P2-5：context_token 属于回复凭证，落盘前经 DPAPI/兜底加密。 */
 async function readEncryptedJson<T>(file: string): Promise<T | undefined> {
-  const raw = await readFile(join(WEIXIN_DATA_DIR, file), "utf-8").catch(() => undefined)
+  const raw = await readFile(join(WEIXIN_DATA_DIR, file), "utf-8").catch((cause) => {
+  logWarn("gateway.weixin", `读取凭证文件失败：${file}`, { cause: String(cause) })
+  return undefined
+})
   if (!raw) return undefined
   try {
     const plain =
@@ -271,7 +277,9 @@ export class WeixinAdapter implements GatewayAdapter {
   async connect(): Promise<void> {
     this.config = resolveWeixinConfig()
     // 轻量连通性校验交给首次收发；此处仅确保数据目录就绪。
-    await mkdir(WEIXIN_DATA_DIR, { recursive: true }).catch(() => undefined)
+    await mkdir(WEIXIN_DATA_DIR, { recursive: true }).catch((cause) => {
+      logWarn("gateway.weixin", `创建数据目录失败：${WEIXIN_DATA_DIR}`, { cause: String(cause) })
+    })
   }
 
   /** 读取指定会话的回复凭证。 */
@@ -335,7 +343,13 @@ export class WeixinAdapter implements GatewayAdapter {
         lastMessageId = String((response as IlinkSendResponse).message_id ?? "")
       }
       if (lastError) return { ok: false, error: lastError.message, kind: lastError.kind }
-      const stale = await recordHeartbeat().catch(() => null)
+      const stale = await recordHeartbeat().catch((cause) => {
+        logWarn(
+          "gateway.weixin",
+          `心跳写盘失败，陈旧进程检测跳过：${String(cause)}`,
+        )
+        return null
+      })
       if (stale) logWarn("gateway.weixin", `注意：检测到另一存活进程 ${stale} 亦在使用 bot 凭证，存在消息竞争风险`)
       return { ok: true, messageId: lastMessageId || `gyc-weixin-${Date.now().toString(16)}` }
     } finally {

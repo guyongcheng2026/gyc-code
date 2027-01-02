@@ -7,6 +7,7 @@ import { Flag } from "@gyccode/core/flag/flag"
 import { Global } from "@gyccode/core/global"
 import { Filesystem } from "@/util/filesystem"
 import * as ConfigPaths from "@/config/paths"
+import { logWarn } from "@core/observability/log-error"
 
 const TUI_SCHEMA_URL = "https://gyccode.ai/tui.json"
 
@@ -29,7 +30,10 @@ interface MigrateInput {
 export async function migrateTuiConfig(input: MigrateInput) {
   const gyccode = await gyccodeFiles(input)
   for (const file of gyccode) {
-    const source = await Filesystem.readText(file).catch(() => undefined)
+    const source = await Filesystem.readText(file).catch((cause) => {
+      logWarn("config.tui-migrate", `读取配置文件失败，跳过：${file}`, { cause: String(cause) })
+      return undefined
+    })
     if (!source) continue
     const errors: JsoncParseError[] = []
     const data = parseJsonc(source, errors, { allowTrailingComma: true })

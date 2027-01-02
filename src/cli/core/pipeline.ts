@@ -195,7 +195,10 @@ export async function resolveSession(sdk: GyccodeClient, input: PipelineInput): 
   const { sessionID, continue: cont, fork } = input
 
   if (sessionID) {
-    const current = await sdk.session.get({ sessionID }).catch(() => undefined)
+    const current = await sdk.session.get({ sessionID }).catch((cause) => {
+      logWarn("cli.pipeline", `读取会话失败：${sessionID}`, { cause: String(cause) })
+      return undefined
+    })
     if (!current?.data) throw new Error("会话不存在")
     let targetID = current.data.id
     if (fork) {

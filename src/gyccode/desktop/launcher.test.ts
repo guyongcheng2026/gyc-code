@@ -7,9 +7,9 @@ describe("desktop launcher", () => {
     expect(resolveDesktopUrl({ host: "127.0.0.1", port: 4096 })).toBe("http://127.0.0.1:4096")
   })
 
-  it("有密码时以 query 编码传递", () => {
+  it("有密码时返回不含密码的纯地址", () => {
     const url = resolveDesktopUrl({ host: "127.0.0.1", port: 4096, password: "a b&c" })
-    expect(url).toBe("http://127.0.0.1:4096/?password=a%20b%26c")
+    expect(url).toBe("http://127.0.0.1:4096")
   })
 
   it("端口空闲时直接使用", () => {

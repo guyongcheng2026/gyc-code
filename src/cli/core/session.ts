@@ -9,6 +9,8 @@ import {
   type PermissionRule,
 } from "@gyccode/protocol/v2"
 
+import { logWarn } from "@core/observability/log-error"
+
 export type SessionMessageEntry = { info: Message; parts: Array<Part> }
 
 export interface SessionManagerOptions {
@@ -65,7 +67,10 @@ export class SessionManager {
 
   // 获取会话详情
   async get(sessionId: string): Promise<Session | undefined> {
-    const result = await this.sdk.session.get({ sessionID: sessionId }).catch(() => undefined)
+    const result = await this.sdk.session.get({ sessionID: sessionId }).catch((cause) => {
+      logWarn("core.session", `读取会话失败：${sessionId}`, { cause: String(cause) })
+      return undefined
+    })
     return result?.data
   }
 

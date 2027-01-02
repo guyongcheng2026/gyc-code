@@ -7,6 +7,12 @@ import { ConfigAgentV1 } from "@gyccode/core/v1/config/agent"
 import { configEntryNameFromPath } from "./entry-name"
 import * as ConfigMarkdown from "./markdown"
 import { ConfigParse } from "./parse"
+import { logWarn } from "@core/observability/log-error"
+
+const skipDamaged = (item: string, cause: unknown): undefined => {
+  logWarn("config.agent", `跳过损坏的配置文件：${item}`, { cause: String(cause) })
+  return undefined
+}
 
 export async function load(dir: string) {
   const result: Record<string, ConfigAgentV1.Info> = {}
@@ -16,7 +22,7 @@ export async function load(dir: string) {
     dot: true,
     symlink: true,
   })) {
-    const md = await ConfigMarkdown.parse(item).catch(() => undefined)
+    const md = await ConfigMarkdown.parse(item).catch((cause) => skipDamaged(item, cause))
     if (!md) continue
 
     const name = configEntryNameFromPath(path.relative(dir, item), ["agent/", "agents/"])
@@ -40,7 +46,7 @@ export async function load(dir: string) {
       symlink: true,
     }).catch(() => [] as string[])
     for (const item of matches) {
-      const md = await ConfigMarkdown.parse(item).catch(() => undefined)
+      const md = await ConfigMarkdown.parse(item).catch((cause) => skipDamaged(item, cause))
       if (!md) continue
       // name 取 frontmatter 声明（若有），否则文件名；插件 agent 名不跨插件命名空间。
       const name = configEntryNameFromPath(path.relative(root, item), ["agents/"])
@@ -63,7 +69,7 @@ export async function loadMode(dir: string) {
     dot: true,
     symlink: true,
   })) {
-    const md = await ConfigMarkdown.parse(item).catch(() => undefined)
+    const md = await ConfigMarkdown.parse(item).catch((cause) => skipDamaged(item, cause))
     if (!md) continue
 
     const config = {

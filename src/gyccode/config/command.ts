@@ -7,6 +7,7 @@ import { ConfigCommandV1 } from "@gyccode/core/v1/config/command"
 import { configEntryNameFromPath } from "./entry-name"
 import { InvalidError } from "@gyccode/core/v1/config/error"
 import * as ConfigMarkdown from "./markdown"
+import { logWarn } from "@core/observability/log-error"
 
 const decodeInfo = Schema.decodeUnknownExit(ConfigCommandV1.Info)
 
@@ -18,7 +19,10 @@ export async function load(dir: string) {
     dot: true,
     symlink: true,
   })) {
-    const md = await ConfigMarkdown.parse(item).catch(() => undefined)
+    const md = await ConfigMarkdown.parse(item).catch((cause) => {
+      logWarn("config.command", `跳过损坏的配置文件：${item}`, { cause: String(cause) })
+      return undefined
+    })
     if (!md) continue
 
     const name = configEntryNameFromPath(path.relative(dir, item), ["command/", "commands/"])
