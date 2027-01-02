@@ -83,4 +83,5 @@ version-trust-test/
 
 # 运行时生成的密钥材料与扫描报告（不入库）
 /security/
+/audit/sessions/
 
