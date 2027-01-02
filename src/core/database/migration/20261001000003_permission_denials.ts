@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { Effect } from "effect"
 import type { DatabaseMigration } from "../migration"
 import {
@@ -17,8 +18,8 @@ export default {
   id: "20261001000003_permission_denials",
   up(tx) {
     return Effect.gen(function* () {
-      yield* tx.run(PERMISSION_DENIALS_TABLE_STATEMENT)
-      for (const index of PERMISSION_DENIALS_INDEXES) yield* tx.run(index)
+      yield* tx.run(sql.raw(PERMISSION_DENIALS_TABLE_STATEMENT))
+      for (const index of PERMISSION_DENIALS_INDEXES) yield* tx.run(sql.raw(index))
     })
   },
 } satisfies DatabaseMigration.Migration

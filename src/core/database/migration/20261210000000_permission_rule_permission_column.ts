@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { Effect } from "effect"
 import type { DatabaseMigration } from "../migration"
 
@@ -17,7 +18,7 @@ export default {
   up(tx) {
     return Effect.gen(function* () {
       yield* tx.run(
-        `ALTER TABLE permission ADD COLUMN permission TEXT`,
+        sql.raw(`ALTER TABLE permission ADD COLUMN permission TEXT`),
       )
     })
   },

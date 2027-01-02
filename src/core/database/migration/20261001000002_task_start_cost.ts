@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { Effect } from "effect"
 import type { DatabaseMigration } from "../migration"
 import { TASK_START_COST_ALTER } from "../../session/task-table"
@@ -19,10 +20,10 @@ export default {
       // 跑过建表迁移、其代码版本又含 start_cost，就正好落进这个区间。
       // 先查列再决定是否 ALTER，两种库都能安全通过。
       if (
-        (yield* tx.all<{ name: string }>(`PRAGMA table_info(\`task\`)`)).some((column) => column.name === "start_cost")
+        (yield* tx.all<{ name: string }>(sql.raw(`PRAGMA table_info(\`task\`)`))).some((column) => column.name === "start_cost")
       )
         return
-      yield* tx.run(TASK_START_COST_ALTER)
+      yield* tx.run(sql.raw(TASK_START_COST_ALTER))
     })
   },
 } satisfies DatabaseMigration.Migration

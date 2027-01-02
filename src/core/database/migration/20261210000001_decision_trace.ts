@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { Effect } from "effect"
 import type { DatabaseMigration } from "../migration"
 import {
@@ -18,8 +19,8 @@ export default {
   id: "20261210000001_decision_trace",
   up(tx) {
     return Effect.gen(function* () {
-      yield* tx.run(DECISION_TRACE_TABLE_STATEMENT)
-      for (const index of DECISION_TRACE_INDEXES) yield* tx.run(index)
+      yield* tx.run(sql.raw(DECISION_TRACE_TABLE_STATEMENT))
+      for (const index of DECISION_TRACE_INDEXES) yield* tx.run(sql.raw(index))
     })
   },
 } satisfies DatabaseMigration.Migration

@@ -272,12 +272,12 @@ const layer = Layer.effect(
       }
     }
 
-    yield* db.run("PRAGMA journal_mode = WAL")
-    yield* db.run("PRAGMA synchronous = NORMAL")
-    yield* db.run("PRAGMA busy_timeout = 30000")
+    yield* db.run(sql.raw("PRAGMA journal_mode = WAL"))
+    yield* db.run(sql.raw("PRAGMA synchronous = NORMAL"))
+    yield* db.run(sql.raw("PRAGMA busy_timeout = 30000"))
     // 4MB page cache bound to reduce fixed memory footprint on low-RAM machines.
-    yield* db.run("PRAGMA cache_size = -4000")
-    yield* db.run("PRAGMA foreign_keys = ON")
+    yield* db.run(sql.raw("PRAGMA cache_size = -4000"))
+    yield* db.run(sql.raw("PRAGMA foreign_keys = ON"))
     yield* enableIncrementalVacuum(db)
     yield* DatabaseMigration.apply(db)
     // Prune stale event rows after migrations (tables guaranteed to exist) and
@@ -285,7 +285,7 @@ const layer = Layer.effect(
     if (yield* maintenanceDue(db)) {
       yield* pruneStaleEvents(db)
       yield* reclaimFreePages(db)
-      yield* db.run("PRAGMA wal_checkpoint(TRUNCATE)")
+      yield* db.run(sql.raw("PRAGMA wal_checkpoint(TRUNCATE)"))
       yield* markMaintenance()
     }
 

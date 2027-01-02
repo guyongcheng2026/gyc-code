@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { Effect } from "effect"
 import type { DatabaseMigration } from "../migration"
 import { ERROR_AUDIT_INDEXES, ERROR_AUDIT_TABLE_STATEMENT } from "../../observability/error-audit-table"
@@ -13,8 +14,8 @@ export default {
   id: "20261001000004_error_audit",
   up(tx) {
     return Effect.gen(function* () {
-      yield* tx.run(ERROR_AUDIT_TABLE_STATEMENT)
-      for (const index of ERROR_AUDIT_INDEXES) yield* tx.run(index)
+      yield* tx.run(sql.raw(ERROR_AUDIT_TABLE_STATEMENT))
+      for (const index of ERROR_AUDIT_INDEXES) yield* tx.run(sql.raw(index))
     })
   },
 } satisfies DatabaseMigration.Migration

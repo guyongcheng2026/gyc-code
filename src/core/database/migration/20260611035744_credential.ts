@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { Effect } from "effect"
 import type { DatabaseMigration } from "../migration"
 
@@ -5,7 +6,7 @@ export default {
   id: "20260611035744_credential",
   up(tx) {
     return Effect.gen(function* () {
-      yield* tx.run(`
+      yield* tx.run(sql.raw(`
         CREATE TABLE \`credential\` (
           \`id\` text PRIMARY KEY,
           \`connector_id\` text NOT NULL,
@@ -16,9 +17,9 @@ export default {
           \`time_created\` integer NOT NULL,
           \`time_updated\` integer NOT NULL
         );
-      `)
+      `))
       yield* tx.run(
-        `CREATE UNIQUE INDEX \`credential_connector_active_idx\` ON \`credential\` (\`connector_id\`) WHERE "credential"."active" = 1;`,
+        sql.raw(`CREATE UNIQUE INDEX \`credential_connector_active_idx\` ON \`credential\` (\`connector_id\`) WHERE "credential"."active" = 1;`),
       )
     })
   },

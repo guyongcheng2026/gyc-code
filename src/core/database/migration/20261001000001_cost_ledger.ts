@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { Effect } from "effect"
 import type { DatabaseMigration } from "../migration"
 import { COST_LEDGER_INDEXES, COST_LEDGER_TABLE_STATEMENT } from "../../session/cost-ledger-table"
@@ -16,8 +17,8 @@ export default {
   id: "20261001000001_cost_ledger",
   up(tx) {
     return Effect.gen(function* () {
-      yield* tx.run(COST_LEDGER_TABLE_STATEMENT)
-      for (const index of COST_LEDGER_INDEXES) yield* tx.run(index)
+      yield* tx.run(sql.raw(COST_LEDGER_TABLE_STATEMENT))
+      for (const index of COST_LEDGER_INDEXES) yield* tx.run(sql.raw(index))
     })
   },
 } satisfies DatabaseMigration.Migration

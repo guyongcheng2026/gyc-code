@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { Effect } from "effect"
 import type { DatabaseMigration } from "../migration"
 
@@ -5,7 +6,7 @@ export default {
   id: "20260127222353_familiar_lady_ursula",
   up(tx) {
     return Effect.gen(function* () {
-      yield* tx.run(`
+      yield* tx.run(sql.raw(`
         CREATE TABLE \`project\` (
           \`id\` text PRIMARY KEY,
           \`worktree\` text NOT NULL,
@@ -18,8 +19,8 @@ export default {
           \`time_initialized\` integer,
           \`sandboxes\` text NOT NULL
         );
-      `)
-      yield* tx.run(`
+      `))
+      yield* tx.run(sql.raw(`
         CREATE TABLE \`message\` (
           \`id\` text PRIMARY KEY,
           \`session_id\` text NOT NULL,
@@ -28,8 +29,8 @@ export default {
           \`data\` text NOT NULL,
           CONSTRAINT \`fk_message_session_id_session_id_fk\` FOREIGN KEY (\`session_id\`) REFERENCES \`session\`(\`id\`) ON DELETE CASCADE
         );
-      `)
-      yield* tx.run(`
+      `))
+      yield* tx.run(sql.raw(`
         CREATE TABLE \`part\` (
           \`id\` text PRIMARY KEY,
           \`message_id\` text NOT NULL,
@@ -39,8 +40,8 @@ export default {
           \`data\` text NOT NULL,
           CONSTRAINT \`fk_part_message_id_message_id_fk\` FOREIGN KEY (\`message_id\`) REFERENCES \`message\`(\`id\`) ON DELETE CASCADE
         );
-      `)
-      yield* tx.run(`
+      `))
+      yield* tx.run(sql.raw(`
         CREATE TABLE \`permission\` (
           \`project_id\` text PRIMARY KEY,
           \`time_created\` integer NOT NULL,
@@ -48,8 +49,8 @@ export default {
           \`data\` text NOT NULL,
           CONSTRAINT \`fk_permission_project_id_project_id_fk\` FOREIGN KEY (\`project_id\`) REFERENCES \`project\`(\`id\`) ON DELETE CASCADE
         );
-      `)
-      yield* tx.run(`
+      `))
+      yield* tx.run(sql.raw(`
         CREATE TABLE \`session\` (
           \`id\` text PRIMARY KEY,
           \`project_id\` text NOT NULL,
@@ -71,8 +72,8 @@ export default {
           \`time_archived\` integer,
           CONSTRAINT \`fk_session_project_id_project_id_fk\` FOREIGN KEY (\`project_id\`) REFERENCES \`project\`(\`id\`) ON DELETE CASCADE
         );
-      `)
-      yield* tx.run(`
+      `))
+      yield* tx.run(sql.raw(`
         CREATE TABLE \`todo\` (
           \`session_id\` text NOT NULL,
           \`content\` text NOT NULL,
@@ -84,8 +85,8 @@ export default {
           CONSTRAINT \`todo_pk\` PRIMARY KEY(\`session_id\`, \`position\`),
           CONSTRAINT \`fk_todo_session_id_session_id_fk\` FOREIGN KEY (\`session_id\`) REFERENCES \`session\`(\`id\`) ON DELETE CASCADE
         );
-      `)
-      yield* tx.run(`
+      `))
+      yield* tx.run(sql.raw(`
         CREATE TABLE \`session_share\` (
           \`session_id\` text PRIMARY KEY,
           \`id\` text NOT NULL,
@@ -95,13 +96,13 @@ export default {
           \`time_updated\` integer NOT NULL,
           CONSTRAINT \`fk_session_share_session_id_session_id_fk\` FOREIGN KEY (\`session_id\`) REFERENCES \`session\`(\`id\`) ON DELETE CASCADE
         );
-      `)
-      yield* tx.run(`CREATE INDEX \`message_session_idx\` ON \`message\` (\`session_id\`);`)
-      yield* tx.run(`CREATE INDEX \`part_message_idx\` ON \`part\` (\`message_id\`);`)
-      yield* tx.run(`CREATE INDEX \`part_session_idx\` ON \`part\` (\`session_id\`);`)
-      yield* tx.run(`CREATE INDEX \`session_project_idx\` ON \`session\` (\`project_id\`);`)
-      yield* tx.run(`CREATE INDEX \`session_parent_idx\` ON \`session\` (\`parent_id\`);`)
-      yield* tx.run(`CREATE INDEX \`todo_session_idx\` ON \`todo\` (\`session_id\`);`)
+      `))
+      yield* tx.run(sql.raw(`CREATE INDEX \`message_session_idx\` ON \`message\` (\`session_id\`);`))
+      yield* tx.run(sql.raw(`CREATE INDEX \`part_message_idx\` ON \`part\` (\`message_id\`);`))
+      yield* tx.run(sql.raw(`CREATE INDEX \`part_session_idx\` ON \`part\` (\`session_id\`);`))
+      yield* tx.run(sql.raw(`CREATE INDEX \`session_project_idx\` ON \`session\` (\`project_id\`);`))
+      yield* tx.run(sql.raw(`CREATE INDEX \`session_parent_idx\` ON \`session\` (\`parent_id\`);`))
+      yield* tx.run(sql.raw(`CREATE INDEX \`todo_session_idx\` ON \`todo\` (\`session_id\`);`))
     })
   },
 } satisfies DatabaseMigration.Migration

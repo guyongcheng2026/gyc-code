@@ -8,7 +8,7 @@ import { entityKind } from "drizzle-orm/entity"
 import type { TypedQueryBuilder } from "drizzle-orm/query-builders/query-builder"
 import type { AnyRelations, EmptyRelations } from "drizzle-orm/relations"
 import { SelectionProxyHandler } from "drizzle-orm/selection-proxy"
-import { type ColumnsSelection, type SQL, sql, type SQLWrapper } from "drizzle-orm/sql/sql"
+import { type ColumnsSelection, type SQL, type SQLWrapper } from "drizzle-orm/sql/sql"
 import type { SQLiteAsyncDialect } from "drizzle-orm/sqlite-core/dialect"
 import { QueryBuilder } from "drizzle-orm/sqlite-core/query-builders/query-builder"
 import type { SelectedFields } from "drizzle-orm/sqlite-core/query-builders/select.types"
@@ -203,11 +203,11 @@ export class SQLiteEffectDatabase<
   }
 
   private raw<TResult>(
-    query: SQLWrapper | string,
+    query: SQLWrapper,
     action: "all" | "get" | "run" | "values",
     execute: (query: SQL) => Effect.Effect<TResult, TEffectHKT["error"], TEffectHKT["context"]>,
   ): SQLiteEffectRaw<TResult, TEffectHKT> {
-    const sequel = typeof query === "string" ? sql.raw(query) : query.getSQL()
+    const sequel = query.getSQL()
     return new SQLiteEffectRaw(
       () => execute(sequel),
       () => sequel,
@@ -217,19 +217,19 @@ export class SQLiteEffectDatabase<
     )
   }
 
-  run(query: SQLWrapper | string): SQLiteEffectRaw<TRunResult, TEffectHKT> {
+  run(query: SQLWrapper): SQLiteEffectRaw<TRunResult, TEffectHKT> {
     return this.raw(query, "run", (sequel) => this.session.run(sequel))
   }
 
-  all<T = unknown>(query: SQLWrapper | string): SQLiteEffectRaw<T[], TEffectHKT> {
+  all<T = unknown>(query: SQLWrapper): SQLiteEffectRaw<T[], TEffectHKT> {
     return this.raw(query, "all", (sequel) => this.session.all(sequel))
   }
 
-  get<T = unknown>(query: SQLWrapper | string): SQLiteEffectRaw<T | undefined, TEffectHKT> {
+  get<T = unknown>(query: SQLWrapper): SQLiteEffectRaw<T | undefined, TEffectHKT> {
     return this.raw(query, "get", (sequel) => this.session.get(sequel))
   }
 
-  values<T extends unknown[] = unknown[]>(query: SQLWrapper | string): SQLiteEffectRaw<T[], TEffectHKT> {
+  values<T extends unknown[] = unknown[]>(query: SQLWrapper): SQLiteEffectRaw<T[], TEffectHKT> {
     return this.raw(query, "values", (sequel) => this.session.values(sequel))
   }
 
