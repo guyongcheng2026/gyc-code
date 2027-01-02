@@ -145,7 +145,7 @@
   },
   "devDependencies": {
     "@babel/code-frame": "^8.1.5",
-    "@babel/core": "7.28.0",
+    "@babel/core": "^8.1.9",
     "@babel/generator": "^8.1.5",
     "@babel/helper-compilation-targets": "^8.1.5",
     "@babel/helper-module-imports": "^8.1.5",

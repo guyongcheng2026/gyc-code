@@ -1,33 +1,37 @@
 {
   "quarter": "2027-Q1",
-  "timestamp": "2027-01-01T02:59:05.766Z",
-  "dryRun": false,
-  "vulnLoop": {
-    "p1Count": 0,
-    "p2Count": 0,
-    "passed": false
+  "timestamp": "2027-01-02T11:24:46.907Z",
+  "rsiSummary": {
+    "promptOptimizations": 1,
+    "refactorings": 0,
+    "canaryDrills": 1,
+    "vulnFixes": 0,
+    "lastPromptOptimization": "2027-01-01T07:23:16.090Z"
   },
-  "compliance": [
-    {
-      "name": "品牌合规守卫",
-      "passed": true,
-      "output": "[brand-guard] 通过：自有文案区未发现禁用品牌词"
-    },
-    {
-      "name": "工作区垃圾文件检查",
-      "passed": true,
-      "output": "[workspace-junk] 通过：工作区无备份/临时残留文件"
-    },
-    {
-      "name": "边界守卫 lint-boundary",
-      "passed": true,
-      "output": "[lint-boundary] 0 个文件检查通过，未触及核心安全边界"
-    }
-  ],
-  "governance": {
-    "name": "rsi-governance-review",
+  "securityEvents": {
+    "totalEvents": 0,
+    "topOperations": []
+  },
+  "brandCompliance": {
     "passed": true,
-    "output": "[rsi-governance] 季度治理复盘：2027-Q1\n\n[rsi-governance] 收集 RSI 自改进日志...\n  提示词优化：1 次\n  代码重构：0 次\n  金丝雀演练：1 次\n  漏洞修复：0 次\n[rsi-governance] 收集安全事件统计...\n  总审计事件：0\n  高频操作：\n[rsi-governance] 运行品牌合规检查...\n  品牌合规：通过\n[rsi-governance] 运行极简主义检查...\n  极简主义：通过\n[rsi-governance] 检查测试覆盖率趋势...\n  基线：通过 706，失败 6\n\n[rsi-governance] 复盘报告已保存：scripts/rsi-governance-2027-Q1.json\n\n[rsi-governance] 建议：\n  - 本季度未进行代码重构，建议运行 rsi-refactor.mjs"
+    "output": "[brand-guard] 通过：自有文案区未发现禁用品牌词"
   },
-  "overall": "failed"
+  "minimalism": {
+    "passed": true,
+    "output": "[workspace-junk] 通过：工作区无备份/临时残留文件"
+  },
+  "coverageTrend": {
+    "available": true,
+    "baseline": {
+      "timestamp": "2026-12-29T06:58:34.524Z",
+      "testsPassed": 706,
+      "testsFailed": 6,
+      "totalTests": 712,
+      "totalFiles": 87,
+      "note": "简化基线：bun test --coverage 在当前环境崩溃，改用测试通过数作为代理指标"
+    }
+  },
+  "recommendations": [
+    "本季度未进行代码重构，建议运行 rsi-refactor.mjs"
+  ]
 }

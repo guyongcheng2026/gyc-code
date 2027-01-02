@@ -8,6 +8,7 @@ import { Global } from "../global"
 import { Flag } from "../flag/flag"
 import { isAbsolute, join } from "path"
 import { readFileSync, writeFileSync } from "node:fs"
+import os from "os"
 import { DatabaseMigration } from "./migration"
 import { selectPruneTargetCount } from "./prune-targets"
 import { InstallationChannel } from "../installation/version"
@@ -300,17 +301,23 @@ export function layerFromPath(filename: string) {
 export const testLayer = layerFromPath(":memory:")
 
 export function path() {
+  let dataDir: string
+  try {
+    dataDir = Global.Path.data
+  } catch {
+    dataDir = join(os.homedir(), ".local", "share", "gyccode")
+  }
   if (Flag.GYCCODE_DB) {
     if (Flag.GYCCODE_DB === ":memory:" || isAbsolute(Flag.GYCCODE_DB)) return Flag.GYCCODE_DB
-    return join(Global.Path.data, Flag.GYCCODE_DB)
+    return join(dataDir, Flag.GYCCODE_DB)
   }
   if (
     ["latest", "beta", "prod"].includes(InstallationChannel) ||
     process.env.GYCCODE_DISABLE_CHANNEL_DB === "1" ||
     process.env.GYCCODE_DISABLE_CHANNEL_DB === "true"
   )
-    return join(Global.Path.data, "gyccode.db")
-  return join(Global.Path.data, `gyccode-${InstallationChannel.replace(/[^a-zA-Z0-9._-]/g, "-")}.db`)
+    return join(dataDir, "gyccode.db")
+  return join(dataDir, `gyccode-${InstallationChannel.replace(/[^a-zA-Z0-9._-]/g, "-")}.db`)
 }
 
 export const node = makeGlobalNode({ service: Service, layer: layerFromPath(path()), deps: [] })
